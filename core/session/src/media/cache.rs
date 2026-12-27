@@ -2,9 +2,10 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Once, RwLock};
+use std::sync::Once;
 use std::time::{Duration, SystemTime};
 
+use parking_lot::RwLock;
 use sha1::{Digest, Sha1};
 use tokio::sync::mpsc;
 
@@ -37,9 +38,7 @@ pub fn configure_cache_root(data_dir: PathBuf, cache_dir: PathBuf) {
         return;
     }
     let should_cleanup = !paths_match(&data_dir, &cache_dir);
-    let mut guard = CONFIGURED_CACHE_ROOT
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = CONFIGURED_CACHE_ROOT.write();
     *guard = Some(ConfiguredCacheRoot {
         data_dir: data_dir.clone(),
         cache_dir: cache_dir.clone(),
@@ -91,9 +90,7 @@ fn resolve_cache_base_with(
 
 /// 解析给定 `store_path` 对应的可重建媒体缓存根目录；隔离单测路径自动回退至同级目录。
 pub(super) fn resolve_cache_base(store_path: &Path) -> Option<PathBuf> {
-    let guard = CONFIGURED_CACHE_ROOT
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let guard = CONFIGURED_CACHE_ROOT.read();
     resolve_cache_base_with(guard.as_ref(), store_path)
 }
 
@@ -101,7 +98,6 @@ pub(super) fn resolve_cache_base(store_path: &Path) -> Option<PathBuf> {
 pub(super) fn global_cache_root() -> Option<PathBuf> {
     let configured = CONFIGURED_CACHE_ROOT
         .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
         .as_ref()
         .map(|cfg| cfg.cache_dir.clone());
     configured.or_else(|| crate::settings::SettingsManager::data_dir().ok())

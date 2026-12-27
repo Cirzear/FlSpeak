@@ -245,32 +245,38 @@ struct SelectiveErrorMiddleware {
     deny_prefixes: Vec<&'static str>,
 }
 
-impl tsclient_rs::CommandMiddleware for SelectiveErrorMiddleware {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for SelectiveErrorMiddleware {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let calls = Arc::clone(&self.calls);
         let deny_prefixes = self.deny_prefixes.clone();
-        Arc::new(move |command| {
-            calls.lock().unwrap().push(command.clone());
-            let denied = deny_prefixes
-                .iter()
-                .any(|prefix| command.starts_with(prefix));
-            Box::pin(async move {
-                if denied {
-                    Err(tsclient_rs::Error::ServerError {
-                        id: "2568".into(),
-                        server_message: "insufficient client permissions".into(),
-                        extra_message: None,
-                    })
-                } else {
-                    // 用 ServerError 模拟服务器已应答但无数据行的探针，避免 5s 超时等待。
-                    Err(tsclient_rs::Error::ServerError {
-                        id: "0".into(),
-                        server_message: "ok".into(),
-                        extra_message: None,
-                    })
-                }
-            })
-        })
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                calls.lock().unwrap().push(line.text.clone());
+                let denied = deny_prefixes
+                    .iter()
+                    .any(|prefix| line.text.starts_with(prefix));
+                Box::pin(async move {
+                    if denied {
+                        Err(tsclient_rs::Error::ServerError {
+                            id: "2568".into(),
+                            server_message: "insufficient client permissions".into(),
+                            extra_message: None,
+                            failed_permission_id: None,
+                            failed_permission: None,
+                        })
+                    } else {
+                        // 用 ServerError 模拟服务器已应答但无数据行的探针，避免 5s 超时等待。
+                        Err(tsclient_rs::Error::ServerError {
+                            id: "0".into(),
+                            server_message: "ok".into(),
+                            extra_message: None,
+                            failed_permission_id: None,
+                            failed_permission: None,
+                        })
+                    }
+                })
+            },
+        )
     }
 }
 
@@ -284,7 +290,7 @@ async fn permission_flags_skip_repeated_2568_queries_and_whoami_keeps_rtt_alive(
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(SelectiveErrorMiddleware {
+                    line_middleware: vec![Box::new(SelectiveErrorMiddleware {
                         calls: Arc::clone(&calls),
                         deny_prefixes: vec!["channellist ", "clientlist "],
                     })],
@@ -599,6 +605,8 @@ async fn on_demand_channel_subscription_handles_lru_eviction_and_2568_blacklist(
                                 id: "2568".into(),
                                 server_message: "insufficient client permissions".into(),
                                 extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
                             });
                         }
                         if !live.contains(&cid) && live.len() >= 2 {
@@ -606,6 +614,8 @@ async fn on_demand_channel_subscription_handles_lru_eviction_and_2568_blacklist(
                                 id: "3331".into(),
                                 server_message: "max channel subscriptions reached".into(),
                                 extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
                             });
                         }
                         if !live.contains(&cid) {
@@ -686,7 +696,7 @@ async fn subscribe_all_channels_falls_back_on_2568_and_limit_errors() {
                 "127.0.0.1:9987".into(),
                 "Self".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(SelectiveErrorMiddleware {
+                    line_middleware: vec![Box::new(SelectiveErrorMiddleware {
                         calls: Arc::clone(&calls),
                         deny_prefixes: vec!["channelsubscribeall"],
                     })],
@@ -731,7 +741,7 @@ async fn realtime_channel_events_cover_all_six_notifications_cascade_delete_and_
                 "127.0.0.1:9987".into(),
                 "Self".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(SelectiveErrorMiddleware {
+                    line_middleware: vec![Box::new(SelectiveErrorMiddleware {
                         calls: Arc::clone(&calls),
                         deny_prefixes: vec![],
                     })],

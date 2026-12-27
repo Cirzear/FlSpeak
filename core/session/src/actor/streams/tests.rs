@@ -1108,6 +1108,7 @@ async fn peer_move_leave_unsupported_and_reset_cleanup() {
         for _ in 0..2 {
             streams.emit_stream_event(StreamsEvent::Error(StreamError::Unsupported(
                 StreamsUnsupportedError {
+                    family: tsclient_rs::ServerFamily::Ts3,
                     version: "3.13.7".into(),
                     extensions: Vec::new(),
                 },

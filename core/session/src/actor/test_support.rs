@@ -1,15 +1,4 @@
-use std::pin::Pin;
-
 use super::*;
-
-pub(super) type TestCommandHandler = Arc<
-    dyn Fn(
-            String,
-        )
-            -> Pin<Box<dyn std::future::Future<Output = Result<(), tsclient_rs::Error>> + Send>>
-        + Send
-        + Sync,
->;
 
 pub(super) fn audio_actor() -> Actor {
     let (events, _) = broadcast::channel(16);

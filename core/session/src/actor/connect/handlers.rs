@@ -212,7 +212,7 @@ pub(super) fn register_handlers(
             let should_retry = ev
                 .error
                 .as_ref()
-                .is_none_or(tsclient_rs::default_should_retry);
+                .is_none_or(tsclient_rs::default_client_should_retry);
             tracing::info!(
                 target: "session",
                 will_reconnect = ev.will_reconnect,

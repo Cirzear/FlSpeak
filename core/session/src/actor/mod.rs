@@ -604,7 +604,7 @@ impl Actor {
 
     pub(crate) fn set_transfer_aborts(
         &mut self,
-        aborts: Arc<std::sync::Mutex<HashMap<u64, AbortSignal>>>,
+        aborts: Arc<parking_lot::Mutex<HashMap<u64, AbortSignal>>>,
     ) {
         self.media.set_transfer_aborts(aborts);
     }

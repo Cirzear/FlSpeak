@@ -98,7 +98,17 @@ impl Actor {
             let _ = reply.send(Err(err));
             return;
         }
-        let remote_path = match tsclient_rs::avatar_file_name(&uid) {
+        let use_s3 = self.client.as_ref().is_some_and(|client| {
+            matches!(
+                TransferTransport::for_capabilities(&client.server_capabilities()),
+                TransferTransport::S3
+            )
+        });
+        let remote_path = match if use_s3 {
+            tsclient_rs::s3_avatar_path(&uid)
+        } else {
+            tsclient_rs::classic_avatar_path(&uid)
+        } {
             Ok(path) => path,
             Err(err) => {
                 let _ = reply.send(Err(SessionError::Transfer(err.to_string())));
@@ -395,11 +405,12 @@ impl Actor {
         let max_size = known_avatar_limit(limit).map(|value| value as usize);
         let md5 = if client.server_capabilities().supports_s3() {
             let options = tsclient_rs::S3AvatarOptions {
-                max_size,
                 uid: Some(uid.clone()),
                 timeout_ms: None,
                 transfer: tsclient_rs::S3TransferOptions {
                     http_client: Some(crate::downloads::s3_http_client()),
+                    // 允许自托管 TS6 服务器配置局域网或本地 HTTP S3 存储；客户端已禁用重定向。
+                    allow_insecure_http: Some(true),
                     ..Default::default()
                 },
             };
@@ -419,12 +430,10 @@ impl Actor {
                     .transfer_target
                     .as_ref()
                     .ok_or(SessionError::NotConnected)?;
-                let client_host = client.host();
-                let transfer_host = if client_host.is_empty() {
-                    target.host.clone()
-                } else {
-                    client_host
-                };
+                let transfer_host = client
+                    .remote_host()
+                    .filter(|host| !host.is_empty())
+                    .unwrap_or_else(|| target.host.clone());
                 proto::check_transfer_host(target, &transfer_host)
                     .map_err(|_| SessionError::AvatarUnavailable)?;
                 transfer_host

@@ -1,11 +1,13 @@
 //! 全局日志订阅器与滚动文件输出：初始化幂等，队列满时丢日志而不阻塞会话或采集线程。
 
+use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Once;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Mutex, MutexGuard};
 
+use parking_lot::Mutex;
 use thiserror::Error;
 use tracing::Metadata;
 use tracing::subscriber::Interest;
@@ -154,15 +156,69 @@ static STATE: Mutex<State> = Mutex::new(State {
     guard: None,
 });
 
-fn lock_state() -> MutexGuard<'static, State> {
-    STATE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+static PANIC_HOOK_ONCE: Once = Once::new();
+
+thread_local! {
+    static IN_PANIC_HOOK: Cell<bool> = const { Cell::new(false) };
+}
+
+struct PanicHookGuard;
+
+impl PanicHookGuard {
+    fn try_enter() -> Option<Self> {
+        let already_in = IN_PANIC_HOOK.with(|flag| flag.replace(true));
+        if already_in { None } else { Some(Self) }
+    }
+}
+
+impl Drop for PanicHookGuard {
+    fn drop(&mut self) {
+        IN_PANIC_HOOK.with(|flag| flag.set(false));
+    }
+}
+
+/// 安装全局 panic hook（幂等）：记录线程名、载荷、源码位置与完整回溯后继续调用原 hook。
+/// 若当前线程在执行 hook 期间再次触发 panic，则跳过 `tracing::error!` 直接回退原 hook 以避免递归死锁。
+pub fn install_panic_hook() {
+    PANIC_HOOK_ONCE.call_once(|| {
+        let previous_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let Some(_guard) = PanicHookGuard::try_enter() else {
+                previous_hook(info);
+                return;
+            };
+
+            let current_thread = std::thread::current();
+            let thread = current_thread.name().unwrap_or("<unnamed>");
+            let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+                *s
+            } else if let Some(s) = info.payload().downcast_ref::<String>() {
+                s.as_str()
+            } else {
+                "<non-string panic payload>"
+            };
+            let location = info
+                .location()
+                .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()))
+                .unwrap_or_else(|| "<unknown>".to_string());
+            let backtrace = std::backtrace::Backtrace::force_capture();
+            tracing::error!(
+                target: "panic",
+                thread = thread,
+                payload = payload,
+                location = %location,
+                backtrace = %backtrace,
+                "thread panicked"
+            );
+            previous_hook(info);
+        }));
+    });
 }
 
 /// 安装全局日志订阅器。重复调用直接返回成功，初始化失败后可以重试。
 pub fn init(log_dir: &Path) -> Result<(), LoggingError> {
-    let mut state = lock_state();
+    install_panic_hook();
+    let mut state = STATE.lock();
     match state.phase {
         Phase::Initialized => return Ok(()),
         Phase::ShutDown => return Err(LoggingError::ShutDown),
@@ -230,7 +286,7 @@ pub fn init(log_dir: &Path) -> Result<(), LoggingError> {
 /// 释放 worker，把队列里的日志写完。停止后不能再 [`init`]。
 pub fn shutdown() {
     let guard = {
-        let mut state = lock_state();
+        let mut state = STATE.lock();
         if matches!(state.phase, Phase::Initialized) {
             state.phase = Phase::ShutDown;
             state.guard.take()
@@ -239,4 +295,129 @@ pub fn shutdown() {
         }
     };
     drop(guard);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use parking_lot::Mutex;
+    use tracing::field::{Field, Visit};
+    use tracing_subscriber::layer::Context;
+
+    use super::*;
+
+    #[derive(Default)]
+    struct FieldCollector(BTreeMap<String, String>);
+
+    impl Visit for FieldCollector {
+        fn record_str(&mut self, field: &Field, value: &str) {
+            self.0.insert(field.name().to_string(), value.to_string());
+        }
+
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            self.0
+                .insert(field.name().to_string(), format!("{value:?}"));
+        }
+    }
+
+    struct CaptureLayer {
+        events: Arc<Mutex<Vec<BTreeMap<String, String>>>>,
+    }
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for CaptureLayer {
+        fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
+            if event.metadata().target() != "panic" {
+                return;
+            }
+            let mut collector = FieldCollector::default();
+            event.record(&mut collector);
+            self.events.lock().push(collector.0);
+        }
+    }
+
+    #[test]
+    fn install_panic_hook_is_idempotent_and_logs_structured_fields() {
+        install_panic_hook();
+        install_panic_hook();
+
+        let captured = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(CaptureLayer {
+            events: Arc::clone(&captured),
+        });
+
+        tracing::subscriber::with_default(subscriber, || {
+            let _ = std::panic::catch_unwind(|| panic!("static panic message"));
+            let _ = std::panic::catch_unwind(|| panic!("formatted panic {}", 42));
+            let _ = std::panic::catch_unwind(|| std::panic::panic_any(12345u32));
+        });
+
+        let events = captured.lock();
+        assert_eq!(
+            events.len(),
+            3,
+            "hook must fire once per panic (idempotent)"
+        );
+
+        assert_eq!(
+            events[0].get("payload").map(String::as_str),
+            Some("static panic message")
+        );
+        assert_eq!(
+            events[1].get("payload").map(String::as_str),
+            Some("formatted panic 42")
+        );
+        assert_eq!(
+            events[2].get("payload").map(String::as_str),
+            Some("<non-string panic payload>")
+        );
+
+        for fields in events.iter() {
+            assert!(
+                fields.get("thread").is_some_and(|t| !t.is_empty()),
+                "missing thread field: {fields:?}"
+            );
+            assert!(
+                fields
+                    .get("location")
+                    .is_some_and(|loc| loc.contains("logging.rs:")),
+                "unexpected location field: {fields:?}"
+            );
+            assert!(
+                fields.get("backtrace").is_some_and(|bt| !bt.is_empty()),
+                "missing backtrace field: {fields:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn panic_hook_skips_tracing_on_reentrant_panic_and_resets_guard() {
+        install_panic_hook();
+
+        let captured = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(CaptureLayer {
+            events: Arc::clone(&captured),
+        });
+
+        tracing::subscriber::with_default(subscriber, || {
+            {
+                let _active_guard = PanicHookGuard::try_enter().expect("outer guard acquired");
+                assert!(
+                    PanicHookGuard::try_enter().is_none(),
+                    "second entry on same thread must be rejected"
+                );
+                let _ = std::panic::catch_unwind(|| panic!("reentrant panic"));
+            }
+            assert_eq!(
+                captured.lock().len(),
+                0,
+                "reentrant panic must skip tracing::error!"
+            );
+
+            // Guard must have reset on Drop so a subsequent panic logs normally again.
+            let _ = std::panic::catch_unwind(|| panic!("after reentrant"));
+        });
+        assert_eq!(captured.lock().len(), 1);
+    }
 }

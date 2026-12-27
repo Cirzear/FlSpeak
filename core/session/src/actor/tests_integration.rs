@@ -6,26 +6,30 @@ struct SlowImage {
     calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
-impl tsclient_rs::CommandMiddleware for SlowImage {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for SlowImage {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let started = Arc::clone(&self.started);
         let calls = Arc::clone(&self.calls);
-        Arc::new(move |command| {
-            let started = Arc::clone(&started);
-            let calls = Arc::clone(&calls);
-            Box::pin(async move {
-                if command.starts_with("ftinitdownload ") {
-                    calls.fetch_add(1, Ordering::SeqCst);
-                    started.notify_one();
-                    tokio::time::sleep(Duration::from_millis(300)).await;
-                }
-                Err(tsclient_rs::Error::ServerError {
-                    id: "2568".into(),
-                    server_message: "denied".into(),
-                    extra_message: None,
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                let started = Arc::clone(&started);
+                let calls = Arc::clone(&calls);
+                Box::pin(async move {
+                    if line.text.starts_with("ftinitdownload ") {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        started.notify_one();
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
+                    Err(tsclient_rs::Error::ServerError {
+                        id: "2568".into(),
+                        server_message: "denied".into(),
+                        extra_message: None,
+                        failed_permission_id: None,
+                        failed_permission: None,
+                    })
                 })
-            })
-        })
+            },
+        )
     }
 }
 
@@ -78,7 +82,7 @@ async fn avatar_negotiation_keeps_audio_and_controls_responsive() {
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(SlowImage {
+                    line_middleware: vec![Box::new(SlowImage {
                         started: Arc::clone(&started),
                         calls: Arc::clone(&calls),
                     })],
@@ -495,23 +499,27 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
 
 struct SlowDirectory(Arc<tokio::sync::Notify>);
 
-impl tsclient_rs::CommandMiddleware for SlowDirectory {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for SlowDirectory {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let started = Arc::clone(&self.0);
-        Arc::new(move |command| {
-            let started = Arc::clone(&started);
-            Box::pin(async move {
-                if command.starts_with("channellist") {
-                    started.notify_one();
-                    tokio::time::sleep(Duration::from_millis(250)).await;
-                }
-                Err(tsclient_rs::Error::ServerError {
-                    id: "2568".into(),
-                    server_message: "denied".into(),
-                    extra_message: None,
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                let started = Arc::clone(&started);
+                Box::pin(async move {
+                    if line.text.starts_with("channellist") {
+                        started.notify_one();
+                        tokio::time::sleep(Duration::from_millis(250)).await;
+                    }
+                    Err(tsclient_rs::Error::ServerError {
+                        id: "2568".into(),
+                        server_message: "denied".into(),
+                        extra_message: None,
+                        failed_permission_id: None,
+                        failed_permission: None,
+                    })
                 })
-            })
-        })
+            },
+        )
     }
 }
 
@@ -525,7 +533,7 @@ async fn outbound_voice_is_not_blocked_by_slow_actor_commands() {
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(SlowDirectory(Arc::clone(&started)))],
+                    line_middleware: vec![Box::new(SlowDirectory(Arc::clone(&started)))],
                     ..Default::default()
                 },
             );

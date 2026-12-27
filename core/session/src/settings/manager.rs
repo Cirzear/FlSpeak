@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{OnceLock, RwLock};
+use std::sync::OnceLock;
 
+use parking_lot::RwLock;
 use serde::Serialize;
 use server::ServerProfile;
 
@@ -43,15 +44,11 @@ impl SettingsManager {
 
     /// 订阅音频设置变更；返回 `false` 时自动注销监听器。
     pub fn subscribe_audio(listener: impl Fn(&AudioSettings) -> bool + Send + Sync + 'static) {
-        if let Ok(mut guard) = Self::listeners().write() {
-            guard.push(Box::new(listener));
-        }
+        Self::listeners().write().push(Box::new(listener));
     }
 
     fn notify_audio_listeners(audio: &AudioSettings) {
-        if let Ok(mut guard) = Self::listeners().write() {
-            guard.retain(|listener| listener(audio));
-        }
+        Self::listeners().write().retain(|listener| listener(audio));
     }
 
     /// 初始化或重置全局设置单例（幂等设计，兼容 Flutter Hot Restart）。
@@ -84,20 +81,11 @@ impl SettingsManager {
 
         if let Some(existing) = SETTINGS_MANAGER.get() {
             {
-                let mut path_guard = existing
-                    .path
-                    .write()
-                    .map_err(|e| format!("failed to acquire the settings path lock: {e}"))?;
+                let mut path_guard = existing.path.write();
                 *path_guard = path;
-                let mut secrets_guard = existing
-                    .secrets
-                    .write()
-                    .map_err(|e| format!("failed to acquire the secret store write lock: {e}"))?;
+                let mut secrets_guard = existing.secrets.write();
                 *secrets_guard = secret_store;
-                let mut guard = existing
-                    .inner
-                    .write()
-                    .map_err(|e| format!("failed to acquire the settings write lock: {e}"))?;
+                let mut guard = existing.inner.write();
                 *guard = loaded.clone();
             }
             Self::notify_audio_listeners(&loaded.audio);
@@ -119,21 +107,14 @@ impl SettingsManager {
 
     /// 本地加密凭据库当前是否处于 `Locked` 状态。
     pub fn is_secrets_locked() -> bool {
-        Self::global()
-            .ok()
-            .and_then(|manager| manager.secrets.read().ok().map(|s| s.is_locked()))
-            .unwrap_or(false)
+        Self::global().is_ok_and(|manager| manager.secrets.read().is_locked())
     }
 
     /// 若凭据库处于 `Locked` 状态，返回原因描述（供日志诊断用）。
     pub fn secrets_lock_reason() -> Option<String> {
-        Self::global().ok().and_then(|manager| {
-            manager
-                .secrets
-                .read()
-                .ok()
-                .and_then(|s| s.lock_reason().map(str::to_string))
-        })
+        Self::global()
+            .ok()
+            .and_then(|manager| manager.secrets.read().lock_reason().map(str::to_string))
     }
 
     /// 原子保存图片上传设置：
@@ -144,18 +125,9 @@ impl SettingsManager {
         next: ResolvedImageUploadSettings,
     ) -> Result<ResolvedImageUploadSettings, SecretStoreError> {
         let manager = Self::global().map_err(SecretStoreError::Io)?;
-        let path_guard = manager
-            .path
-            .read()
-            .map_err(|e| SecretStoreError::Io(format!("settings path lock failed: {e}")))?;
-        let mut secrets_guard = manager
-            .secrets
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("secret store write lock failed: {e}")))?;
-        let mut inner_guard = manager
-            .inner
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("settings write lock failed: {e}")))?;
+        let path_guard = manager.path.read();
+        let mut secrets_guard = manager.secrets.write();
+        let mut inner_guard = manager.inner.write();
 
         let cloud_cdk = next
             .cloud_cdk
@@ -216,14 +188,8 @@ impl SettingsManager {
     /// 从内存快照合并返回图片上传设置与受保护凭据（零磁盘 IO、零钥匙串调用）。
     pub fn get_image_upload_settings() -> Result<ResolvedImageUploadSettings, String> {
         let manager = Self::global()?;
-        let secrets_guard = manager
-            .secrets
-            .read()
-            .map_err(|e| format!("failed to acquire the secret store read lock: {e}"))?;
-        let inner_guard = manager
-            .inner
-            .read()
-            .map_err(|e| format!("failed to acquire the settings read lock: {e}"))?;
+        let secrets_guard = manager.secrets.read();
+        let inner_guard = manager.inner.read();
         let image_secrets = secrets_guard.image_host();
         Ok(ResolvedImageUploadSettings {
             mode: inner_guard.image_upload.mode,
@@ -243,18 +209,9 @@ impl SettingsManager {
         secret_mutated: bool,
     ) -> Result<(), SecretStoreError> {
         let manager = Self::global().map_err(SecretStoreError::Io)?;
-        let path_guard = manager
-            .path
-            .read()
-            .map_err(|e| SecretStoreError::Io(format!("settings path lock failed: {e}")))?;
-        let mut secrets_guard = manager
-            .secrets
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("secret store write lock failed: {e}")))?;
-        let mut inner_guard = manager
-            .inner
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("settings write lock failed: {e}")))?;
+        let path_guard = manager.path.read();
+        let mut secrets_guard = manager.secrets.write();
+        let mut inner_guard = manager.inner.write();
 
         let next_secrets = extract_secrets_map(&profiles);
         if secret_mutated || (!secrets_guard.is_locked() && next_secrets != *secrets_guard.all()) {
@@ -271,18 +228,9 @@ impl SettingsManager {
     /// 显式重置本地凭据库：归档旧密文为 `.bak`，重建主密钥与空库，并清空内存档案中的敏感字段。
     pub fn reset_secret_store() -> Result<Vec<ServerProfile>, SecretStoreError> {
         let manager = Self::global().map_err(SecretStoreError::Io)?;
-        let _path_guard = manager
-            .path
-            .read()
-            .map_err(|e| SecretStoreError::Io(format!("settings path lock failed: {e}")))?;
-        let mut secrets_guard = manager
-            .secrets
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("secret store write lock failed: {e}")))?;
-        let mut inner_guard = manager
-            .inner
-            .write()
-            .map_err(|e| SecretStoreError::Io(format!("settings write lock failed: {e}")))?;
+        let _path_guard = manager.path.read();
+        let mut secrets_guard = manager.secrets.write();
+        let mut inner_guard = manager.inner.write();
 
         let backup = secrets_guard.reset()?;
         if let Some(backup_path) = backup {
@@ -310,10 +258,7 @@ impl SettingsManager {
     /// 设置文件所在目录，供同级的更新缓存等旁路文件使用。
     pub(crate) fn data_dir() -> Result<PathBuf, String> {
         let manager = Self::global()?;
-        let path_guard = manager
-            .path
-            .read()
-            .map_err(|e| format!("failed to acquire the settings path lock: {e}"))?;
+        let path_guard = manager.path.read();
         path_guard
             .parent()
             .map(Path::to_path_buf)
@@ -323,10 +268,7 @@ impl SettingsManager {
     /// 只读访问当前设置快照。
     pub fn with<R, F: FnOnce(&AppSettings) -> R>(f: F) -> Result<R, String> {
         let manager = Self::global()?;
-        let guard = manager
-            .inner
-            .read()
-            .map_err(|e| format!("failed to acquire the settings read lock: {e}"))?;
+        let guard = manager.inner.read();
         Ok(f(&guard))
     }
 
@@ -346,14 +288,8 @@ impl SettingsManager {
     ) -> Result<R, String> {
         let manager = Self::global()?;
         let (result, changed_audio) = {
-            let path_guard = manager
-                .path
-                .read()
-                .map_err(|e| format!("failed to acquire the settings path lock: {e}"))?;
-            let mut guard = manager
-                .inner
-                .write()
-                .map_err(|e| format!("failed to acquire the settings write lock: {e}"))?;
+            let path_guard = manager.path.read();
+            let mut guard = manager.inner.write();
 
             let prev_settings = guard.clone();
             let result = f(&mut guard);

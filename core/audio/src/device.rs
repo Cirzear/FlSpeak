@@ -1,11 +1,11 @@
 //! cpal 设备后端：实时回调零分配零锁，队列满或空时丢样本而不阻塞音频线程。
 
 use std::sync::Arc;
-use std::sync::Mutex;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{DeviceType, FromSample, InterfaceType, Sample, SampleFormat, SizedSample};
 use crossbeam_queue::ArrayQueue;
+use parking_lot::Mutex;
 
 use crate::AudioError;
 use crate::format::AudioFormat;
@@ -47,22 +47,21 @@ impl ErrorSlot {
         if err.kind == StreamErrorKind::NonFatal {
             return;
         }
-        if let Ok(mut slot) = self.0.lock() {
-            let keep_existing = matches!(
-                slot.as_ref().map(|existing| existing.kind),
-                Some(StreamErrorKind::Disconnected | StreamErrorKind::PermissionDenied)
-            ) && matches!(
-                err.kind,
-                StreamErrorKind::DeviceChanged | StreamErrorKind::Other
-            );
-            if !keep_existing {
-                *slot = Some(err);
-            }
+        let mut slot = self.0.lock();
+        let keep_existing = matches!(
+            slot.as_ref().map(|existing| existing.kind),
+            Some(StreamErrorKind::Disconnected | StreamErrorKind::PermissionDenied)
+        ) && matches!(
+            err.kind,
+            StreamErrorKind::DeviceChanged | StreamErrorKind::Other
+        );
+        if !keep_existing {
+            *slot = Some(err);
         }
     }
 
     fn take(&self) -> Option<StreamError> {
-        self.0.lock().ok().and_then(|mut slot| slot.take())
+        self.0.lock().take()
     }
 }
 
@@ -188,9 +187,8 @@ impl TestStreamControl {
     }
 
     fn update_stats(&self, update: impl FnOnce(&mut TestStreamStats)) {
-        if let Some(stats) = &self.stats
-            && let Ok(mut guard) = stats.lock()
-        {
+        if let Some(stats) = &self.stats {
+            let mut guard = stats.lock();
             update(&mut guard);
         }
     }

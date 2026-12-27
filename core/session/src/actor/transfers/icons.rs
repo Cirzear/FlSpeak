@@ -4,6 +4,20 @@ use super::super::*;
 use super::*;
 
 impl Actor {
+    pub(super) fn icon_remote_path(&self, icon_id: u32) -> String {
+        let use_s3 = self.client.as_ref().is_some_and(|client| {
+            matches!(
+                TransferTransport::for_capabilities(&client.server_capabilities()),
+                TransferTransport::S3
+            )
+        });
+        if use_s3 {
+            tsclient_rs::s3_icon_path(icon_id)
+        } else {
+            tsclient_rs::classic_icon_path(icon_id)
+        }
+    }
+
     pub(in crate::actor) fn fetch_remote_icon(
         &mut self,
         icon_id: u32,
@@ -15,9 +29,10 @@ impl Actor {
             )));
             return;
         }
+        let remote_path = self.icon_remote_path(icon_id);
         let (tx, rx) = oneshot::channel();
         self.media.enqueue_image_with_priority(
-            &tsclient_rs::icon_file_name(icon_id),
+            &remote_path,
             ImagePriority::High,
             tx,
             ICON_PREEMPT_RETRIES,
@@ -101,12 +116,10 @@ impl Actor {
         icon_id: u32,
         attempt: u8,
     ) {
+        let remote_path = self.icon_remote_path(icon_id);
         let (tx, rx) = oneshot::channel();
-        self.media.enqueue_image(
-            &tsclient_rs::icon_file_name(icon_id),
-            tx,
-            ICON_PREEMPT_RETRIES,
-        );
+        self.media
+            .enqueue_image(&remote_path, tx, ICON_PREEMPT_RETRIES);
         let signals = self.signals.clone();
         tokio::task::spawn_local(async move {
             let result = match rx.await {
@@ -219,11 +232,9 @@ impl Actor {
     }
 
     pub(in crate::actor) fn sync_server_icon(&mut self, server_id: String, icon_id: Option<u32>) {
+        let icon_id = icon_id.filter(|&id| id != 0);
+        self.media.active_server_icon_id = icon_id;
         let Some(icon_id) = icon_id else {
-            return;
-        };
-        self.media.active_server_icon_id = Some(icon_id);
-        if icon_id == 0 {
             self.media.fetching_server_icon = None;
             let (removed, index) = self.media.icons.clear_server_icon_in_memory(&server_id);
             self.media.icon_disk.clear_server_icon(
@@ -239,7 +250,7 @@ impl Actor {
                 });
             }
             return;
-        }
+        };
         if self.media.icons.has_server_icon(&server_id, icon_id) {
             return;
         }
@@ -461,6 +472,8 @@ impl Actor {
                             seek_position: 0,
                             transfer: tsclient_rs::S3TransferOptions {
                                 http_client: Some(crate::downloads::s3_http_client()),
+                                // URL 已由 validate_s3_presigned_url 校验证书协议与官方主机边界，允许自托管 HTTP S3。
+                                allow_insecure_http: Some(true),
                                 signal: Some(abort.clone()),
                                 on_progress: None,
                             },

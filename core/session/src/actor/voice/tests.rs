@@ -285,31 +285,26 @@ struct RecordingClientUpdateMiddleware {
     next_result: Arc<std::sync::Mutex<VecDeque<Result<(), tsclient_rs::Error>>>>,
 }
 
-impl tsclient_rs::CommandMiddleware for RecordingClientUpdateMiddleware {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for RecordingClientUpdateMiddleware {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let calls = Arc::clone(&self.calls);
         let next_result = Arc::clone(&self.next_result);
-        Arc::new(move |command| {
-            let calls = Arc::clone(&calls);
-            let next_result = Arc::clone(&next_result);
-            Box::pin(async move {
-                if command.starts_with("clientupdate") {
-                    calls.lock().unwrap().push(command);
-                    return next_result.lock().unwrap().pop_front().unwrap_or_else(|| {
-                        Err(tsclient_rs::Error::ServerError {
-                            id: "0".into(),
-                            server_message: "ok".into(),
-                            extra_message: None,
-                        })
-                    });
-                }
-                Err(tsclient_rs::Error::ServerError {
-                    id: "0".into(),
-                    server_message: "ok".into(),
-                    extra_message: None,
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                let calls = Arc::clone(&calls);
+                let next_result = Arc::clone(&next_result);
+                Box::pin(async move {
+                    if line.text.starts_with("clientupdate") {
+                        calls.lock().unwrap().push(line.text);
+                        return match next_result.lock().unwrap().pop_front() {
+                            Some(Ok(())) | None => Ok(Vec::new()),
+                            Some(Err(err)) => Err(err),
+                        };
+                    }
+                    Ok(Vec::new())
                 })
-            })
-        })
+            },
+        )
     }
 }
 
@@ -323,7 +318,7 @@ async fn rapid_mute_toggles_coalesce_client_update_calls_and_keep_local_voice_in
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
+                    line_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
                         calls: Arc::clone(&calls),
                         next_result: Arc::new(std::sync::Mutex::new(VecDeque::new())),
                     })],
@@ -378,16 +373,22 @@ async fn flood_524_triggers_backoff_without_warn_and_non_524_notifies_once() {
                     id: "524".into(),
                     server_message: "client is flooding".into(),
                     extra_message: None,
+                    failed_permission_id: None,
+                    failed_permission: None,
                 }),
                 Err(tsclient_rs::Error::ServerError {
                     id: "0".into(),
                     server_message: "ok".into(),
                     extra_message: None,
+                    failed_permission_id: None,
+                    failed_permission: None,
                 }),
                 Err(tsclient_rs::Error::ServerError {
                     id: "2568".into(),
                     server_message: "insufficient client permissions".into(),
                     extra_message: None,
+                    failed_permission_id: None,
+                    failed_permission: None,
                 }),
             ])));
             let client = Client::new(
@@ -395,7 +396,7 @@ async fn flood_524_triggers_backoff_without_warn_and_non_524_notifies_once() {
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
+                    line_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
                         calls: Arc::clone(&calls),
                         next_result: results,
                     })],
@@ -867,7 +868,7 @@ fn recording_client(calls: &Arc<std::sync::Mutex<Vec<String>>>) -> Client {
         "127.0.0.1:9987".into(),
         "test".into(),
         tsclient_rs::ClientOptions {
-            command_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
+            line_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
                 calls: Arc::clone(calls),
                 next_result: Arc::new(std::sync::Mutex::new(VecDeque::new())),
             })],
@@ -1435,7 +1436,7 @@ async fn update_client_reports_local_mute_and_hardware_flags() {
         "127.0.0.1:9987".into(),
         "Self".into(),
         tsclient_rs::ClientOptions {
-            command_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
+            line_middleware: vec![Box::new(RecordingClientUpdateMiddleware {
                 calls: Arc::clone(&calls),
                 next_result: Arc::new(std::sync::Mutex::new(VecDeque::new())),
             })],

@@ -1,9 +1,7 @@
 //! tsclient-rs 的窄封装：`resolve_target` 解析 SRV 与 A 记录，`client` 是唯一的最终连接边界。
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-#[cfg(target_os = "android")]
-use std::sync::Mutex;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, OnceLock};
 #[cfg(target_os = "android")]
 use std::time::Duration;
 
@@ -14,6 +12,9 @@ use hickory_resolver::config::{
     LookupIpStrategy, NameServerConfigGroup, ResolverConfig, ResolverOpts,
 };
 use hickory_resolver::error::{ResolveError, ResolveErrorKind};
+#[cfg(target_os = "android")]
+use parking_lot::Mutex;
+use parking_lot::RwLock;
 use server::{
     AddressError, ServerProfile, ServerTarget, is_ip_literal, normalize_host, parse_address,
 };
@@ -70,9 +71,7 @@ pub fn parse_dns_server_ips(servers: &[String]) -> Vec<IpAddr> {
 /// 更新 Android 当前活跃网络的 DNS 上游列表。
 pub fn set_android_dns_servers(servers: &[String]) {
     let parsed = parse_dns_server_ips(servers);
-    let mut guard = android_dns_store()
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = android_dns_store().write();
     if *guard != parsed {
         tracing::info!(target: "proto", servers = ?parsed, "updated Android DNS servers");
         *guard = parsed;
@@ -81,10 +80,7 @@ pub fn set_android_dns_servers(servers: &[String]) {
 
 /// 读取当前记录的 Android DNS 上游列表。
 pub fn android_dns_servers() -> Vec<IpAddr> {
-    android_dns_store()
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clone()
+    android_dns_store().read().clone()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -255,10 +251,7 @@ impl HickoryDnsResolver {
         if ips.is_empty() {
             return None;
         }
-        let mut guard = self
-            .cached_system
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut guard = self.cached_system.lock();
         if let Some(cached) = guard.as_ref()
             && cached.ips == ips
         {
@@ -463,8 +456,7 @@ pub fn client_options(profile: &ServerProfile, logger: Arc<dyn Logger>) -> Clien
         logger,
         resolver: Some(Box::new(DenyResolver)),
         reconnect: None,
-        command_middleware: Vec::new(),
-        event_middleware: Vec::new(),
+        nickname_lookup: false,
         server_password: profile.server_password.clone(),
         default_channel: profile.default_channel.clone(),
         default_channel_password: profile.default_channel_password.clone(),
@@ -473,6 +465,7 @@ pub fn client_options(profile: &ServerProfile, logger: Arc<dyn Logger>) -> Clien
         version: profile.version.clone(),
         platform: profile.platform.clone(),
         version_sign: None,
+        ..ClientOptions::default()
     }
 }
 
@@ -695,6 +688,7 @@ mod tests {
         let options = client_options(&prof, Arc::new(tsclient_rs::noopLogger));
         assert!(options.reconnect.is_none());
         assert!(options.resolver.is_some());
+        assert!(!options.nickname_lookup);
         assert_eq!(options.server_password.as_deref(), Some("plain-server-pw"));
         assert_eq!(options.default_channel.as_deref(), Some("Lobby"));
         assert_eq!(

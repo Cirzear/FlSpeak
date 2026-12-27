@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+use parking_lot::Mutex;
 use reqwest::header::{CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, LOCATION};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
@@ -280,10 +281,7 @@ impl RemoteImageLoader {
 }
 
 fn negative_cache_get(loader: &RemoteImageLoader, key: &str, now: Instant) -> Option<ImageError> {
-    let mut guard = loader
-        .negative_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = loader.negative_cache.lock();
     let (expires_at, err) = guard.get(key)?;
     if now >= *expires_at {
         guard.remove(key);
@@ -296,10 +294,7 @@ fn negative_cache_insert(loader: &RemoteImageLoader, key: String, now: Instant, 
     if !is_negative_cacheable(&err) {
         return;
     }
-    let mut guard = loader
-        .negative_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = loader.negative_cache.lock();
     guard.retain(|_, (expires_at, _)| now < *expires_at);
     if !guard.contains_key(&key)
         && guard.len() >= MAX_NEGATIVE_CACHE_ENTRIES
@@ -314,11 +309,7 @@ fn negative_cache_insert(loader: &RemoteImageLoader, key: String, now: Instant, 
 }
 
 fn negative_cache_remove(loader: &RemoteImageLoader, key: &str) {
-    loader
-        .negative_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .remove(key);
+    loader.negative_cache.lock().remove(key);
 }
 
 fn remote_loader() -> &'static RemoteImageLoader {
@@ -333,11 +324,7 @@ fn cache_file_name(canonical_url: &str) -> String {
 /// 清空第三方图片内存负缓存与磁盘 `remote-images/` 目录（按 FIFO 队列与在途落盘串行）。
 pub(crate) async fn clear_remote_image_cache(store_path: &std::path::Path) -> Result<(), String> {
     let loader = remote_loader();
-    loader
-        .negative_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clear();
+    loader.negative_cache.lock().clear();
     let Some(cache_base) = cache::resolve_cache_base(store_path).or_else(cache::global_cache_root)
     else {
         return Ok(());
@@ -471,18 +458,11 @@ where
     let (reply_tx, reply_rx) = oneshot::channel();
 
     let (should_spawn, progress_arc) = {
-        let mut guard = loader
-            .in_flight
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut guard = loader.in_flight.lock();
         if let Some(entry) = guard.get_mut(&key) {
             entry.waiters.push(reply_tx);
             if let Some(cb) = on_progress {
-                entry
-                    .progress
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .push(cb);
+                entry.progress.lock().push(cb);
             }
             (false, None)
         } else {
@@ -511,10 +491,7 @@ where
             };
 
             let fanout: ProgressCallback = Arc::new(move |transferred, total| {
-                let listeners = progress_arc
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .clone();
+                let listeners = progress_arc.lock().clone();
                 for listener in listeners {
                     listener(transferred, total);
                 }
@@ -565,7 +542,6 @@ fn finish_remote_waiters(
     let waiters = loader
         .in_flight
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
         .remove(key)
         .map(|entry| entry.waiters)
         .unwrap_or_default();
@@ -1239,7 +1215,7 @@ mod tests {
         let p2_events = Arc::new(Mutex::new(Vec::new()));
         let p2_capture = Arc::clone(&p2_events);
         let progress_cb: ProgressCallback = Arc::new(move |done, total| {
-            p2_capture.lock().unwrap().push((done, total));
+            p2_capture.lock().push((done, total));
         });
         let sc2 = Arc::clone(&sf_calls);
         let task2 = tokio::spawn(async move {

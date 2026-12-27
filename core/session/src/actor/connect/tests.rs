@@ -234,10 +234,10 @@ fn reconnect_state_reset_manual_connect_and_auto_reconnect() {
 #[test]
 fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors() {
     let permanent_errors = vec![
+        tsclient_rs::Error::AlreadyConnected,
         tsclient_rs::Error::InvalidAddress(tsclient_rs::InvalidAddressError::new(
             "bad-host", "invalid",
         )),
-        tsclient_rs::Error::PuzzleTooHard(tsclient_rs::PuzzleTooHardError::new(30, 8)),
         tsclient_rs::Error::Removed(tsclient_rs::RemovedError {
             reason_id: 5,
             reason_msg: "kicked".into(),
@@ -254,21 +254,36 @@ fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors
             id: "1028".into(),
             server_message: "invalid server password".into(),
             extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
         },
         tsclient_rs::Error::ServerError {
             id: "781".into(),
             server_message: "invalid channel password".into(),
             extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
         },
         tsclient_rs::Error::ServerError {
             id: "2568".into(),
             server_message: "insufficient client permissions".into(),
             extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
         },
         tsclient_rs::Error::ServerError {
             id: "3329".into(),
             server_message: "connection failed, you are banned".into(),
             extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
+        tsclient_rs::Error::ServerError {
+            id: "3331".into(),
+            server_message: "flood ban".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
         },
     ];
 
@@ -285,6 +300,8 @@ fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors
     let transient_errors = vec![
         tsclient_rs::Error::ConnectionTimeout,
         tsclient_rs::Error::ConnectionStalled,
+        // Matches upstream `default_client_should_retry` (aligned with teamspeak-js): PuzzleTooHard is retried.
+        tsclient_rs::Error::PuzzleTooHard(tsclient_rs::PuzzleTooHardError::new(30, 8)),
         tsclient_rs::Error::Removed(tsclient_rs::RemovedError {
             reason_id: 7,
             reason_msg: "server stopped".into(),
@@ -295,6 +312,8 @@ fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors
             id: "521".into(),
             server_message: "too many slots hosted".into(),
             extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
         },
     ];
 
@@ -457,6 +476,8 @@ fn effective_connect_profile_preserves_sequential_overrides_and_drops_token_on_r
         id: "3840".into(),
         server_message: "invalid privilege key".into(),
         extra_message: None,
+        failed_permission_id: None,
+        failed_permission: None,
     }));
     assert!(!rstate.can_schedule_reconnect(true));
 }
@@ -521,25 +542,29 @@ async fn use_privilege_key_sends_command_maps_errors_and_emits_access_changed() 
         error_id: Arc<Mutex<Option<&'static str>>>,
     }
 
-    impl tsclient_rs::CommandMiddleware for TokenMiddleware {
-        fn wrap(&self, _next: TestCommandHandler) -> TestCommandHandler {
+    impl tsclient_rs::LineMiddleware for TokenMiddleware {
+        fn wrap(&self, _next: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
             let seen = Arc::clone(&self.seen);
             let error_id = Arc::clone(&self.error_id);
-            Arc::new(move |cmd: String| {
-                let seen = Arc::clone(&seen);
-                let error_id = Arc::clone(&error_id);
-                Box::pin(async move {
-                    seen.lock().unwrap().push(cmd);
-                    if let Some(id) = *error_id.lock().unwrap() {
-                        return Err(tsclient_rs::Error::ServerError {
-                            id: id.into(),
-                            server_message: "mock error".into(),
-                            extra_message: None,
-                        });
-                    }
-                    Ok(())
-                })
-            })
+            Arc::new(
+                move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                    let seen = Arc::clone(&seen);
+                    let error_id = Arc::clone(&error_id);
+                    Box::pin(async move {
+                        seen.lock().unwrap().push(line.text);
+                        if let Some(id) = *error_id.lock().unwrap() {
+                            return Err(tsclient_rs::Error::ServerError {
+                                id: id.into(),
+                                server_message: "mock error".into(),
+                                extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
+                            });
+                        }
+                        Ok(Vec::new())
+                    })
+                },
+            )
         }
     }
 
@@ -555,7 +580,7 @@ async fn use_privilege_key_sends_command_maps_errors_and_emits_access_changed() 
         "127.0.0.1:9987".into(),
         "Alice".into(),
         tsclient_rs::ClientOptions {
-            command_middleware: vec![Box::new(mw)],
+            line_middleware: vec![Box::new(mw)],
             ..Default::default()
         },
     );
@@ -581,7 +606,7 @@ async fn use_privilege_key_sends_command_maps_errors_and_emits_access_changed() 
         seen.lock()
             .unwrap()
             .iter()
-            .any(|c| c.starts_with("privilegekeyuse token=BAD-TOKEN "))
+            .any(|c| c == "privilegekeyuse token=BAD-TOKEN")
     );
 
     // 2568 -> PrivilegeKeyPermissionDenied
@@ -611,28 +636,28 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
         seen: Arc<std::sync::Mutex<Vec<String>>>,
         error_id: Arc<std::sync::Mutex<&'static str>>,
     }
-    impl tsclient_rs::CommandMiddleware for NickMiddleware {
-        fn wrap(
-            &self,
-            _: crate::actor::test_support::TestCommandHandler,
-        ) -> crate::actor::test_support::TestCommandHandler {
+    impl tsclient_rs::LineMiddleware for NickMiddleware {
+        fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
             let seen = Arc::clone(&self.seen);
             let error_id = Arc::clone(&self.error_id);
-            Arc::new(move |command| {
-                seen.lock().unwrap().push(command);
-                let id = *error_id.lock().unwrap();
-                Box::pin(async move {
-                    Err(tsclient_rs::Error::ServerError {
-                        id: id.into(),
-                        server_message: if id == "0" {
-                            "ok".into()
-                        } else {
-                            "denied".into()
-                        },
-                        extra_message: None,
+            Arc::new(
+                move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                    seen.lock().unwrap().push(line.text);
+                    let id = *error_id.lock().unwrap();
+                    Box::pin(async move {
+                        if id == "0" {
+                            return Ok(Vec::new());
+                        }
+                        Err(tsclient_rs::Error::ServerError {
+                            id: id.into(),
+                            server_message: "denied".into(),
+                            extra_message: None,
+                            failed_permission_id: None,
+                            failed_permission: None,
+                        })
                     })
-                })
-            })
+                },
+            )
         }
     }
 
@@ -648,7 +673,7 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
         "127.0.0.1:9987".into(),
         "OldName".into(),
         tsclient_rs::ClientOptions {
-            command_middleware: vec![Box::new(NickMiddleware {
+            line_middleware: vec![Box::new(NickMiddleware {
                 seen: Arc::clone(&seen),
                 error_id: Arc::clone(&error_id),
             })],

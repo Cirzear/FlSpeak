@@ -1049,7 +1049,7 @@ pub struct SessionHandle {
     levels_active: Arc<AtomicBool>,
     store_path: PathBuf,
     transfer_aborts:
-        Arc<std::sync::Mutex<std::collections::HashMap<u64, tsclient_rs::AbortSignal>>>,
+        Arc<parking_lot::Mutex<std::collections::HashMap<u64, tsclient_rs::AbortSignal>>>,
 }
 
 impl SessionHandle {
@@ -1068,6 +1068,7 @@ impl SessionHandle {
         store_path: PathBuf,
         options: SessionOptions,
     ) -> Result<Self, SessionError> {
+        logging::install_panic_hook();
         let (commands, command_rx) = mpsc::unbounded_channel();
         let (events, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
         let (audio_events, audio_rx) = mpsc::channel(actor::AUDIO_EVENT_CAPACITY);
@@ -1082,7 +1083,7 @@ impl SessionHandle {
             },
         )?;
 
-        let transfer_aborts = Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
+        let transfer_aborts = Arc::new(parking_lot::Mutex::new(std::collections::HashMap::new()));
         let actor_transfer_aborts = Arc::clone(&transfer_aborts);
         let handle = Self {
             commands: commands.clone(),
@@ -1688,9 +1689,7 @@ impl SessionHandle {
     }
 
     pub async fn cancel_transfer(&self, id: u64) -> Result<(), SessionError> {
-        if let Ok(guard) = self.transfer_aborts.lock()
-            && let Some(signal) = guard.get(&id)
-        {
+        if let Some(signal) = self.transfer_aborts.lock().get(&id) {
             signal.abort();
         }
         let (reply, rx) = oneshot::channel();

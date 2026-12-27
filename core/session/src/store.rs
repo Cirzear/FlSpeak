@@ -537,7 +537,7 @@ pub async fn load_identity(path: &Path) -> Result<Identity, String> {
 ///
 /// 身份文件承载用户在服务器上的全部权限，挖矿中途被杀也不能留下半个文件。
 pub async fn save_identity_atomic(path: &Path, identity: &Identity) -> Result<(), String> {
-    write_atomic(path, identity.to_string().as_bytes()).await
+    write_atomic(path, identity.export().as_bytes()).await
 }
 
 async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -645,7 +645,7 @@ mod tests {
 
         let first = load_identity(&path).await.unwrap();
         let second = load_identity(&path).await.unwrap();
-        assert_eq!(first.to_string(), second.to_string());
+        assert_eq!(first.export(), second.export());
         assert_eq!(first.public_key_base64(), second.public_key_base64());
 
         let _ = tokio::fs::remove_dir_all(&dir).await;
@@ -677,7 +677,7 @@ mod tests {
         save_identity_atomic(&path, &identity).await.unwrap();
 
         let raw = tokio::fs::read_to_string(&path).await.unwrap();
-        assert_eq!(raw, identity.to_string());
+        assert_eq!(raw, identity.export());
         assert!(
             !tokio::fs::try_exists(path.with_file_name("identity.json.tmp"))
                 .await

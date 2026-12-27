@@ -43,6 +43,7 @@ pub extern "C" fn flspeak_headless_set_tray_callback(
     cb: Option<extern "C" fn(*mut c_void)>,
     user_data: *mut c_void,
 ) {
+    session::logging::install_panic_hook();
     let raw_user_data = user_data as usize;
     let _ = catch_unwind(AssertUnwindSafe(move || {
         persistent::set_tray_callback(cb, raw_user_data as *mut c_void);
@@ -52,6 +53,7 @@ pub extern "C" fn flspeak_headless_set_tray_callback(
 /// 切换无头接管状态；进入无头模式时确保持久化会话处于深休眠档位。
 #[unsafe(no_mangle)]
 pub extern "C" fn flspeak_headless_set_active(active: bool) {
+    session::logging::install_panic_hook();
     let _ = catch_unwind(AssertUnwindSafe(move || {
         persistent::set_headless_active(active);
     }));
@@ -62,6 +64,7 @@ pub extern "C" fn flspeak_headless_set_active(active: bool) {
 pub extern "C" fn flspeak_headless_get_tray_snapshot_json(
     system_locale_utf8: *const c_char,
 ) -> *mut c_char {
+    session::logging::install_panic_hook();
     let raw_locale = system_locale_utf8 as usize;
     catch_unwind(AssertUnwindSafe(move || {
         // SAFETY: 原始指针透传自调用方，仅在本调用栈内读取为只读 C 字符串。
@@ -81,6 +84,7 @@ pub extern "C" fn flspeak_headless_get_tray_snapshot_json(
 /// 释放由 `flspeak_headless_get_tray_snapshot_json` 分配的 C 字符串。
 #[unsafe(no_mangle)]
 pub extern "C" fn flspeak_headless_free_string(ptr: *mut c_char) {
+    session::logging::install_panic_hook();
     if ptr.is_null() {
         return;
     }
@@ -99,6 +103,7 @@ pub extern "C" fn flspeak_headless_dispatch_hotkey(
     action_id_utf8: *const c_char,
     pressed: bool,
 ) -> bool {
+    session::logging::install_panic_hook();
     let raw_action = action_id_utf8 as usize;
     catch_unwind(AssertUnwindSafe(move || {
         // SAFETY: 原始指针透传自调用方，仅在本调用栈内读取为只读 C 字符串。
@@ -116,6 +121,7 @@ pub extern "C" fn flspeak_headless_dispatch_hotkey(
 /// 无头模式下派发托盘菜单中的会话操作。
 #[unsafe(no_mangle)]
 pub extern "C" fn flspeak_headless_dispatch_tray_action(action_id_utf8: *const c_char) -> bool {
+    session::logging::install_panic_hook();
     let raw_action = action_id_utf8 as usize;
     catch_unwind(AssertUnwindSafe(move || {
         // SAFETY: 原始指针透传自调用方，仅在本调用栈内读取为只读 C 字符串。
@@ -133,6 +139,7 @@ pub extern "C" fn flspeak_headless_dispatch_tray_action(action_id_utf8: *const c
 /// 阻塞等待持久化会话与日志管道在超时预算内收尾，供无头退出阶段调用。
 #[unsafe(no_mangle)]
 pub extern "C" fn flspeak_headless_shutdown() -> bool {
+    session::logging::install_panic_hook();
     tracing::info!(target: "headless", "headless shutdown entry called");
     match catch_unwind(AssertUnwindSafe(
         persistent::shutdown_persistent_session_blocking,

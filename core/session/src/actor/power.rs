@@ -772,25 +772,27 @@ mod tests {
     #[tokio::test]
     async fn deep_sleep_self_move_to_newly_created_unknown_channel_fetches_and_emits_snapshot() {
         use crate::actor::directory::ChannelInfoLookup;
-        use crate::actor::test_support::TestCommandHandler;
-
         struct DenyDirectoryMiddleware {
             calls: Arc<std::sync::Mutex<Vec<String>>>,
         }
 
-        impl tsclient_rs::CommandMiddleware for DenyDirectoryMiddleware {
-            fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+        impl tsclient_rs::LineMiddleware for DenyDirectoryMiddleware {
+            fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
                 let calls = Arc::clone(&self.calls);
-                Arc::new(move |command| {
-                    calls.lock().unwrap().push(command);
-                    Box::pin(async {
-                        Err(tsclient_rs::Error::ServerError {
-                            id: "2568".into(),
-                            server_message: "insufficient client permissions".into(),
-                            extra_message: None,
+                Arc::new(
+                    move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                        calls.lock().unwrap().push(line.text);
+                        Box::pin(async {
+                            Err(tsclient_rs::Error::ServerError {
+                                id: "2568".into(),
+                                server_message: "insufficient client permissions".into(),
+                                extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
+                            })
                         })
-                    })
-                })
+                    },
+                )
             }
         }
 
@@ -802,7 +804,7 @@ mod tests {
                     "127.0.0.1:9987".into(),
                     "Self".into(),
                     tsclient_rs::ClientOptions {
-                        command_middleware: vec![Box::new(DenyDirectoryMiddleware {
+                        line_middleware: vec![Box::new(DenyDirectoryMiddleware {
                             calls: Arc::clone(&calls),
                         })],
                         ..Default::default()
@@ -950,27 +952,29 @@ mod tests {
 
     #[tokio::test]
     async fn shallow_sleep_and_disconnected_skip_snapshot_poll_and_reconcile_on_wakeup() {
-        use crate::actor::test_support::TestCommandHandler;
-
         struct RecordingDirectoryMiddleware {
             calls: Arc<std::sync::Mutex<Vec<String>>>,
         }
 
-        impl tsclient_rs::CommandMiddleware for RecordingDirectoryMiddleware {
-            fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+        impl tsclient_rs::LineMiddleware for RecordingDirectoryMiddleware {
+            fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
                 let calls = Arc::clone(&self.calls);
-                Arc::new(move |command| {
-                    if let Ok(mut guard) = calls.lock() {
-                        guard.push(command);
-                    }
-                    Box::pin(async {
-                        Err(tsclient_rs::Error::ServerError {
-                            id: "1281".into(),
-                            server_message: "database empty result set".into(),
-                            extra_message: None,
+                Arc::new(
+                    move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                        if let Ok(mut guard) = calls.lock() {
+                            guard.push(line.text);
+                        }
+                        Box::pin(async {
+                            Err(tsclient_rs::Error::ServerError {
+                                id: "1281".into(),
+                                server_message: "database empty result set".into(),
+                                extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
+                            })
                         })
-                    })
-                })
+                    },
+                )
             }
         }
 
@@ -989,7 +993,7 @@ mod tests {
                     "127.0.0.1:9987".into(),
                     "Self".into(),
                     tsclient_rs::ClientOptions {
-                        command_middleware: vec![Box::new(RecordingDirectoryMiddleware {
+                        line_middleware: vec![Box::new(RecordingDirectoryMiddleware {
                             calls: Arc::clone(&calls),
                         })],
                         ..Default::default()

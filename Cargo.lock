@@ -184,6 +184,7 @@ dependencies = [
  "df3-weights",
  "flate2",
  "num-complex",
+ "parking_lot",
  "realfft",
  "rusty-opus",
  "symphonia",
@@ -1018,6 +1019,7 @@ dependencies = [
  "flutter_rust_bridge",
  "jni",
  "ndk-context",
+ "parking_lot",
  "proto",
  "serde",
  "serde_json",
@@ -2689,6 +2691,7 @@ version = "0.1.25"
 dependencies = [
  "async-trait",
  "hickory-resolver 0.24.4",
+ "parking_lot",
  "server",
  "thiserror 2.0.21",
  "tokio",
@@ -3309,6 +3312,7 @@ dependencies = [
  "base64 0.22.1",
  "futures-core",
  "image",
+ "parking_lot",
  "proto",
  "pulldown-cmark",
  "rand 0.10.3",
@@ -4252,9 +4256,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tsclient-rs"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30db7f5529df0b7100588ff3d83816201cfa6093f52733a9989f1584b05169e0"
+version = "0.0.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -4266,12 +4268,14 @@ dependencies = [
  "curve25519-dalek",
  "der",
  "ed25519-dalek",
+ "futures-core",
  "hickory-resolver 0.26.3",
  "hkdf",
  "hmac",
  "md-5",
  "num-bigint",
  "p256",
+ "parking_lot",
  "rand 0.8.8",
  "reqwest",
  "rsa",

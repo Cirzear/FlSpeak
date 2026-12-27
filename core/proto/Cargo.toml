@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+parking_lot.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 hickory-resolver = "0.24.4"
