@@ -510,7 +510,6 @@ class AnimatedInkWell extends StatelessWidget {
     this.onLongPress,
     this.borderRadius,
     this.customBorder,
-    this.hoverColor,
     this.inkColor,
     this.statesController,
     this.selected = false,
@@ -522,7 +521,6 @@ class AnimatedInkWell extends StatelessWidget {
   final VoidCallback? onLongPress;
   final BorderRadius? borderRadius;
   final ShapeBorder? customBorder;
-  final Color? hoverColor;
   final Color? inkColor;
   final WidgetStatesController? statesController;
   final bool selected;
@@ -717,8 +715,8 @@ BorderRadius _groupedRowRadiusOf(prism.ItemPosition? position) {
       position == prism.ItemPosition.end ||
       position == prism.ItemPosition.startAndEnd;
   return prism.AppRadius.vertical(
-    top: isStart ? prism.AppCorner.xl : prism.AppCorner.none,
-    bottom: isEnd ? prism.AppCorner.xl : prism.AppCorner.none,
+    top: isStart ? prism.AppCorner.listGroup : prism.AppCorner.none,
+    bottom: isEnd ? prism.AppCorner.listGroup : prism.AppCorner.none,
   );
 }
 
@@ -1170,7 +1168,43 @@ class OptionsValueButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final button = prism.TextButton(
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _optionsValueMaxWidth),
+          child: prism.PopupValueText(
+            label,
+            alignment: AlignmentDirectional.centerEnd,
+          ),
+        ),
+        GlyphIcon(
+          Glyphs.picker,
+          size: IconSizes.medium,
+          color: scheme.onSurfaceVariant,
+        ),
+      ],
+    );
+    if (embedded) {
+      return Semantics(
+        label: label,
+        child: ExcludeSemantics(
+          child: IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: DefaultTextStyle(
+                style: prism.AppTextStyle.subheadline
+                    .of(context)
+                    .copyWith(color: scheme.onSurfaceVariant),
+                child: content,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return prism.TextButton(
       onPressed: onPressed,
       style: prism.ButtonStyle.from(
         foregroundColor: scheme.onSurfaceVariant,
@@ -1179,29 +1213,7 @@ class OptionsValueButton extends StatelessWidget {
         minimumSize: Size.zero,
         tapTargetSize: prism.TapTargetSize.shrinkWrap,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _optionsValueMaxWidth),
-            child: prism.PopupValueText(
-              label,
-              alignment: AlignmentDirectional.centerEnd,
-            ),
-          ),
-          GlyphIcon(
-            Glyphs.picker,
-            size: IconSizes.medium,
-            color: scheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-    if (!embedded) return button;
-    return Semantics(
-      label: label,
-      child: ExcludeSemantics(child: button),
+      child: content,
     );
   }
 }

@@ -1686,10 +1686,11 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                                 ? scheme.primaryContainer
                                 : scheme.surfaceContainerHigh,
                             shadows: menuShadowsOf(context),
+                            borderRadius: AppRadius.full,
                             clip: true,
                             child: AnimatedInkWell(
                               key: const ValueKey('chat-scroll-pill'),
-                              customBorder: AppShape.xl,
+                              customBorder: AppShape.full,
                               onTap: () {
                                 _scrollPillState.value = (
                                   visible: false,

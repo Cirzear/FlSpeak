@@ -582,6 +582,7 @@ class _ServerSection extends StatelessWidget {
           )
         else
           SurfaceCard(
+            shape: AppShape.all(AppCorner.listGroup),
             clip: true,
             child: Column(
               children: [
@@ -593,15 +594,18 @@ class _ServerSection extends StatelessWidget {
                       endIndent: 20,
                       color: dividerColorOf(context),
                     ),
-                  ServerRow(
-                    key: ValueKey('server-row-${servers[index].id}'),
-                    profile: servers[index],
-                    lastConnected: lastConnected[servers[index].id],
-                    connected: servers[index].id == connectedId,
-                    connecting: servers[index].id == connectingId,
-                    enabled: enabled && servers[index].id != connectingId,
-                    onTap: () => onConnect(servers[index]),
-                    onRemove: () => onRemove(servers[index]),
+                  ItemPositionProvider(
+                    position: ItemPosition.get(index, servers.length),
+                    child: ServerRow(
+                      key: ValueKey('server-row-${servers[index].id}'),
+                      profile: servers[index],
+                      lastConnected: lastConnected[servers[index].id],
+                      connected: servers[index].id == connectedId,
+                      connecting: servers[index].id == connectingId,
+                      enabled: enabled && servers[index].id != connectingId,
+                      onTap: () => onConnect(servers[index]),
+                      onRemove: () => onRemove(servers[index]),
+                    ),
                   ),
                 ],
               ],

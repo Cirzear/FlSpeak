@@ -542,13 +542,13 @@ class _ChannelTile extends StatelessWidget {
     final label = collapsed ? l10n.channelExpand : l10n.channelCollapse;
     return AnimatedInkWell(
       onTap: onToggleCollapse,
-      customBorder: AppShape.sm,
+      customBorder: AppShape.full,
       child: Semantics(
         label: label,
         expanded: !collapsed,
         child: SizedBox(
-          width: 24,
-          height: 36,
+          width: 28,
+          height: 28,
           child: Center(
             child: Icon(
               collapsed
@@ -636,95 +636,91 @@ class _ChannelTile extends StatelessWidget {
         enabled: menuItems.isNotEmpty,
         openOnSecondaryTap: true,
         items: menuItems,
-        builder: (context, _) => AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : Motion.effectsFast,
-          curve: Motion.effectsDefaultCurve,
-          decoration: ShapeDecoration(
-            color: selected ? scheme.primaryContainer : Colors.transparent,
-            shape: AppShape.md,
-          ),
-          child: ClipRSuperellipse(
-            borderRadius: AppRadius.md,
-            child: AnimatedInkWell(
-              onTap: onTap,
-              selected: selected,
-              customBorder: AppShape.md,
-              child: SizedBox(
-                height: 48,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 14),
-                  child: spacer == null
-                      ? Padding(
-                          padding: EdgeInsets.only(
-                            left: hasChildren && onToggleCollapse != null
-                                ? 4
-                                : 12,
+        builder: (context, _) {
+          final showToggle = hasChildren && onToggleCollapse != null;
+          final mainRow = AnimatedInkWell(
+            onTap: onTap,
+            selected: selected,
+            customBorder: AppShape.md,
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: EdgeInsets.only(left: showToggle ? 4 : 12, right: 14),
+                child: spacer == null
+                    ? Row(
+                        children: [
+                          ChannelIcon(
+                            iconId: channel.iconId,
+                            color: foreground,
                           ),
-                          child: Row(
-                            children: [
-                              if (hasChildren && onToggleCollapse != null)
-                                _buildCollapseToggle(context, l10n, foreground),
-                              ChannelIcon(
-                                iconId: channel.iconId,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.texts.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                color: selected
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (channel.passwordProtected == true)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.lock_rounded,
+                                size: IconSizes.small,
                                 color: foreground,
+                                semanticLabel: l10n.channelPasswordProtected,
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.texts.bodyMedium?.copyWith(
-                                    fontSize: 14,
-                                    color: selected
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                              ),
-                              if (channel.passwordProtected == true)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: Icon(
-                                    Icons.lock_rounded,
-                                    size: IconSizes.small,
-                                    color: foreground,
-                                    semanticLabel:
-                                        l10n.channelPasswordProtected,
-                                  ),
-                                ),
-                              if (unreadCount > 0)
-                                _buildUnreadPill(context, l10n),
-                            ],
-                          ),
-                        )
-                      : (hasChildren && onToggleCollapse != null) ||
-                            unreadCount > 0
-                      ? Row(
-                          children: [
-                            if (hasChildren && onToggleCollapse != null)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: _buildCollapseToggle(
-                                  context,
-                                  l10n,
-                                  foreground,
-                                ),
-                              ),
-                            Expanded(child: _spacerBody(context, foreground)),
-                            if (unreadCount > 0)
-                              _buildUnreadPill(context, l10n),
-                          ],
-                        )
-                      : _spacerBody(context, foreground),
-                ),
+                            ),
+                          if (unreadCount > 0) _buildUnreadPill(context, l10n),
+                        ],
+                      )
+                    : unreadCount > 0
+                    ? Row(
+                        children: [
+                          Expanded(child: _spacerBody(context, foreground)),
+                          _buildUnreadPill(context, l10n),
+                        ],
+                      )
+                    : _spacerBody(context, foreground),
               ),
             ),
-          ),
-        ),
+          );
+          return AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Motion.effectsFast,
+            curve: Motion.effectsDefaultCurve,
+            decoration: ShapeDecoration(
+              color: selected ? scheme.primaryContainer : Colors.transparent,
+              shape: AppShape.md,
+            ),
+            child: ClipRSuperellipse(
+              borderRadius: AppRadius.md,
+              child: showToggle
+                  ? Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: _buildCollapseToggle(
+                            context,
+                            l10n,
+                            foreground,
+                          ),
+                        ),
+                        Expanded(child: mainRow),
+                      ],
+                    )
+                  : mainRow,
+            ),
+          );
+        },
       ),
     );
   }

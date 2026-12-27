@@ -232,7 +232,7 @@ class _TitleMenuButton extends StatelessWidget {
     // bar, and a press turns the title into its menu at once.
     return PressRegion(
       onTap: onPressed,
-      shape: AppShape.sm,
+      shape: AppShape.full,
       overlay: PressRegion.focusOverlay,
       child: Row(
         mainAxisSize: MainAxisSize.min,

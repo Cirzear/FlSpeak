@@ -71,19 +71,16 @@ class ServerBadge extends ConsumerWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            ExpressiveFrame(
+            ServerIconGlyph(
+              choice: choice,
+              serverIconBytes: serverBytes,
               size: size,
+              frameColor: frameColor,
               loading: loading,
-              color: frameColor,
-              child: ServerIconGlyph(
-                choice: choice,
-                serverIconBytes: serverBytes,
-                size: size,
-                fallbackColor: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-                opacity: clampedOpacity,
-              ),
+              fallbackColor: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+              opacity: clampedOpacity,
             ),
             if (online)
               Positioned(
@@ -108,6 +105,8 @@ class ServerIconGlyph extends StatelessWidget {
     required this.size,
     required this.fallbackColor,
     this.serverIconBytes,
+    this.frameColor,
+    this.loading = false,
     this.useAutoGlyph = false,
     this.opacity = 1.0,
     super.key,
@@ -117,6 +116,8 @@ class ServerIconGlyph extends StatelessWidget {
   final Uint8List? serverIconBytes;
   final double size;
   final Color fallbackColor;
+  final Color? frameColor;
+  final bool loading;
   final bool useAutoGlyph;
   final double opacity;
 
@@ -126,33 +127,42 @@ class ServerIconGlyph extends StatelessWidget {
     final effectiveFallbackColor = clampedOpacity < 1.0
         ? fallbackColor.withValues(alpha: fallbackColor.a * clampedOpacity)
         : fallbackColor;
-    final fallback = Icon(
-      useAutoGlyph ? choice.pickerIcon : choice.fallbackPreset.icon,
-      size: size * 0.5,
-      color: effectiveFallbackColor,
+    final cloverFallback = ExpressiveFrame(
+      size: size,
+      loading: loading,
+      color: frameColor,
+      child: Icon(
+        useAutoGlyph ? choice.pickerIcon : choice.fallbackPreset.icon,
+        size: size * 0.5,
+        color: effectiveFallbackColor,
+      ),
     );
     final bytes = choice.isAuto ? serverIconBytes : null;
-    if (bytes == null) return fallback;
-    final imageSize = size * 0.55;
-    final cacheExtent = (imageSize * MediaQuery.devicePixelRatioOf(context))
+    if (bytes == null) return cloverFallback;
+    final cacheExtent = (size * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(1, 256);
-    return Image.memory(
-      bytes,
-      width: imageSize,
-      height: imageSize,
-      fit: BoxFit.contain,
-      opacity: clampedOpacity < 1.0
-          ? AlwaysStoppedAnimation<double>(clampedOpacity)
-          : null,
-      cacheWidth: cacheExtent,
-      cacheHeight: cacheExtent,
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) return child;
-        return fallback;
-      },
-      errorBuilder: (context, error, stackTrace) => fallback,
+    return SizedBox.square(
+      dimension: size,
+      child: ClipOval(
+        child: Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          opacity: clampedOpacity < 1.0
+              ? AlwaysStoppedAnimation<double>(clampedOpacity)
+              : null,
+          cacheWidth: cacheExtent,
+          cacheHeight: cacheExtent,
+          excludeFromSemantics: true,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            if (wasSynchronouslyLoaded || frame != null) return child;
+            return cloverFallback;
+          },
+          errorBuilder: (context, error, stackTrace) => cloverFallback,
+        ),
+      ),
     );
   }
 }

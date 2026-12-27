@@ -32,6 +32,7 @@ class ClientActionsButton extends ConsumerWidget {
     required this.client,
     this.child = const SizedBox.shrink(),
     this.compactMenuOnTap = false,
+    this.shape,
     this.radioSemanticLabel,
     this.onShowDetails,
     this.onDirectChat,
@@ -42,6 +43,7 @@ class ClientActionsButton extends ConsumerWidget {
   final ClientView client;
   final Widget child;
   final bool compactMenuOnTap;
+  final OutlinedBorder? shape;
   final String? radioSemanticLabel;
   final VoidCallback? onShowDetails;
   final VoidCallback? onDirectChat;
@@ -72,7 +74,7 @@ class ClientActionsButton extends ConsumerWidget {
     Widget buildTile(VoidCallback? onTap) {
       final surface = PressSurface(
         fill: isSelected ? scheme.primaryContainer : Colors.transparent,
-        shape: AppShape.md,
+        shape: shape ?? AppShape.md,
         foreground: foreground,
         selected: isSelected,
         clipsChild: true,

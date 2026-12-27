@@ -265,7 +265,7 @@ class _AboutCardState extends ConsumerState<AboutCard> {
                         onTap: () => _openUrl(_licenseUrl),
                         child: ExcludeSemantics(
                           child: AnimatedInkWell(
-                            customBorder: AppShape.sm,
+                            customBorder: AppShape.full,
                             onTap: () => _openUrl(_licenseUrl),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -308,7 +308,7 @@ class _AboutCardState extends ConsumerState<AboutCard> {
                     cursor: SystemMouseCursors.click,
                     child: AnimatedInkWell(
                       key: const ValueKey('about-open-source-notices'),
-                      customBorder: AppShape.sm,
+                      customBorder: AppShape.md,
                       onTap: _openNotices,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -552,7 +552,7 @@ class _InteractiveLinkState extends State<_InteractiveLink> {
               color: _hovered
                   ? scheme.primary.withValues(alpha: 0.1)
                   : Colors.transparent,
-              shape: AppShape.xs,
+              shape: AppShape.full,
             ),
             child: Text(
               widget.text,

@@ -71,17 +71,13 @@ void main() {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-        if (!tester
-            .widget<ExpressiveFrame>(find.byType(ExpressiveFrame))
-            .loading) {
+        if (find.byType(ExpressiveFrame).evaluate().isEmpty) {
           break;
         }
       }
       expect(find.byType(Image), findsOneWidget);
-      expect(
-        tester.widget<ExpressiveFrame>(find.byType(ExpressiveFrame)).loading,
-        isFalse,
-      );
+      expect(find.byType(ClipRSuperellipse), findsOneWidget);
+      expect(find.byType(ExpressiveFrame), findsNothing);
       await tester.pump(const Duration(seconds: 2));
       expect(tester.binding.hasScheduledFrame, isFalse);
     },

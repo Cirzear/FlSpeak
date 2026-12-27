@@ -432,7 +432,7 @@ class _AttributeRow extends StatelessWidget {
     if (callback == null) return row;
 
     return AnimatedInkWell(
-      customBorder: AppShape.sm,
+      customBorder: AppShape.md,
       onTap: callback,
       child: Semantics(
         label: label,

@@ -19,6 +19,7 @@ import 'package:flspeak/core/server_icon.dart';
 import 'package:flspeak/l10n/app_localizations.dart';
 import 'package:flspeak/localization.dart';
 import 'package:flspeak/theme/app_theme.dart';
+import 'package:flspeak/widgets/expressive_frame.dart';
 import 'package:flspeak/widgets/monogram.dart';
 import 'package:flspeak/widgets/prism.dart';
 import 'package:flspeak/widgets/server_icon_picker.dart';
@@ -152,14 +153,25 @@ void main() {
 
       // 无缓存服务器图标时回退到社区预设。
       expect(find.byIcon(ServerIcon.community.icon), findsOneWidget);
+      expect(find.byType(ExpressiveFrame), findsOneWidget);
       expect(find.byType(Image), findsNothing);
 
-      // 收到服务器图标后，默认自动模式切换为图片展示。
+      // 收到服务器图标后，默认自动模式在解码完成后切换为正圆图片展示，不使用四叶花框。
       core.changes.add(
         CoreEvent.serverIconUpdated(serverId: 's1:9987', bytes: _validPng),
       );
-      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        if (find.byType(ExpressiveFrame).evaluate().isEmpty) {
+          break;
+        }
+      }
       expect(find.byType(Image), findsOneWidget);
+      expect(find.byType(ClipOval), findsOneWidget);
+      expect(find.byType(ExpressiveFrame), findsNothing);
 
       // 用户显式选择预设图标后覆盖服务器图标；切回自动后恢复服务器图标。
       container
@@ -167,13 +179,24 @@ void main() {
           .setServerIcon('s1:9987', ServerIconChoice.preset(ServerIcon.gaming));
       await tester.pump();
       expect(find.byType(Image), findsNothing);
+      expect(find.byType(ExpressiveFrame), findsOneWidget);
       expect(find.byIcon(ServerIcon.gaming.icon), findsOneWidget);
 
       container
           .read(preferencesProvider.notifier)
           .setServerIcon('s1:9987', ServerIconChoice.auto);
-      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        if (find.byType(ExpressiveFrame).evaluate().isEmpty) {
+          break;
+        }
+      }
       expect(find.byType(Image), findsOneWidget);
+      expect(find.byType(ClipOval), findsOneWidget);
+      expect(find.byType(ExpressiveFrame), findsNothing);
     },
   );
 

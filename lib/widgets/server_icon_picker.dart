@@ -17,7 +17,6 @@ import '../core/server_icon.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
-import 'expressive_frame.dart';
 import 'monogram.dart';
 import 'prism.dart';
 
@@ -79,20 +78,17 @@ class ServerIconGrid extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Column(
                       children: [
-                        ExpressiveFrame(
+                        ServerIconGlyph(
+                          choice: icon,
+                          serverIconBytes: serverIconBytes,
                           size: 48,
-                          color: selected == icon
+                          frameColor: selected == icon
                               ? scheme.primaryContainer
                               : scheme.surfaceContainerHigh,
-                          child: ServerIconGlyph(
-                            choice: icon,
-                            serverIconBytes: serverIconBytes,
-                            size: 48,
-                            useAutoGlyph: true,
-                            fallbackColor: selected == icon
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurfaceVariant,
-                          ),
+                          useAutoGlyph: true,
+                          fallbackColor: selected == icon
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant,
                         ),
                         const SizedBox(height: 8),
                         Text(

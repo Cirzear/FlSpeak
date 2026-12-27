@@ -49,7 +49,7 @@ const double _labelGap = 12.0;
 const double _indicatorWidth = 3.0;
 const double _indicatorHeight = 16.0;
 const Duration _expandDuration = Duration(milliseconds: 250);
-final _itemShape = AppShape.all(10);
+const _itemShape = AppShape.full;
 
 enum AppNavDestination { home, server, settings }
 
@@ -358,29 +358,7 @@ class _SidebarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget body = IconTheme.merge(
       data: IconThemeData(size: _iconSize, color: colors.icon),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          children: [
-            if (selected)
-              PositionedDirectional(
-                start: 0,
-                top: (height - _indicatorHeight) / 2,
-                width: _indicatorWidth,
-                height: _indicatorHeight,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: colors.indicator,
-                      shape: AppShape.full,
-                    ),
-                  ),
-                ),
-              ),
-            child,
-          ],
-        ),
-      ),
+      child: SizedBox(height: height, child: child),
     );
     final Widget surface = FocusRing(
       shape: _itemShape,
@@ -400,7 +378,7 @@ class _SidebarButton extends StatelessWidget {
             : body,
       ),
     );
-    return Padding(
+    final Widget padded = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: sideInset,
         vertical: _itemGap / 2,
@@ -417,6 +395,28 @@ class _SidebarButton extends StatelessWidget {
               child: ExcludeSemantics(child: surface),
             )
           : surface,
+    );
+    if (!selected) {
+      return padded;
+    }
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        padded,
+        PositionedDirectional(
+          start: 0,
+          width: _indicatorWidth,
+          height: _indicatorHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: colors.indicator,
+                shape: AppShape.full,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

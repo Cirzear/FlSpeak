@@ -567,7 +567,11 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                     popupBuilder: (_) => PopupMenu(items: overflowItems),
                   ),
               ];
-              final row = ListRow(
+              final contentRow = ListRow(
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: trailingWidgets.isEmpty ? 16 : 8,
+                ),
                 leading: Icon(
                   file.directory
                       ? Icons.folder_outlined
@@ -577,14 +581,8 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                 subtitle: file.directory
                     ? null
                     : Text(formatByteSize(file.size)),
-                trailing: trailingWidgets.isEmpty
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: trailingWidgets,
-                      ),
               );
-              final interactiveRow = file.directory
+              final mainArea = file.directory
                   ? AnimatedInkWell(
                       customBorder: AppShape.md,
                       onTap: _loading
@@ -593,9 +591,20 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                               setState(() => _path = file.path);
                               _load();
                             },
-                      child: row,
+                      child: contentRow,
                     )
-                  : row;
+                  : contentRow;
+              final interactiveRow = trailingWidgets.isEmpty
+                  ? mainArea
+                  : Row(
+                      children: [
+                        Expanded(child: mainArea),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: trailingWidgets,
+                        ),
+                      ],
+                    );
               if (menuItems.isEmpty) return interactiveRow;
               return ContextMenuRegion(
                 menuItems: menuItems,

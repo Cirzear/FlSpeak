@@ -19,7 +19,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/common.dart';
-import '../../../widgets/expressive_frame.dart';
 import '../../../widgets/monogram.dart';
 import '../../../widgets/prism.dart';
 import '../../../widgets/server_icon_picker.dart';
@@ -468,17 +467,14 @@ class _AddServerFormState extends ConsumerState<_AddServerForm> {
         const SizedBox(height: 20),
         Row(
           children: [
-            ExpressiveFrame(
+            ServerIconGlyph(
+              choice: _icon,
+              serverIconBytes: widget.server == null
+                  ? null
+                  : view.serverIconBytes[widget.server!.id],
               size: 44,
-              child: ServerIconGlyph(
-                choice: _icon,
-                serverIconBytes: widget.server == null
-                    ? null
-                    : view.serverIconBytes[widget.server!.id],
-                size: 44,
-                useAutoGlyph: true,
-                fallbackColor: context.scheme.onPrimaryContainer,
-              ),
+              useAutoGlyph: true,
+              fallbackColor: context.scheme.onPrimaryContainer,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -534,7 +530,7 @@ class _ConnectionOptionsToggle extends StatelessWidget {
     final scheme = context.scheme;
     return PressSurface(
       fill: Colors.transparent,
-      shape: AppShape.all(8),
+      shape: AppShape.full,
       look: PressLook.tint,
       onPressed: onTap,
       child: Semantics(

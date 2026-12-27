@@ -108,6 +108,7 @@ String _displayNickname(String raw) {
 
 class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   late final TextEditingController _draft = TextEditingController();
+  late final FocusNode _nicknameFocus = FocusNode();
   late String _nickname = _displayNickname(widget.nickname);
   bool _editing = false;
   bool _editingAvatar = false;
@@ -137,6 +138,7 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   @override
   void dispose() {
     _draft.dispose();
+    _nicknameFocus.dispose();
     super.dispose();
   }
 
@@ -274,15 +276,27 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: ShapeDecoration(
-            color: surfaceColorFor(
-              context.raisedSurfaceLevel,
-              context.prismScheme,
-            ),
-            shape: AppShape.xl,
-          ),
+        ListenableBuilder(
+          listenable: _nicknameFocus,
+          builder: (context, child) {
+            final scheme = context.scheme;
+            final showFocusedBorder = _editing && _nicknameFocus.hasFocus;
+            return Container(
+              padding: const EdgeInsets.all(8),
+              decoration: ShapeDecoration(
+                color: surfaceColorFor(
+                  context.raisedSurfaceLevel,
+                  context.prismScheme,
+                ),
+                shape: AppShape.xl.copyWith(
+                  side: showFocusedBorder
+                      ? BorderSide(color: scheme.primary, width: 2)
+                      : BorderSide.none,
+                ),
+              ),
+              child: child,
+            );
+          },
           child: AnimatedSwitcher(
             duration: Motion.effectsFast,
             switchInCurve: Motion.effectsFastCurve,
@@ -394,6 +408,7 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
             child: TextField(
               key: const ValueKey('identity-nickname-field'),
               controller: _draft,
+              focusNode: _nicknameFocus,
               autofocus: true,
               enabled: !_busy,
               autocorrect: false,
@@ -406,22 +421,18 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
               onSubmitted: (_) => _commit(),
               decoration: InputDecoration(
                 hintText: l10n.connectNicknameLabel,
+                filled: false,
+                hoverColor: Colors.transparent,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 8,
                   vertical: 8,
                 ),
-                border: AppShape.input.copyWith(
-                  borderRadius: AppRadius.sm,
-                  borderSide: BorderSide(color: scheme.outline),
-                ),
-                enabledBorder: AppShape.input.copyWith(
-                  borderRadius: AppRadius.sm,
-                  borderSide: BorderSide(color: scheme.outline),
-                ),
-                focusedBorder: AppShape.input.copyWith(
-                  borderRadius: AppRadius.sm,
-                  borderSide: BorderSide(color: scheme.primary, width: 2),
-                ),
+                border: const NoInputBorder(),
+                enabledBorder: const NoInputBorder(),
+                focusedBorder: const NoInputBorder(),
+                disabledBorder: const NoInputBorder(),
+                errorBorder: const NoInputBorder(),
+                focusedErrorBorder: const NoInputBorder(),
               ),
             ),
           ),

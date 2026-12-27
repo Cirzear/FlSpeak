@@ -85,19 +85,39 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
     String? title,
   }) {
     final tileKey = ValueKey('settings-hotkey-${action.name}');
-    return SettingsTile(
-      key: tileKey,
-      icon: _hotkeyActionIcon(action),
-      title: title ?? _hotkeyActionTitle(l10n, action),
-      subtitle: _hotkeySubtitle(l10n, binding, status),
-      trailing: binding != null && status?.needsPermission == true
-          ? TonalButton(
+    final needsAuthorize = binding != null && status?.needsPermission == true;
+    final resolvedTitle = title ?? _hotkeyActionTitle(l10n, action);
+    if (needsAuthorize) {
+      return SettingsTile(
+        key: tileKey,
+        icon: _hotkeyActionIcon(action),
+        title: resolvedTitle,
+        subtitle: _hotkeySubtitle(l10n, binding, status),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            TonalButton(
               key: ValueKey('settings-hotkey-${action.name}-authorize'),
               size: TonalButtonSize.compact,
               label: l10n.settingsPttHotkeyGrantPermission,
               onPressed: () => unawaited(_authorizeHotkey()),
-            )
-          : null,
+            ),
+            IconButton(
+              key: ValueKey('settings-hotkey-${action.name}-edit'),
+              semanticLabel: resolvedTitle,
+              onPressed: () => unawaited(pickHotkey(context, ref, action)),
+              icon: const Icon(Icons.edit_rounded, size: IconSizes.medium),
+            ),
+          ],
+        ),
+      );
+    }
+    return SettingsTile(
+      key: tileKey,
+      icon: _hotkeyActionIcon(action),
+      title: resolvedTitle,
+      subtitle: _hotkeySubtitle(l10n, binding, status),
       onTap: () => unawaited(pickHotkey(context, ref, action)),
     );
   }

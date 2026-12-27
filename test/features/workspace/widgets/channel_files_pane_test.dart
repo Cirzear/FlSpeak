@@ -398,7 +398,7 @@ void main() {
         find.descendant(
           of: find.ancestor(
             of: find.text('fixture.txt'),
-            matching: find.byType(ListRow),
+            matching: find.byType(ContextMenuRegion),
           ),
           matching: find.byIcon(Icons.download_rounded),
         ),
@@ -640,7 +640,7 @@ void main() {
       // Open overflow menu on folder -> Delete shows pre-counted summary (3 files, 4.0 KiB).
       final folderRow = find.ancestor(
         of: find.text('folder'),
-        matching: find.byType(ListRow),
+        matching: find.byType(ContextMenuRegion),
       );
       await tester.tap(
         find.descendant(
@@ -659,7 +659,7 @@ void main() {
       // Rename file via overflow menu.
       final fileRow = find.ancestor(
         of: find.text('fixture.txt'),
-        matching: find.byType(ListRow),
+        matching: find.byType(ContextMenuRegion),
       );
       await tester.tap(
         find.descendant(

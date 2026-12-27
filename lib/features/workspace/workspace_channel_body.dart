@@ -71,6 +71,7 @@ class _CompactMemberChip extends ConsumerWidget {
       child: ClientActionsButton(
         client: member,
         compactMenuOnTap: true,
+        shape: AppShape.full,
         onShowDetails: () => unawaited(showMemberDetailsSheet(context, member)),
         onDirectChat: () {},
         onWatchStream: (_) {},

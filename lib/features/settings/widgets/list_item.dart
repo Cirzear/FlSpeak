@@ -208,11 +208,7 @@ class ListItem<T> extends StatelessWidget {
     if (onTap == null) {
       return row;
     }
-    return AnimatedInkWell(
-      onTap: onTap,
-      customBorder: AppShape.none,
-      child: row,
-    );
+    return AnimatedInkWell(onTap: onTap, customBorder: AppShape.md, child: row);
   }
 
   Widget get _pageTrailing =>
@@ -265,9 +261,13 @@ class ListItem<T> extends StatelessWidget {
           onTap: checkboxDelegate.onChanged == null
               ? null
               : () => checkboxDelegate.onChanged!(!checkboxDelegate.value),
-          trailing: Checkbox(
-            value: checkboxDelegate.value,
-            onChanged: checkboxDelegate.onChanged,
+          trailing: IgnorePointer(
+            child: ExcludeFocus(
+              child: Checkbox(
+                value: checkboxDelegate.value,
+                onChanged: checkboxDelegate.onChanged,
+              ),
+            ),
           ),
         );
       case final _ToggleAction toggleAction:
@@ -277,10 +277,14 @@ class ListItem<T> extends StatelessWidget {
           onTap: toggleAction.onChanged == null
               ? null
               : () => toggleAction.onChanged!(!toggleAction.value),
-          trailing: Switch(
-            value: toggleAction.value,
-            onChanged: toggleAction.onChanged,
-            semanticLabel: toggleAction.semanticLabel,
+          trailing: IgnorePointer(
+            child: ExcludeFocus(
+              child: Switch(
+                value: toggleAction.value,
+                onChanged: toggleAction.onChanged,
+                semanticLabel: toggleAction.semanticLabel,
+              ),
+            ),
           ),
         );
       case _DefaultAction():

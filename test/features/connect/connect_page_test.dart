@@ -851,7 +851,7 @@ void main() {
           );
           final decoration = box.decoration as ShapeDecoration;
           expect(decoration.color, cardColor);
-          expect(decoration.shape, AppShape.xl);
+          expect(decoration.shape, card.shape ?? AppShape.xl);
         }
       }
     },

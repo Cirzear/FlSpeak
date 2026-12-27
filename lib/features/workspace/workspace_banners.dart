@@ -263,7 +263,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
     return PressSurface(
       key: _buttonKey,
       fill: Colors.transparent,
-      shape: AppShape.sm,
+      shape: AppShape.full,
       look: PressLook.tint,
       onPressed: () => _openScopePopover(context),
       child: Semantics(

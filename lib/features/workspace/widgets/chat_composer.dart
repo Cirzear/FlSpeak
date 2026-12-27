@@ -105,18 +105,20 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
     required LiquidGlassStyle glassStyle,
     required Color fallbackColor,
     required List<BoxShadow> shadows,
+    BorderRadius borderRadius = AppRadius.xl,
     bool clip = false,
     bool omitOutline = false,
     required Widget child,
   }) {
     final scheme = context.scheme;
+    final resolvedShape = AppShape.of(borderRadius);
     final content = clip
-        ? ClipRSuperellipse(borderRadius: AppRadius.xl, child: child)
+        ? ClipRSuperellipse(borderRadius: borderRadius, child: child)
         : child;
     if (LiquidGlassScope.of(context)) {
       return LiquidGlass(
         style: glassStyle,
-        borderRadius: AppRadius.xl,
+        borderRadius: borderRadius,
         shadows: shadows,
         child: content,
       );
@@ -125,8 +127,8 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
       decoration: ShapeDecoration(
         color: fallbackColor,
         shape: omitOutline
-            ? AppShape.xl
-            : AppShape.xl.copyWith(side: BorderSide(color: scheme.outline)),
+            ? resolvedShape
+            : resolvedShape.copyWith(side: BorderSide(color: scheme.outline)),
         shadows: shadows,
       ),
       child: content,
@@ -254,10 +256,10 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                               color: active
                                   ? scheme.primaryContainer
                                   : Colors.transparent,
-                              shape: AppShape.sm,
+                              shape: AppShape.md,
                             ),
                             child: AnimatedInkWell(
-                              customBorder: AppShape.sm,
+                              customBorder: AppShape.md,
                               onTap: () =>
                                   _applyAutocompleteSelection(ac, index),
                               child: Padding(

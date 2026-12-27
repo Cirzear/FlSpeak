@@ -272,7 +272,7 @@ class _FontFamilySection extends ConsumerWidget {
     Widget card(VoidCallback onTap) => PressSurface(
       key: const ValueKey('settings-font-family-card'),
       fill: cardColor,
-      shape: AppShape.lg,
+      shape: AppShape.all(AppCorner.listGroup),
       childFills: true,
       clipsChild: true,
       onPressed: onTap,
@@ -290,7 +290,7 @@ class _FontFamilySection extends ConsumerWidget {
           const SizedBox(height: 8),
           context.isCompact
               ? OpenContainer<void>(
-                  closedShape: AppShape.lg,
+                  closedShape: AppShape.all(AppCorner.listGroup),
                   closedBuilder: (_, open) => card(open),
                   openBuilder: (_, _) => const FontFamilyView(),
                 )
@@ -378,7 +378,7 @@ class _TextScaleSectionState extends ConsumerState<_TextScaleSection> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             decoration: ShapeDecoration(
               color: context.raisedSurfaceColor,
-              shape: AppShape.lg,
+              shape: AppShape.all(AppCorner.listGroup),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

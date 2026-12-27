@@ -389,24 +389,29 @@ class _CompactWorkspaceBottomBarState
           context,
           floating: floating,
           color: pttActive ? scheme.primary : null,
-          child: Semantics(
+          child: PressSurface(
             key: const ValueKey('compact-voice-ptt-toggle'),
-            button: true,
-            label: l10n.voiceHoldToTalk,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _switchToVoiceControl,
-              onLongPressStart: (_) {
-                HapticFeedback.selectionClick();
-                _setPttHeld(true);
-              },
-              onLongPressEnd: (_) => _setPttHeld(false),
-              onLongPressCancel: () => _setPttHeld(false),
-              child: Center(
-                child: Icon(
-                  pttActive ? Icons.mic_rounded : Icons.mic_none_rounded,
-                  size: IconSizes.toolbar,
-                  color: pttActive ? scheme.onPrimary : scheme.onSurface,
+            fill: Colors.transparent,
+            shape: AppShape.full,
+            look: PressLook.tint,
+            onPressed: _switchToVoiceControl,
+            childFills: true,
+            child: Semantics(
+              label: l10n.voiceHoldToTalk,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onLongPressStart: (_) {
+                  HapticFeedback.selectionClick();
+                  _setPttHeld(true);
+                },
+                onLongPressEnd: (_) => _setPttHeld(false),
+                onLongPressCancel: () => _setPttHeld(false),
+                child: Center(
+                  child: Icon(
+                    pttActive ? Icons.mic_rounded : Icons.mic_none_rounded,
+                    size: IconSizes.toolbar,
+                    color: pttActive ? scheme.onPrimary : scheme.onSurface,
+                  ),
                 ),
               ),
             ),
@@ -751,28 +756,35 @@ class _VoiceControlSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox.expand(
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: backgroundColor),
-        child: AnimatedInkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: IconSizes.medium, color: foregroundColor),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.texts.labelLarge?.copyWith(
-                      color: foregroundColor,
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: backgroundColor,
+            shape: AppShape.full,
+          ),
+          child: AnimatedInkWell(
+            onTap: onTap,
+            customBorder: AppShape.full,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: IconSizes.medium, color: foregroundColor),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.labelLarge?.copyWith(
+                        color: foregroundColor,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
