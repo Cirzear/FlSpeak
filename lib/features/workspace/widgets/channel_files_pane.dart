@@ -567,7 +567,11 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                     popupBuilder: (_) => PopupMenu(items: overflowItems),
                   ),
               ];
-              final row = ListRow(
+              final contentRow = ListRow(
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: trailingWidgets.isEmpty ? 16 : 8,
+                ),
                 leading: Icon(
                   file.directory
                       ? Icons.folder_outlined
@@ -577,14 +581,8 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                 subtitle: file.directory
                     ? null
                     : Text(formatByteSize(file.size)),
-                trailing: trailingWidgets.isEmpty
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: trailingWidgets,
-                      ),
               );
-              final interactiveRow = file.directory
+              final mainArea = file.directory
                   ? AnimatedInkWell(
                       customBorder: AppShape.md,
                       onTap: _loading
@@ -593,9 +591,20 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
                               setState(() => _path = file.path);
                               _load();
                             },
-                      child: row,
+                      child: contentRow,
                     )
-                  : row;
+                  : contentRow;
+              final interactiveRow = trailingWidgets.isEmpty
+                  ? mainArea
+                  : Row(
+                      children: [
+                        Expanded(child: mainArea),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: trailingWidgets,
+                        ),
+                      ],
+                    );
               if (menuItems.isEmpty) return interactiveRow;
               return ContextMenuRegion(
                 menuItems: menuItems,
@@ -686,16 +695,19 @@ class _ChannelFilesPaneState extends ConsumerState<ChannelFilesPane> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    key: const ValueKey('file-password-field'),
-                    controller: _password,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      hintText: l10n.channelPasswordLabel,
+                  child: Semantics(
+                    label: l10n.channelPasswordLabel,
+                    child: TextField(
+                      key: const ValueKey('file-password-field'),
+                      controller: _password,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        hintText: l10n.channelPasswordLabel,
+                      ),
+                      onSubmitted: (_) => _load(),
                     ),
-                    onSubmitted: (_) => _load(),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -957,13 +969,16 @@ class _EntryNameFormState extends State<_EntryNameForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          key: const ValueKey('file-name-field'),
-          controller: _controller,
-          autofocus: true,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: widget.hintText),
-          onSubmitted: (_) => _submit(),
+        Semantics(
+          label: widget.hintText,
+          child: TextField(
+            key: const ValueKey('file-name-field'),
+            controller: _controller,
+            autofocus: true,
+            autocorrect: false,
+            decoration: InputDecoration(hintText: widget.hintText),
+            onSubmitted: (_) => _submit(),
+          ),
         ),
         if (_error != null)
           Padding(

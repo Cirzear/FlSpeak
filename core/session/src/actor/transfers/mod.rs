@@ -69,19 +69,17 @@ const MAX_CHANNEL_IMAGE_FLOOD_RETRIES: u8 = 3;
 
 /// 跟踪并自动清理单次传输或批量文件操作的取消句柄。
 pub(super) struct TransferAbortGuard {
-    aborts: Arc<std::sync::Mutex<HashMap<u64, AbortSignal>>>,
+    aborts: Arc<parking_lot::Mutex<HashMap<u64, AbortSignal>>>,
     id: u64,
 }
 
 impl TransferAbortGuard {
     fn register(
-        aborts: &Arc<std::sync::Mutex<HashMap<u64, AbortSignal>>>,
+        aborts: &Arc<parking_lot::Mutex<HashMap<u64, AbortSignal>>>,
         id: u64,
     ) -> (AbortSignal, Self) {
         let signal = AbortSignal::new();
-        if let Ok(mut guard) = aborts.lock() {
-            guard.insert(id, signal.clone());
-        }
+        aborts.lock().insert(id, signal.clone());
         (
             signal,
             Self {
@@ -94,9 +92,7 @@ impl TransferAbortGuard {
 
 impl Drop for TransferAbortGuard {
     fn drop(&mut self) {
-        if let Ok(mut guard) = self.aborts.lock() {
-            guard.remove(&self.id);
-        }
+        self.aborts.lock().remove(&self.id);
     }
 }
 
@@ -107,7 +103,7 @@ pub(super) enum ChannelImageDirState {
 }
 
 type ChannelImageFetchKey = (u64, String, u64, String);
-type ChannelImageProgressListeners = Arc<std::sync::Mutex<Vec<crate::media::ProgressCallback>>>;
+type ChannelImageProgressListeners = Arc<parking_lot::Mutex<Vec<crate::media::ProgressCallback>>>;
 
 struct ChannelImageEntry {
     waiters: Vec<oneshot::Sender<Result<Vec<u8>, SessionError>>>,
@@ -446,7 +442,7 @@ pub(super) struct MediaTransferState {
     pending_channel_images: VecDeque<PendingChannelImage>,
     active_channel_image_downloads: usize,
     pub(in crate::actor) pacer: MediaPacer,
-    transfer_aborts: Arc<std::sync::Mutex<HashMap<u64, AbortSignal>>>,
+    transfer_aborts: Arc<parking_lot::Mutex<HashMap<u64, AbortSignal>>>,
     tcp_transfer_ids: HashMap<u64, i32>,
 }
 
@@ -485,14 +481,14 @@ impl MediaTransferState {
             pending_channel_images: VecDeque::new(),
             active_channel_image_downloads: 0,
             pacer: MediaPacer::new(),
-            transfer_aborts: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            transfer_aborts: Arc::new(parking_lot::Mutex::new(HashMap::new())),
             tcp_transfer_ids: HashMap::new(),
         }
     }
 
     pub(super) fn set_transfer_aborts(
         &mut self,
-        aborts: Arc<std::sync::Mutex<HashMap<u64, AbortSignal>>>,
+        aborts: Arc<parking_lot::Mutex<HashMap<u64, AbortSignal>>>,
     ) {
         self.transfer_aborts = aborts;
     }
@@ -536,9 +532,7 @@ impl MediaTransferState {
     }
 
     pub(super) fn abort_transfer(&mut self, id: u64) -> Option<i32> {
-        if let Ok(guard) = self.transfer_aborts.lock()
-            && let Some(signal) = guard.get(&id)
-        {
+        if let Some(signal) = self.transfer_aborts.lock().get(&id) {
             signal.abort();
         }
         self.tcp_transfer_ids.remove(&id)
@@ -547,9 +541,8 @@ impl MediaTransferState {
     pub(super) fn is_transfer_aborted(&self, id: u64) -> bool {
         self.transfer_aborts
             .lock()
-            .ok()
-            .and_then(|guard| guard.get(&id).map(AbortSignal::is_aborted))
-            .unwrap_or(false)
+            .get(&id)
+            .is_some_and(AbortSignal::is_aborted)
     }
 
     pub(super) fn reset_on_disconnect(&mut self) {
@@ -582,10 +575,8 @@ impl MediaTransferState {
         self.channel_image_dirs.shrink_to_fit();
         self.tcp_transfer_ids.clear();
         self.tcp_transfer_ids.shrink_to_fit();
-        if let Ok(mut guard) = self.transfer_aborts.lock() {
-            for (_, signal) in guard.drain() {
-                signal.abort();
-            }
+        for (_, signal) in self.transfer_aborts.lock().drain() {
+            signal.abort();
         }
         self.reset_avatar_session_state();
         self.active_server_icon_id = None;

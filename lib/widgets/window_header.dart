@@ -1,4 +1,4 @@
-// Adapted from FlClash (7fd417f, GPL-3.0): lib/manager/window_manager.dart & lib/ui/scaffold.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (7fd417f, GPL-3.0): lib/manager/window_manager.dart & lib/ui/scaffold.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -104,6 +104,7 @@ class WindowHeader extends StatelessWidget {
         isWindows ? WindowChrome.toggleMaximize() : WindowChrome.toggleZoom(),
       ),
       title: title,
+      titleHorizontalInset: isWindows ? 0 : macOSTrafficLightsArea.width,
       actions: isWindows ? const WindowHeaderActions() : null,
     );
   }
@@ -116,6 +117,7 @@ class WindowHeaderBar extends StatelessWidget {
     required this.onDragStart,
     required this.onDoubleTap,
     this.title,
+    this.titleHorizontalInset = 0,
     this.actions,
   });
 
@@ -123,6 +125,7 @@ class WindowHeaderBar extends StatelessWidget {
   final VoidCallback onDragStart;
   final VoidCallback onDoubleTap;
   final Widget? title;
+  final double titleHorizontalInset;
   final Widget? actions;
 
   @override
@@ -145,7 +148,14 @@ class WindowHeaderBar extends StatelessWidget {
             ),
             if (title != null)
               Positioned.fill(
-                child: IgnorePointer(child: Center(child: title)),
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: titleHorizontalInset,
+                    ),
+                    child: Center(child: title),
+                  ),
+                ),
               ),
             if (actions != null)
               Positioned(top: 0, bottom: 0, right: 0, child: actions!),
@@ -204,91 +214,75 @@ class WindowHeaderActions extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: 1,
-                child: Semantics(
-                  label: isPinned ? l10n.windowUnpin : l10n.windowPin,
-                  button: true,
-                  child: IconButton(
-                    style: ButtonStyle(
-                      shape: const WidgetStatePropertyAll(CircleBorder()),
-                      minimumSize: const WidgetStatePropertyAll(Size.zero),
-                      maximumSize: const WidgetStatePropertyAll(Size.infinite),
-                      iconSize: const WidgetStatePropertyAll(pinIconSize),
-                      backgroundColor: WidgetStateProperty.resolveWith((
-                        states,
-                      ) {
-                        if (isPinned) {
-                          return Theme.of(context)
-                              .colorScheme
-                              .secondaryContainer;
-                        }
-                        return null;
-                      }),
-                      foregroundColor: WidgetStateProperty.resolveWith((
-                        states,
-                      ) {
-                        if (isPinned) {
-                          return Theme.of(context)
-                              .colorScheme
-                              .onSecondaryContainer;
-                        }
-                        return null;
-                      }),
-                    ),
-                    onPressed: () => unawaited(WindowChrome.togglePin()),
-                    icon: Icon(
-                      isPinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                    ),
-                  ),
-                ),
-              ),
-              Semantics(
-                label: l10n.windowMinimize,
-                button: true,
-                child: IconButton(
-                  onPressed: () => unawaited(WindowChrome.minimize()),
-                  icon: const CaptionIcon(CaptionGlyph.minimize),
-                ),
-              ),
-              Semantics(
-                label: maximizeLabel,
-                button: true,
-                child: IconButton(
-                  onPressed: () => unawaited(WindowChrome.toggleMaximize()),
-                  icon: CaptionIcon(maximizeGlyph),
-                ),
-              ),
-              Semantics(
-                label: l10n.commonClose,
-                button: true,
                 child: IconButton(
                   style: ButtonStyle(
+                    shape: const WidgetStatePropertyAll(CircleBorder()),
+                    minimumSize: const WidgetStatePropertyAll(Size.zero),
+                    maximumSize: const WidgetStatePropertyAll(Size.infinite),
+                    iconSize: const WidgetStatePropertyAll(pinIconSize),
                     backgroundColor: WidgetStateProperty.resolveWith((states) {
-                      final active =
-                          states.contains(WidgetState.hovered) ||
-                          states.contains(WidgetState.pressed);
-                      return active
-                          ? Theme.of(context).colorScheme.error
-                          : null;
+                      if (isPinned) {
+                        return Theme.of(context).colorScheme.secondaryContainer;
+                      }
+                      return null;
                     }),
                     foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      final active =
-                          states.contains(WidgetState.hovered) ||
-                          states.contains(WidgetState.pressed);
-                      return active
-                          ? Theme.of(context).colorScheme.onError
-                          : null;
-                    }),
-                    overlayColor: WidgetStateProperty.resolveWith((states) {
-                      return states.contains(WidgetState.pressed)
-                          ? Theme.of(context).colorScheme.onError
-                                .withValues(alpha: 0.12)
-                          : Colors.transparent;
+                      if (isPinned) {
+                        return Theme.of(context)
+                            .colorScheme
+                            .onSecondaryContainer;
+                      }
+                      return null;
                     }),
                   ),
-                  onPressed: () => unawaited(WindowChrome.close()),
-                  icon: const CaptionIcon(CaptionGlyph.close),
+                  onPressed: () => unawaited(WindowChrome.togglePin()),
+                  icon: Icon(
+                    isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                    semanticLabel: isPinned ? l10n.windowUnpin : l10n.windowPin,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => unawaited(WindowChrome.minimize()),
+                icon: Semantics(
+                  label: l10n.windowMinimize,
+                  child: const CaptionIcon(CaptionGlyph.minimize),
+                ),
+              ),
+              IconButton(
+                onPressed: () => unawaited(WindowChrome.toggleMaximize()),
+                icon: Semantics(
+                  label: maximizeLabel,
+                  child: CaptionIcon(maximizeGlyph),
+                ),
+              ),
+              IconButton(
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    final active =
+                        states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.pressed);
+                    return active ? Theme.of(context).colorScheme.error : null;
+                  }),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    final active =
+                        states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.pressed);
+                    return active
+                        ? Theme.of(context).colorScheme.onError
+                        : null;
+                  }),
+                  overlayColor: WidgetStateProperty.resolveWith((states) {
+                    return states.contains(WidgetState.pressed)
+                        ? Theme.of(context).colorScheme.onError
+                              .withValues(alpha: 0.12)
+                        : Colors.transparent;
+                  }),
+                ),
+                onPressed: () => unawaited(WindowChrome.close()),
+                icon: Semantics(
+                  label: l10n.commonClose,
+                  child: const CaptionIcon(CaptionGlyph.close),
                 ),
               ),
             ],
@@ -301,8 +295,13 @@ class WindowHeaderActions extends StatelessWidget {
 
 /// 宽屏没有标题条时，把侧栏顶部留白与通栏页面顶栏接到同一套拖拽手势。
 class WindowDragRegion extends StatelessWidget {
-  const WindowDragRegion({super.key, required this.child});
+  const WindowDragRegion({
+    super.key,
+    this.allowDoubleTap = true,
+    required this.child,
+  });
 
+  final bool allowDoubleTap;
   final Widget child;
 
   @override
@@ -310,7 +309,9 @@ class WindowDragRegion extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onPanStart: (_) => unawaited(WindowChrome.startDragging()),
-      onDoubleTap: () => unawaited(WindowChrome.toggleZoom()),
+      onDoubleTap: allowDoubleTap
+          ? () => unawaited(WindowChrome.toggleZoom())
+          : null,
       child: child,
     );
   }

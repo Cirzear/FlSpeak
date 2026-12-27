@@ -176,27 +176,83 @@ function groupCommitsByConventionalType(commits, repoSlug) {
   return groups;
 }
 
-function formatRawCommitSections(groups) {
+const ZH_HEADING_PATTERN =
+  /^##\s+(?:新增|修复|优化|其他|升级注意|贡献者)\s*$/;
+
+function selectReleaseBlock(raw, lang) {
+  const blocks = raw
+    .split(/\r?\n---\r?\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  if (blocks.length < 2) return raw;
+  const zhIdx = blocks.findIndex((b) =>
+    b.split(/\r?\n/).some((line) => ZH_HEADING_PATTERN.test(line.trim()))
+  );
+  if (lang === 'zh') {
+    return zhIdx >= 0 ? blocks[zhIdx] : blocks[blocks.length - 1];
+  }
+  return zhIdx === 0 ? blocks[1] : blocks[0];
+}
+
+function mapReleaseHeading(heading, lang) {
+  if (lang === 'zh') {
+    if (heading.includes('新增')) return 'feat';
+    if (heading.includes('修复')) return 'fix';
+    if (heading.includes('优化')) return 'perf';
+    if (heading.includes('其他')) return 'other';
+    if (heading.includes('升级注意') || heading.includes('破坏性'))
+      return 'breaking';
+    if (heading.includes('贡献者')) return 'contributors';
+    return null;
+  }
+  const lower = heading.toLowerCase();
+  if (lower === 'added' || lower.includes('feature')) return 'feat';
+  if (lower === 'fixed' || lower.includes('fix')) return 'fix';
+  if (lower === 'improved' || lower.includes('perf')) return 'perf';
+  if (lower === 'other') return 'other';
+  if (lower.includes('upgrade notes') || lower.includes('breaking'))
+    return 'breaking';
+  if (lower.includes('contributor')) return 'contributors';
+  return null;
+}
+
+function formatRawCommitSections(groups, lang) {
+  const headings =
+    lang === 'zh'
+      ? {
+          breaking: '#### 升级注意',
+          feat: '#### 新增',
+          fix: '#### 修复',
+          perf: '#### 优化',
+          revert: '#### 回滚',
+        }
+      : {
+          breaking: '#### Breaking Changes',
+          feat: '#### Features',
+          fix: '#### Bug Fixes',
+          perf: '#### Performance',
+          revert: '#### Reverts',
+        };
   const lines = [];
   if (groups.breaking.length > 0) {
-    lines.push('#### 升级注意', '', ...groups.breaking, '');
+    lines.push(headings.breaking, '', ...groups.breaking, '');
   }
   if (groups.feat.length > 0) {
-    lines.push('#### 新增', '', ...groups.feat, '');
+    lines.push(headings.feat, '', ...groups.feat, '');
   }
   if (groups.fix.length > 0) {
-    lines.push('#### 修复', '', ...groups.fix, '');
+    lines.push(headings.fix, '', ...groups.fix, '');
   }
   if (groups.perf.length > 0) {
-    lines.push('#### 优化', '', ...groups.perf, '');
+    lines.push(headings.perf, '', ...groups.perf, '');
   }
   if (groups.revert.length > 0) {
-    lines.push('#### 回滚', '', ...groups.revert, '');
+    lines.push(headings.revert, '', ...groups.revert, '');
   }
   return lines;
 }
 
-function getCuratedReleaseNote(tag) {
+function getCuratedReleaseNote(tag, lang = 'en') {
   const candidates = [
     resolve(REPO_ROOT, 'docs', 'release', `${tag}.md`),
     resolve(REPO_ROOT, 'docs', 'release', `${tag.replace(/^v/i, '')}.md`),
@@ -213,7 +269,8 @@ function getCuratedReleaseNote(tag) {
 
   try {
     const raw = readFileSync(docPath, 'utf8');
-    const lines = raw.split(/\r?\n/);
+    const block = selectReleaseBlock(raw, lang);
+    const lines = block.split(/\r?\n/);
     let title = null;
     let date = null;
     const summaryLines = [];
@@ -231,7 +288,7 @@ function getCuratedReleaseNote(tag) {
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      if (!line) continue;
+      if (!line || /^\*\*Full Changelog\*\*:/.test(line)) continue;
 
       if (!pastHeader && line.startsWith('# ')) {
         const m = line.match(
@@ -247,15 +304,7 @@ function getCuratedReleaseNote(tag) {
 
       if (line.startsWith('## ')) {
         pastHeader = true;
-        const h = line.slice(3).trim();
-        if (h.includes('新增')) active = 'feat';
-        else if (h.includes('修复')) active = 'fix';
-        else if (h.includes('优化')) active = 'perf';
-        else if (h.includes('其他')) active = 'other';
-        else if (h.includes('升级注意') || h.includes('破坏性'))
-          active = 'breaking';
-        else if (h.includes('贡献者')) active = 'contributors';
-        else active = null;
+        active = mapReleaseHeading(line.slice(3).trim(), lang);
         continue;
       }
 
@@ -286,7 +335,25 @@ function getCuratedReleaseNote(tag) {
   }
 }
 
-function formatCuratedReleaseSections(curated, rawCommitSections) {
+function formatCuratedReleaseSections(curated, rawCommitSections, lang = 'en') {
+  const headings =
+    lang === 'zh'
+      ? {
+          breaking: '### 升级注意',
+          feat: '### 新增',
+          fix: '### 修复',
+          perf: '### 优化',
+          other: '### 其他',
+          contributors: '### 贡献者',
+        }
+      : {
+          breaking: '### Upgrade Notes',
+          feat: '### Added',
+          fix: '### Fixed',
+          perf: '### Improved',
+          other: '### Other',
+          contributors: '### Contributors',
+        };
   const lines = [];
   if (curated.summary) {
     lines.push(curated.summary, '');
@@ -294,7 +361,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
 
   if (curated.sections.breaking && curated.sections.breaking.length > 0) {
     lines.push(
-      '### 升级注意',
+      headings.breaking,
       '',
       ...curated.sections.breaking.map((it) => `* ${it}`),
       ''
@@ -302,7 +369,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
   }
   if (curated.sections.feat && curated.sections.feat.length > 0) {
     lines.push(
-      '### 新增',
+      headings.feat,
       '',
       ...curated.sections.feat.map((it) => `* ${it}`),
       ''
@@ -310,7 +377,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
   }
   if (curated.sections.fix && curated.sections.fix.length > 0) {
     lines.push(
-      '### 修复',
+      headings.fix,
       '',
       ...curated.sections.fix.map((it) => `* ${it}`),
       ''
@@ -318,7 +385,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
   }
   if (curated.sections.perf && curated.sections.perf.length > 0) {
     lines.push(
-      '### 优化',
+      headings.perf,
       '',
       ...curated.sections.perf.map((it) => `* ${it}`),
       ''
@@ -326,7 +393,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
   }
   if (curated.sections.other && curated.sections.other.length > 0) {
     lines.push(
-      '### 其他',
+      headings.other,
       '',
       ...curated.sections.other.map((it) => `* ${it}`),
       ''
@@ -335,7 +402,7 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
 
   if (curated.contributors && curated.contributors.length > 0) {
     lines.push(
-      '### 贡献者',
+      headings.contributors,
       '',
       ...curated.contributors.map((c) => `* ${c}`),
       ''
@@ -349,27 +416,43 @@ function formatCuratedReleaseSections(curated, rawCommitSections) {
   return lines;
 }
 
-function formatReleaseSections(groups) {
+function formatReleaseSections(groups, lang = 'en') {
+  const headings =
+    lang === 'zh'
+      ? {
+          breaking: '### 升级注意',
+          feat: '### 新增',
+          fix: '### 修复',
+          perf: '### 优化',
+          revert: '### 回滚',
+        }
+      : {
+          breaking: '### Breaking Changes',
+          feat: '### Features',
+          fix: '### Bug Fixes',
+          perf: '### Performance',
+          revert: '### Reverts',
+        };
   const lines = [];
   if (groups.breaking.length > 0) {
-    lines.push('### Breaking Changes', '', ...groups.breaking, '');
+    lines.push(headings.breaking, '', ...groups.breaking, '');
   }
   if (groups.feat.length > 0) {
-    lines.push('### Features', '', ...groups.feat, '');
+    lines.push(headings.feat, '', ...groups.feat, '');
   }
   if (groups.fix.length > 0) {
-    lines.push('### Bug Fixes', '', ...groups.fix, '');
+    lines.push(headings.fix, '', ...groups.fix, '');
   }
   if (groups.perf.length > 0) {
-    lines.push('### Performance', '', ...groups.perf, '');
+    lines.push(headings.perf, '', ...groups.perf, '');
   }
   if (groups.revert.length > 0) {
-    lines.push('### Reverts', '', ...groups.revert, '');
+    lines.push(headings.revert, '', ...groups.revert, '');
   }
   return lines;
 }
 
-function buildVersionedChangelog(repoSlug) {
+function buildChangelogBlock(repoSlug, lang) {
   const tags = getLocalGitTags();
   const versions = [];
 
@@ -392,7 +475,7 @@ function buildVersionedChangelog(repoSlug) {
         const compareUrl = `https://github.com/${repoSlug}/compare/${latestTag}...HEAD`;
         versions.push({
           header: `## [Unreleased (${headShort})](${compareUrl}) (${latestDate})`,
-          sections: formatReleaseSections(groups),
+          sections: formatReleaseSections(groups, lang),
         });
       }
     }
@@ -404,7 +487,7 @@ function buildVersionedChangelog(repoSlug) {
       const rangeSpec = prevTag ? `${prevTag}..${tag}` : tag;
       const tagCommits = getCommitsForRange(rangeSpec);
       const groups = groupCommitsByConventionalType(tagCommits, repoSlug);
-      const curated = getCuratedReleaseNote(tag);
+      const curated = getCuratedReleaseNote(tag, lang);
 
       const tagDate =
         curated?.date || getTagCommitDate(tag) || (tagCommits[0]?.date ?? '');
@@ -413,11 +496,15 @@ function buildVersionedChangelog(repoSlug) {
         : `https://github.com/${repoSlug}/releases/tag/${tag}`;
 
       if (curated) {
-        const rawCommitSections = formatRawCommitSections(groups);
+        const rawCommitSections = formatRawCommitSections(groups, lang);
         const titleSuffix = curated.title ? `: ${curated.title}` : '';
         versions.push({
           header: `## [${tag}](${tagUrl}) (${tagDate})${titleSuffix}`,
-          sections: formatCuratedReleaseSections(curated, rawCommitSections),
+          sections: formatCuratedReleaseSections(
+            curated,
+            rawCommitSections,
+            lang
+          ),
         });
       } else {
         const total =
@@ -429,7 +516,7 @@ function buildVersionedChangelog(repoSlug) {
         if (total > 0) {
           versions.push({
             header: `## [${tag}](${tagUrl}) (${tagDate})`,
-            sections: formatReleaseSections(groups),
+            sections: formatReleaseSections(groups, lang),
           });
         }
       }
@@ -451,7 +538,7 @@ function buildVersionedChangelog(repoSlug) {
         const dateStr = allCommits[0].date;
         versions.push({
           header: `## [main@${headShort}](https://github.com/${repoSlug}/commit/${headSha}) (${dateStr})`,
-          sections: formatReleaseSections(groups),
+          sections: formatReleaseSections(groups, lang),
         });
       }
     }
@@ -464,7 +551,14 @@ function buildVersionedChangelog(repoSlug) {
     lines.push(v.header, '');
     lines.push(...v.sections);
   }
-  return lines.join('\n');
+  return lines.join('\n').trimEnd();
+}
+
+function buildVersionedChangelog(repoSlug) {
+  const enBlock = buildChangelogBlock(repoSlug, 'en');
+  if (!enBlock) return '';
+  const zhBlock = buildChangelogBlock(repoSlug, 'zh');
+  return `${enBlock}\n\n---\n\n${zhBlock}\n`;
 }
 
 async function main() {

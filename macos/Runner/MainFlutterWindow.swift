@@ -1,4 +1,4 @@
-// Adapted from FlClash plugins/window (7fd417f, MIT): macos/window/Sources/window/WindowStyle.swift & WindowController.swift. See docs/THIRD-PARTY.md.
+// Adapted from FlClash plugins/window (7fd417f, MIT): macos/window/Sources/window/WindowStyle.swift & WindowController.swift. See assets/THIRD_PARTY_NOTICES.txt.
 
 import Cocoa
 import FlutterMacOS
@@ -10,6 +10,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
   private static let mouseCodeNamespace = 0x10000
   private static let mouseButton4Code = mouseCodeNamespace | 3
   private static let mouseButton5Code = mouseCodeNamespace | 4
+  private static let defaultMinContentSize = NSSize(width: 380, height: 600)
 
   private struct HotkeyBindingEntry {
     let id: String
@@ -79,6 +80,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
 
   override func awakeFromNib() {
     self.delegate = self
+    applyMinimumSize(Self.defaultMinContentSize)
     attachFlutterEngine(preserveFrame: true)
     NotificationCenter.default.addObserver(
       self,
@@ -186,6 +188,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
     if preserveFrame {
       self.setFrame(windowFrame, display: shouldDisplay)
     }
+    applyMinimumSize(Self.defaultMinContentSize)
     if !styleMask.contains(.fullScreen) {
       // FlClash 的隐藏标题栏组合：标题文字不画、标题栏透明、内容铺满窗口。
       // 系统红绿灯保留，由 Dart 侧按 78×32 的区域让位。
@@ -732,6 +735,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
     }
   }
 
+  private func applyMinimumSize(_ size: NSSize) {
+    self.contentMinSize = size
+    self.minSize = self.frameRect(forContentRect: NSRect(origin: .zero, size: size)).size
+  }
+
   private func setupWindowChannel(_ controller: FlutterViewController) {
     windowChannel = FlutterMethodChannel(
       name: "flspeak/window",
@@ -793,6 +801,20 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
         result(true)
       case "focus":
         self?.showFromTray()
+        result(true)
+      case "setMinimumSize":
+        guard let self = self,
+          let args = call.arguments as? [String: Any],
+          let width = (args["width"] as? Double) ?? (args["width"] as? Int).map(Double.init),
+          let height = (args["height"] as? Double) ?? (args["height"] as? Int).map(Double.init),
+          width.isFinite, height.isFinite, width >= 0, height >= 0
+        else {
+          result(
+            FlutterError(
+              code: "bad_args", message: "setMinimumSize: width/height", details: nil))
+          return
+        }
+        self.applyMinimumSize(NSSize(width: width, height: height))
         result(true)
       default:
         result(FlutterMethodNotImplemented)

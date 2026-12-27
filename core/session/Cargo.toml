@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 async-trait.workspace = true
 futures-core.workspace = true
+parking_lot.workspace = true
 audio = { workspace = true, features = ["audio"] }
 semver.workspace = true
 serde.workspace = true

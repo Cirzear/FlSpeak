@@ -560,7 +560,7 @@ fn playback_loop_watermark_caps_queue_depth_and_burst_ticks() {
 }
 
 type SharedQueue = Arc<crossbeam_queue::ArrayQueue<f32>>;
-type SharedStats = Arc<std::sync::Mutex<crate::device::TestStreamStats>>;
+type SharedStats = Arc<parking_lot::Mutex<crate::device::TestStreamStats>>;
 type OpenedStreams = Arc<std::sync::Mutex<Vec<(SharedQueue, SharedStats)>>>;
 
 fn fake_control(
@@ -603,10 +603,7 @@ fn take_events(events: &RecordedEvents) -> Vec<AudioEvent> {
 }
 
 fn read_stats(stats: &SharedStats) -> crate::device::TestStreamStats {
-    let Ok(guard) = stats.lock() else {
-        panic!("stats lock poisoned");
-    };
-    guard.clone()
+    stats.lock().clone()
 }
 
 fn opened_stream(opened: &OpenedStreams, index: usize) -> (SharedQueue, SharedStats) {
@@ -632,7 +629,7 @@ fn mock_capture_opener(
     let opened = Arc::new(std::sync::Mutex::new(Vec::new()));
     let opened_ref = Arc::clone(&opened);
     let opener: OpenCaptureFn = Box::new(move |_| {
-        let stats = Arc::new(std::sync::Mutex::new(
+        let stats = Arc::new(parking_lot::Mutex::new(
             crate::device::TestStreamStats::default(),
         ));
         let (stream, queue) = CaptureStream::with_control(
@@ -653,7 +650,7 @@ fn mock_playback_opener(
     let opened = Arc::new(std::sync::Mutex::new(Vec::new()));
     let opened_ref = Arc::clone(&opened);
     let opener: OpenPlaybackFn = Box::new(move |_| {
-        let stats = Arc::new(std::sync::Mutex::new(
+        let stats = Arc::new(parking_lot::Mutex::new(
             crate::device::TestStreamStats::default(),
         ));
         let (stream, queue) = PlaybackStream::with_control(

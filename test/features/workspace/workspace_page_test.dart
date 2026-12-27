@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
         Switch,
         TextButton,
         TextField;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,8 @@ import 'package:flspeak/localization.dart';
 import 'package:flspeak/theme/app_theme.dart';
 import 'package:flspeak/features/workspace/widgets/channel_pane.dart';
 import 'package:flspeak/features/workspace/widgets/chat_pane.dart';
+import 'package:flspeak/features/workspace/widgets/chat_scope_picker.dart';
+import 'package:flspeak/features/workspace/widgets/member_avatar.dart';
 import 'package:flspeak/features/workspace/workspace_page.dart';
 import 'package:flspeak/features/workspace/workspace_shell.dart';
 import 'package:flspeak/features/workspace/workspace_state.dart';
@@ -1707,30 +1710,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('4'), findsNothing);
       expect(find.bySemanticsLabel(_zh.channelUnreadCount(4)), findsOneWidget);
-      expect(find.text('99+'), findsOneWidget);
+      expect(find.text('99+'), findsNothing);
       expect(
         find.bySemanticsLabel(_zh.channelUnreadCount(120)),
         findsOneWidget,
       );
+      expect(find.byType(UnreadDot), findsNWidgets(2));
       expect(find.byType(Tooltip), findsNothing);
+      final lightScheme = buildAppTheme(Brightness.light).colorScheme;
+      final dotDecoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: find.bySemanticsLabel(_zh.channelUnreadCount(4)),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(dotDecoration.color, lightScheme.primary);
 
       // Collapse Parent: Child unread (4) aggregates onto Parent.
       await tester.tap(find.bySemanticsLabel(_zh.channelCollapse));
       await tester.pumpAndSettle();
       expect(find.text('Child'), findsNothing);
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('4'), findsNothing);
       expect(find.bySemanticsLabel(_zh.channelUnreadCount(4)), findsOneWidget);
+      expect(find.byType(UnreadDot), findsNWidgets(2));
 
-      // Opening HugeUnread clears its unread badge.
+      // Opening HugeUnread clears its unread dot.
       await tester.tap(find.text('HugeUnread'));
       await tester.pumpAndSettle();
       expect(
         container.read(sessionViewProvider).unreadChannelCounts.containsKey(3),
         isFalse,
       );
-      expect(find.text('99+'), findsNothing);
+      expect(find.bySemanticsLabel(_zh.channelUnreadCount(120)), findsNothing);
+      expect(find.byType(UnreadDot), findsOneWidget);
     },
   );
 
@@ -1743,16 +1763,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.enterText(find.byType(SearchField), 'no-match');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SearchField),
+          matching: find.byKey(const ValueKey('chat-search-match-count')),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsNothing);
 
-      // Compact layout also exposes search action.
+      // Compact layout also exposes search action inside the top bar.
       await _mount(tester, size: const Size(390, 844));
       expect(find.bySemanticsLabel(_zh.chatSearchMessages), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
     },
   );
 
@@ -1910,4 +1943,318 @@ void main() {
       expect(find.text(_zh.chatTabMedia), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'desktop header opens flattened scope popover below title left-aligned with leading icon and switches to direct peer avatar',
+    (tester) async {
+      final container = await _mount(tester, size: const Size(1280, 800));
+      final headerTitle = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: headerTitle,
+        matching: find.byType(PressSurface),
+      );
+      final leadingFinder = find.descendant(
+        of: buttonFinder,
+        matching: find.byType(UnreadDotBadge),
+      );
+
+      expect(
+        find.descendant(
+          of: buttonFinder,
+          matching: find.byWidgetPredicate(
+            (w) => w is GlyphIcon && w.glyph == Glyphs.chevronDown,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      final buttonRect = tester.getRect(buttonFinder);
+      final leadingRect = tester.getRect(leadingFinder);
+
+      await tester.tap(headerTitle);
+      await tester.pumpAndSettle();
+
+      final popoverFinder = find.byType(ChatScopeList);
+      expect(popoverFinder, findsOneWidget);
+      final popoverRect = tester.getRect(popoverFinder);
+      expect(popoverRect.left, closeTo(leadingRect.left, 0.5));
+      expect(popoverRect.top, greaterThanOrEqualTo(buttonRect.bottom + 7.5));
+      expect(popoverRect.width, inInclusiveRange(240.0, 280.0));
+      expect(popoverRect.height, lessThanOrEqualTo(280.0));
+
+      // 无重复「私聊」副标题，无二级折叠。
+      expect(find.byType(ExpansionTile), findsNothing);
+      final peerRow = find.byKey(const ValueKey('chat-scope-peer-2'));
+      expect(peerRow, findsOneWidget);
+      expect(
+        find.descendant(
+          of: peerRow,
+          matching: find.byType(SessionMemberAvatar),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: peerRow, matching: find.text(_zh.chatDirectTag)),
+        findsNothing,
+      );
+
+      await tester.tap(peerRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatScopeList), findsNothing);
+      expect(container.read(sessionViewProvider).chatScope, ChatScope.direct);
+      expect(tester.widget<Text>(headerTitle).data, 'Alice');
+      expect(
+        find.descendant(
+          of: buttonFinder,
+          matching: find.byType(SessionMemberAvatar),
+        ),
+        findsOneWidget,
+      );
+
+      // 点击 Files 页签后隐藏下拉箭头，不响应范围弹出。
+      container
+          .read(workspaceMainTabProvider.notifier)
+          .select(WorkspaceMainTab.files);
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is GlyphIcon && w.glyph == Glyphs.chevronDown,
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'desktop header uses full available width without early ellipsis and keeps blank drag/zoom area',
+    (tester) async {
+      final calls = <MethodCall>[];
+      const windowChannel = MethodChannel('flspeak/window');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        windowChannel,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          windowChannel,
+          null,
+        ),
+      );
+
+      final container = await _mount(tester, size: const Size(1000, 800));
+      final session = container.read(sessionViewProvider.notifier) as _Session;
+      // Under Flutter's Ahem test font (~16px/char), 30 chars plus pill icons
+      // exceeds the old 50/50 split limit (~360px) yet fits in the full ~720px
+      // title slot at width=1000.
+      const mediumLongName = 'Long Channel Name 0123456789AB';
+      session.publishView(
+        container
+            .read(sessionViewProvider)
+            .copyWith(
+              channels: const [
+                ChannelView(
+                  id: 5,
+                  parentId: 0,
+                  name: mediumLongName,
+                  description: '',
+                  order: 0,
+                ),
+              ],
+            ),
+      );
+      session.selectChatScope(ChatScope.channel);
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: titleFinder,
+        matching: find.byType(PressSurface),
+      );
+      final searchBtnRect = tester.getRect(
+        find.bySemanticsLabel(_zh.chatSearchMessages),
+      );
+      final buttonRect = tester.getRect(buttonFinder);
+      final paragraph = tester.renderObject<RenderParagraph>(titleFinder);
+
+      // Should exceed the old 50/50 split limit and render without ellipsis.
+      expect(buttonRect.width, greaterThan((searchBtnRect.left - 16) / 2));
+      expect(buttonRect.right, lessThanOrEqualTo(searchBtnRect.left - 12));
+      expect(paragraph.didExceedMaxLines, isFalse);
+
+      // Blank region between the title pill and the search button still drags
+      // and double-taps to zoom.
+      final blankPoint = Offset(
+        (buttonRect.right + searchBtnRect.left) / 2,
+        buttonRect.center.dy,
+      );
+      calls.clear();
+      final dragGesture = await tester.startGesture(blankPoint);
+      await dragGesture.moveBy(const Offset(24, 0));
+      await dragGesture.up();
+      await tester.pump();
+      expect(calls.where((call) => call.method == 'startDragging'), isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      calls.clear();
+      await tester.tapAt(blankPoint);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(blankPoint);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(calls.where((call) => call.method == 'toggleZoom'), isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'desktop header search shrinks title clear of previous button and hides when too narrow',
+    (tester) async {
+      final container = await _mount(tester, size: const Size(1000, 800));
+      final session = container.read(sessionViewProvider.notifier) as _Session;
+      const veryLongName =
+          'Very Long Channel Name That Always Exceeds Desktop Header Width '
+          '0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789';
+      session.publishView(
+        container
+            .read(sessionViewProvider)
+            .copyWith(
+              channels: const [
+                ChannelView(
+                  id: 5,
+                  parentId: 0,
+                  name: veryLongName,
+                  description: '',
+                  order: 0,
+                ),
+              ],
+            ),
+      );
+      session.selectChatScope(ChatScope.channel);
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: titleFinder,
+        matching: find.byType(PressSurface),
+      );
+      final normalRect = tester.getRect(buttonFinder);
+
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.pumpAndSettle();
+
+      final prevButtonRect = tester.getRect(
+        find.bySemanticsLabel(_zh.chatSearchPrevious),
+      );
+      final searchTitleRect = tester.getRect(buttonFinder);
+
+      expect(searchTitleRect.width, lessThan(normalRect.width));
+      expect(
+        prevButtonRect.left - searchTitleRect.right,
+        greaterThanOrEqualTo(12),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(buttonFinder).width,
+        closeTo(normalRect.width, 0.5),
+      );
+
+      // Narrow desktop pane (< 120px remaining for title during search) hides
+      // the title cleanly without overflow.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 500,
+                  height: 800,
+                  child: WorkspacePage(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(titleFinder, findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(titleFinder, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(titleFinder, findsOneWidget);
+    },
+  );
+
+  for (final size in [const Size(380, 600), const Size(360, 700)]) {
+    testWidgets(
+      'workspace shell and chat view render without overflow at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final container = ProviderContainer(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_Core()),
+            sessionViewProvider.overrideWith(_Session.new),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: Brightness.light, child: child!),
+              home: const WorkspaceShell(
+                location: '/workspace',
+                child: WorkspacePage(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: Brightness.light, child: child!),
+              home: const WorkspacePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

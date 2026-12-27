@@ -57,11 +57,11 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
       HotkeyRegistrationState.permissionDenied =>
         switch (defaultTargetPlatform) {
           TargetPlatform.macOS =>
-            '$label · ${l10n.settingsPttHotkeyPermissionRequired}',
+            '$label\n${l10n.settingsPttHotkeyPermissionRequired}',
           TargetPlatform.linux =>
-            '$label · ${l10n.settingsPttHotkeyPortalPermissionRequired}',
+            '$label\n${l10n.settingsPttHotkeyPortalPermissionRequired}',
           TargetPlatform.windows =>
-            '$label · ${l10n.settingsPttHotkeyInAppOnly}',
+            '$label\n${l10n.settingsPttHotkeyInAppOnly}',
           TargetPlatform.android ||
           TargetPlatform.iOS ||
           TargetPlatform.fuchsia => label,
@@ -70,7 +70,7 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
       HotkeyRegistrationState.unsupportedKey ||
       HotkeyRegistrationState.conflict ||
       HotkeyRegistrationState.failed =>
-        '$label · ${l10n.settingsPttHotkeyInAppOnly}',
+        '$label\n${l10n.settingsPttHotkeyInAppOnly}',
       HotkeyRegistrationState.inactive ||
       HotkeyRegistrationState.registered ||
       null => label,
@@ -85,19 +85,39 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
     String? title,
   }) {
     final tileKey = ValueKey('settings-hotkey-${action.name}');
-    return SettingsTile(
-      key: tileKey,
-      icon: _hotkeyActionIcon(action),
-      title: title ?? _hotkeyActionTitle(l10n, action),
-      subtitle: _hotkeySubtitle(l10n, binding, status),
-      trailing: binding != null && status?.needsPermission == true
-          ? TonalButton(
+    final needsAuthorize = binding != null && status?.needsPermission == true;
+    final resolvedTitle = title ?? _hotkeyActionTitle(l10n, action);
+    if (needsAuthorize) {
+      return SettingsTile(
+        key: tileKey,
+        icon: _hotkeyActionIcon(action),
+        title: resolvedTitle,
+        subtitle: _hotkeySubtitle(l10n, binding, status),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            TonalButton(
               key: ValueKey('settings-hotkey-${action.name}-authorize'),
               size: TonalButtonSize.compact,
               label: l10n.settingsPttHotkeyGrantPermission,
               onPressed: () => unawaited(_authorizeHotkey()),
-            )
-          : null,
+            ),
+            IconButton(
+              key: ValueKey('settings-hotkey-${action.name}-edit'),
+              semanticLabel: resolvedTitle,
+              onPressed: () => unawaited(pickHotkey(context, ref, action)),
+              icon: const Icon(Icons.edit_rounded, size: IconSizes.medium),
+            ),
+          ],
+        ),
+      );
+    }
+    return SettingsTile(
+      key: tileKey,
+      icon: _hotkeyActionIcon(action),
+      title: resolvedTitle,
+      subtitle: _hotkeySubtitle(l10n, binding, status),
       onTap: () => unawaited(pickHotkey(context, ref, action)),
     );
   }
@@ -106,8 +126,7 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
     builder: (context, ref, _) {
       final hotkeys = ref.watch(preferencesProvider.select((p) => p.hotkeys));
       final hotkeyStatuses = ref.watch(hotkeyStatusesProvider);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsHotkeysSection,
@@ -138,8 +157,7 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
           ),
         ),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsScreenShareCapture,

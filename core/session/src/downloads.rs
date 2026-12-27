@@ -1,8 +1,9 @@
 use crate::{SessionError, SessionEvent};
+use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{
-    Arc, Mutex, OnceLock,
+    Arc, OnceLock,
     atomic::{AtomicU64, Ordering},
 };
 use std::task::{Context, Poll};
@@ -191,11 +192,11 @@ async fn receive_s3_inner(
         seek_position: 0,
         transfer: S3TransferOptions {
             http_client: Some(s3_http_client()),
+            // 调用方已由 validate_s3_presigned_url 校验协议与官方主机边界，允许自托管 HTTP S3。
+            allow_insecure_http: Some(true),
             signal: Some(abort.clone()),
             on_progress: Some(Arc::new(move |progress| {
-                let Ok(mut state) = throttle.lock() else {
-                    return;
-                };
+                let mut state = throttle.lock();
                 if progress.transferred_bytes.saturating_sub(state.0) < TRANSFER_PROGRESS_BYTES
                     && state.1.elapsed() < TRANSFER_PROGRESS_INTERVAL
                     && progress.transferred_bytes < progress.total_bytes

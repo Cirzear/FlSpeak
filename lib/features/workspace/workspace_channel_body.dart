@@ -71,6 +71,7 @@ class _CompactMemberChip extends ConsumerWidget {
       child: ClientActionsButton(
         client: member,
         compactMenuOnTap: true,
+        shape: AppShape.full,
         onShowDetails: () => unawaited(showMemberDetailsSheet(context, member)),
         onDirectChat: () {},
         onWatchStream: (_) {},
@@ -196,12 +197,18 @@ class _ChannelChatBody extends ConsumerStatefulWidget {
   const _ChannelChatBody({
     required this.channel,
     this.searchOpen = false,
+    this.searchQuery = '',
+    this.searchStep,
     this.onSearchOpenChanged,
+    this.onSearchMatchStateChanged,
   });
 
   final ChannelView channel;
   final bool searchOpen;
+  final String searchQuery;
+  final ({int seq, bool previous})? searchStep;
   final ValueChanged<bool>? onSearchOpenChanged;
+  final ValueChanged<({int current, int total})>? onSearchMatchStateChanged;
 
   @override
   ConsumerState<_ChannelChatBody> createState() => _ChannelChatBodyState();
@@ -375,7 +382,10 @@ class _ChannelChatBodyState extends ConsumerState<_ChannelChatBody> {
       onLoadOlderHistory: () =>
           unawaited(controller.loadOlderHistory(channelId: channel.id)),
       searchOpen: widget.searchOpen,
+      searchQuery: widget.searchQuery,
+      searchStep: widget.searchStep,
       onSearchOpenChanged: widget.onSearchOpenChanged,
+      onSearchMatchStateChanged: widget.onSearchMatchStateChanged,
       scope: chatScope,
       canSendChannel: selfChannelId == channel.id,
       busy: busy,

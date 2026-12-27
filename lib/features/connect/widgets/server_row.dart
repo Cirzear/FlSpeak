@@ -122,13 +122,23 @@ class _ServerRowState extends ConsumerState<ServerRow> {
                 onPressed: connected ? null : widget.onRemove,
               ),
             ],
-            builder: (context, _) => Semantics(
-              button: true,
-              enabled: active,
-              child: AnimatedInkWell(
+            builder: (context, _) {
+              final position = ItemPositionProvider.of(context)?.position;
+              final isStart =
+                  position == ItemPosition.start ||
+                  position == ItemPosition.startAndEnd;
+              final isEnd =
+                  position == ItemPosition.end ||
+                  position == ItemPosition.startAndEnd;
+              final rowBorder = position == null
+                  ? AppShape.none
+                  : AppShape.vertical(
+                      top: isStart ? AppCorner.listGroup : AppCorner.none,
+                      bottom: isEnd ? AppCorner.listGroup : AppCorner.none,
+                    );
+              return AnimatedInkWell(
                 onTap: widget.enabled ? widget.onTap : null,
-                // M3 state layer：hover 是 onSurface 8%，不再自定底色。
-                hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                customBorder: rowBorder,
                 // 直接向叶级颜色与图像透明度插值，避免整行 OpacityLayer 触发离屏合成。
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: active ? 1.0 : 0.5),
@@ -257,8 +267,8 @@ class _ServerRowState extends ConsumerState<ServerRow> {
                     );
                   },
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

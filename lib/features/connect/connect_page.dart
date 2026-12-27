@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/ui/scaffold/scaffold_search.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/ui/scaffold/scaffold_search.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -355,15 +355,15 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
         title: desktop ? l10n.homeTitle : l10n.appName,
         actions: [
           if (connected && (desktop || !inCompactTabs))
-            Semantics(
-              label: l10n.workspaceReturn,
-              button: true,
-              child: ElasticPress(
-                child: AppBarActionButton(
-                  data: IconButtonData(
-                    glyph: Glyphs.chevronForward,
-                    onPressed: () => context.go(AppRoutes.workspace),
-                  ),
+            ElasticPress(
+              child: AppBarActionButton(
+                data: IconButtonData(
+                  glyph: Glyphs.chevronForward,
+                  onPressed: () => context.go(AppRoutes.workspace),
+                ),
+                icon: Semantics(
+                  label: l10n.workspaceReturn,
+                  child: const GlyphIcon(Glyphs.chevronForward),
                 ),
               ),
             ),
@@ -546,17 +546,14 @@ class _ServerSection extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             if (context.isCompact)
-              Semantics(
-                key: const ValueKey('connect-add-server'),
-                label: l10n.serverAdd,
-                button: true,
-                child: TonalButtonTheme(
-                  size: TonalButtonSize.section,
-                  child: ElasticPress(
-                    child: IconButton(
-                      onPressed: onAdd,
-                      icon: const GlyphIcon(AppGlyphs.addCircle),
-                    ),
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: ElasticPress(
+                  child: IconButton(
+                    key: const ValueKey('connect-add-server'),
+                    semanticLabel: l10n.serverAdd,
+                    onPressed: onAdd,
+                    icon: const GlyphIcon(AppGlyphs.addCircle),
                   ),
                 ),
               )
@@ -585,6 +582,7 @@ class _ServerSection extends StatelessWidget {
           )
         else
           SurfaceCard(
+            shape: AppShape.all(AppCorner.listGroup),
             clip: true,
             child: Column(
               children: [
@@ -596,15 +594,18 @@ class _ServerSection extends StatelessWidget {
                       endIndent: 20,
                       color: dividerColorOf(context),
                     ),
-                  ServerRow(
-                    key: ValueKey('server-row-${servers[index].id}'),
-                    profile: servers[index],
-                    lastConnected: lastConnected[servers[index].id],
-                    connected: servers[index].id == connectedId,
-                    connecting: servers[index].id == connectingId,
-                    enabled: enabled && servers[index].id != connectingId,
-                    onTap: () => onConnect(servers[index]),
-                    onRemove: () => onRemove(servers[index]),
+                  ItemPositionProvider(
+                    position: ItemPosition.get(index, servers.length),
+                    child: ServerRow(
+                      key: ValueKey('server-row-${servers[index].id}'),
+                      profile: servers[index],
+                      lastConnected: lastConnected[servers[index].id],
+                      connected: servers[index].id == connectedId,
+                      connecting: servers[index].id == connectingId,
+                      enabled: enabled && servers[index].id != connectingId,
+                      onTap: () => onConnect(servers[index]),
+                      onRemove: () => onRemove(servers[index]),
+                    ),
                   ),
                 ],
               ],
@@ -836,18 +837,10 @@ class _EmptyServers extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
         child: Column(
           children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: ShapeDecoration(
-                color: scheme.primaryContainer,
-                shape: AppShape.xl,
-              ),
-              child: Icon(
-                Icons.forum_outlined,
-                size: IconSizes.display,
-                color: scheme.onPrimaryContainer,
-              ),
+            Icon(
+              Icons.forum_outlined,
+              size: IconSizes.display,
+              color: scheme.onSurfaceVariant,
             ),
             const SizedBox(height: 24),
             Text(

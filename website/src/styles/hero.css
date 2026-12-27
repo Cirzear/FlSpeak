@@ -15,40 +15,6 @@
   margin: 0 auto 44px;
 }
 
-.hero-eyebrow-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  margin-bottom: 24px;
-  border-radius: 999px;
-  background: var(--m3-surface-low);
-  border: 1px solid var(--card-border);
-  color: var(--m3-on-surface-variant);
-  font-size: 0.82rem;
-  font-weight: 500;
-  transition:
-    background-color 180ms var(--ease-effects-fast),
-    border-color 180ms var(--ease-effects-fast),
-    color 180ms var(--ease-effects-fast),
-    transform 180ms var(--ease-effects-fast);
-}
-
-.hero-eyebrow-pill:hover {
-  background: var(--m3-surface-container);
-  border-color: var(--m3-primary);
-  color: var(--m3-on-surface);
-  transform: translateY(-1px);
-}
-
-.eyebrow-pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--m3-status-live);
-  box-shadow: 0 0 0 3px rgba(63, 191, 135, 0.2);
-}
-
 .hero-display-title {
   margin: 0 0 18px;
   display: flex;
@@ -98,8 +64,15 @@
   justify-content: center;
   gap: 14px;
   font-size: clamp(1.75rem, 3.6vw, 2.85rem);
+  line-height: 1.15;
   font-weight: 650;
+  letter-spacing: -0.025em;
   color: var(--m3-on-surface-variant);
+}
+
+html[lang='zh-CN'] .hero-platform-line {
+  letter-spacing: -0.01em;
+  line-height: 1.18;
 }
 
 .hero-for-word {
@@ -257,6 +230,7 @@
 .fls-popup-option-sub {
   font-size: 0.75rem;
   font-weight: 450;
+  line-height: 1.35;
   color: var(--m3-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
@@ -285,11 +259,19 @@
 /* Hero Lede & Primary Magnetic CTA */
 .hero-lede {
   margin: 0 0 30px;
-  max-width: 580px;
+  max-width: 56ch;
   font-size: clamp(1.04rem, 1.5vw, 1.2rem);
   line-height: 1.6;
   color: var(--m3-on-surface-variant);
   font-weight: 450;
+  text-wrap: balance;
+}
+
+html[lang='zh-CN'] .hero-lede {
+  max-width: 34em;
+  max-width: 34ic;
+  line-height: 1.72;
+  hanging-punctuation: allow-end;
 }
 
 .hero-cta-wrap {
@@ -351,6 +333,7 @@
   font-size: 0.76rem;
   font-weight: 500;
   opacity: 0.82;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-cta-arrow {
@@ -365,7 +348,15 @@
 
 .hero-device-notice {
   margin: 4px 0 0;
-  max-width: 520px;
+  max-width: 56ch;
   font-size: 0.82rem;
+  line-height: 1.55;
   color: var(--m3-on-surface-variant);
+  text-wrap: balance;
+}
+
+html[lang='zh-CN'] .hero-device-notice {
+  max-width: 36em;
+  max-width: 36ic;
+  line-height: 1.68;
 }

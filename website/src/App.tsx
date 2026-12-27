@@ -17,7 +17,8 @@ import { detectDevice } from './utils/detectDevice';
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale, t, formatDate, formatRelativeTime } = useI18n();
-  const { manifest, classifiedAssets, changelogVersions } = useReleaseData();
+  const { manifest, classifiedAssets, changelogVersions } =
+    useReleaseData(locale);
 
   const [seed, setSeed] = useState<PrismSeedId>('rose');
   const [currentView, setCurrentView] = useState<SiteView>('home');
@@ -133,7 +134,6 @@ export const App: React.FC = () => {
               detectedOs={detectedOs}
               onSelectPlatform={handleSelectPlatform}
               releaseTag={manifest.tag}
-              hasChangelog={changelogVersions.length > 0}
               classifiedAssets={classifiedAssets}
               repoSlug={repoSlug}
               theme={theme}

@@ -1,4 +1,4 @@
-// Adapted from FlClash (7fd417f/be84736, MIT & GPL-3.0): plugins/window, lib/common/window.dart & lib/common/layout.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (7fd417f/be84736, MIT & GPL-3.0): plugins/window, lib/common/window.dart & lib/common/layout.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 
@@ -9,6 +9,21 @@ import '../logging/logger.dart';
 
 /// macOS 红绿灯按钮在窗口左上角占用的区域，实测横向 9 到 69。
 const macOSTrafficLightsArea = Size(78, 32);
+
+/// 桌面端窗口最小尺寸，保留窄屏紧凑模式可用并防止标题栏重叠与布局溢出。
+const desktopMinWindowSize = Size(380, 600);
+
+/// 当前目标平台是否支持桌面原生窗口最小尺寸等桌面窗口能力（macOS / Windows / Linux）。
+bool isDesktopWindowPlatform([TargetPlatform? platform]) =>
+    !kIsWeb &&
+    switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.macOS ||
+      TargetPlatform.windows ||
+      TargetPlatform.linux => true,
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => false,
+    };
 
 /// Windows 11 draws its caption buttons 46 wide over a 32 tall title bar.
 const captionButtonWidth = 46.0;
@@ -337,6 +352,26 @@ class WindowChrome {
   static Future<void> togglePin() async {
     final current = await isAlwaysOnTop();
     await setAlwaysOnTop(!current);
+  }
+
+  /// 设置桌面端窗口最小尺寸；仅在 macOS / Windows / Linux 桌面平台发送通道调用。
+  static Future<void> setMinimumSize(
+    Size size, {
+    TargetPlatform? platform,
+  }) async {
+    if (!isDesktopWindowPlatform(platform)) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('setMinimumSize', <String, double>{
+        'width': size.width,
+        'height': size.height,
+      });
+    } on PlatformException catch (e) {
+      _logRejected('setMinimumSize', e);
+    } on MissingPluginException {
+      // 没有原生实现。
+    }
   }
 
   /// 用主题的 surface 色刷新窗口底色。

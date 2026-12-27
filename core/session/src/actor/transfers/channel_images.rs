@@ -237,11 +237,9 @@ impl Actor {
 
             let abort = AbortSignal::new();
             let tcp_progress = on_progress.map(|cb| {
-                let throttle = std::sync::Mutex::new(crate::media::ProgressThrottle::new());
+                let throttle = parking_lot::Mutex::new(crate::media::ProgressThrottle::new());
                 Arc::new(move |progress: tsclient_rs::FileTransferProgress| {
-                    let mut guard = throttle
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let mut guard = throttle.lock();
                     if guard.should_emit(
                         progress.transferred_bytes,
                         Some(progress.total_bytes),
@@ -348,11 +346,7 @@ impl Actor {
         if let Some(entry) = self.media.in_flight_channel_images.get_mut(&key) {
             entry.waiters.push(reply);
             if let Some(cb) = on_progress {
-                entry
-                    .progress
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .push(cb);
+                entry.progress.lock().push(cb);
             }
             return;
         }
@@ -361,7 +355,7 @@ impl Actor {
             key,
             ChannelImageEntry {
                 waiters: vec![reply],
-                progress: Arc::new(std::sync::Mutex::new(listeners)),
+                progress: Arc::new(parking_lot::Mutex::new(listeners)),
             },
         );
 
@@ -594,7 +588,7 @@ impl Actor {
                 .in_flight_channel_images
                 .get(&key)
                 .map(|entry| Arc::clone(&entry.progress))
-                .unwrap_or_else(|| Arc::new(std::sync::Mutex::new(Vec::new())));
+                .unwrap_or_else(|| Arc::new(parking_lot::Mutex::new(Vec::new())));
             let signals = self.signals.clone();
             let disconnect_rx = self.disconnect_rx.clone();
             let epoch = request.epoch;
@@ -605,10 +599,7 @@ impl Actor {
                 let abort = AbortSignal::new();
                 let abort_on_disconnect = abort.clone();
                 let fanout: crate::media::ProgressCallback = Arc::new(move |transferred, total| {
-                    let callbacks = progress_listeners
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner())
-                        .clone();
+                    let callbacks = progress_listeners.lock().clone();
                     for cb in callbacks {
                         cb(transferred, total);
                     }
@@ -649,12 +640,10 @@ impl Actor {
                         }
                         NegotiatedImage::S3 { info } => {
                             let s3_throttle =
-                                std::sync::Mutex::new(crate::media::ProgressThrottle::new());
+                                parking_lot::Mutex::new(crate::media::ProgressThrottle::new());
                             let s3_progress: tsclient_rs::TransferProgressCallback =
                                 Arc::new(move |progress: tsclient_rs::FileTransferProgress| {
-                                    let mut guard = s3_throttle
-                                        .lock()
-                                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                                    let mut guard = s3_throttle.lock();
                                     if guard.should_emit(
                                         progress.transferred_bytes,
                                         Some(progress.total_bytes),
@@ -671,6 +660,8 @@ impl Actor {
                                 seek_position: 0,
                                 transfer: tsclient_rs::S3TransferOptions {
                                     http_client: Some(crate::downloads::s3_http_client()),
+                                    // URL 已由 validate_s3_presigned_url 校验协议与官方主机边界，允许自托管 HTTP S3。
+                                    allow_insecure_http: Some(true),
                                     signal: Some(abort.clone()),
                                     on_progress: Some(s3_progress),
                                 },

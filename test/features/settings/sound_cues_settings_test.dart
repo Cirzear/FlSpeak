@@ -195,7 +195,7 @@ void main() {
 
       // Group modal supports preview, replace, and reset.
       await tester.tap(
-        find.byKey(const ValueKey('settings-sound-cue-group-poke')),
+        find.byKey(const ValueKey('settings-sound-cue-group-poke-open')),
       );
       await tester.pumpAndSettle();
       expect(find.text(zh.settingsSoundCuePoke), findsOneWidget);
@@ -227,7 +227,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       final screenShareTile = find.byKey(
-        const ValueKey('settings-sound-cue-group-screenShare'),
+        const ValueKey('settings-sound-cue-group-screenShare-open'),
       );
       await tester.ensureVisible(screenShareTile);
       await tester.tap(screenShareTile);

@@ -747,10 +747,27 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open viewer list popover by tapping viewer count chip.
-      await tester.tap(
-        find.byKey(const ValueKey('stream-publisher-viewer-count')),
+      final viewerChip = find.byKey(
+        const ValueKey('stream-publisher-viewer-count'),
       );
+      expect(
+        tester.getSize(viewerChip).height,
+        tester.getSize(find.byType(TonalButtonGroup)).height,
+      );
+      expect(
+        find.descendant(of: viewerChip, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: viewerChip,
+          matching: find.text(en.streamViewerCount(1)),
+        ),
+        findsNothing,
+      );
+
+      // Open viewer list popover by tapping viewer count chip.
+      await tester.tap(viewerChip);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('stream-publisher-viewer-list')),

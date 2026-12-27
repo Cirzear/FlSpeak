@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/ui/scaffold/scaffold_actions.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/ui/scaffold/scaffold_actions.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 part of 'scaffold.dart';
 
@@ -51,7 +51,18 @@ Widget _presentAction(Widget action, {required bool gap}) =>
 
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled: !data.isLoading && data.onPressed != null,
-  child: AppBarActionButton(data: data, icon: icon),
+  child: AppBarActionButton(
+    data: IconButtonData(
+      glyph: data.glyph,
+      isSelected: data.isSelected,
+      isLoading: data.isLoading,
+      onPressed: data.onPressed,
+      menuItems: data.menuItems,
+    ),
+    icon: data.tooltip == null
+        ? icon
+        : Semantics(label: data.tooltip, child: icon ?? GlyphIcon(data.glyph)),
+  ),
 );
 
 /// [Scaffold.selectionActions] as the bar shows them, searching or not.
@@ -221,7 +232,7 @@ class _TitleMenuButton extends StatelessWidget {
     // bar, and a press turns the title into its menu at once.
     return PressRegion(
       onTap: onPressed,
-      shape: AppShape.sm,
+      shape: AppShape.full,
       overlay: PressRegion.focusOverlay,
       child: Row(
         mainAxisSize: MainAxisSize.min,

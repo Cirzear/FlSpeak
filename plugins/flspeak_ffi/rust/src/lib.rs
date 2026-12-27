@@ -1,6 +1,12 @@
 //! FFI 边界。`api/` 是 flutter_rust_bridge 唯一解析的模块，其余模块不进入桥。
 
 pub mod api;
+// flutter_rust_bridge 生成代码内部含 unwrap/unimplemented，豁免仅限生成模块本身。
+#[allow(
+    clippy::unwrap_used,
+    clippy::unimplemented,
+    reason = "flutter_rust_bridge generated code"
+)]
 mod frb_generated;
 pub mod headless_ffi;
 pub(crate) mod persistent;
@@ -16,6 +22,7 @@ use tokio::runtime::Builder;
 pub type FfiHandler = DefaultHandler<SimpleThreadPool>;
 
 pub(crate) fn build_ffi_handler() -> FfiHandler {
+    session::logging::install_panic_hook();
     assert_eq!(
         frb_generated::FLUTTER_RUST_BRIDGE_CODEGEN_VERSION,
         flutter_rust_bridge::for_generated::FLUTTER_RUST_BRIDGE_RUNTIME_VERSION,
@@ -80,10 +87,11 @@ mod tests {
 
 #[cfg(target_os = "android")]
 mod android_context {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     use jni::objects::{Global, JByteArray, JObject, JValue};
     use jni::{EnvUnowned, JavaVM, jni_sig, jni_str};
+    use parking_lot::Mutex;
 
     static INITIALIZED: Mutex<bool> = Mutex::new(false);
 
@@ -156,9 +164,7 @@ mod android_context {
     ) {
         unowned_env
             .with_env(|env| -> jni::errors::Result<()> {
-                let mut initialized = INITIALIZED
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut initialized = INITIALIZED.lock();
                 if *initialized {
                     return Ok(());
                 }

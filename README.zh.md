@@ -1,5 +1,11 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/icon/app_icon_dark_256.png">
+  <source media="(prefers-color-scheme: light)" srcset="website/public/icon.png">
+  <img alt="FlSpeak" src="website/public/icon.png" width="128">
+</picture>
+
 # FlSpeak
 
 [English](README.md) | [中文](README.zh.md)
@@ -20,10 +26,14 @@ _又一个多平台，开放的 teamspeak 客户端._
   </a>
   <img src="https://img.shields.io/badge/TeamSpeak-2580C3?style=for-the-badge&logo=teamspeak&logoColor=white" alt="TeamSpeak Support">
 
+  <a href="https://t.me/+6SV537naGlg2NmRl">
+    <img src="https://img.shields.io/badge/Telegram-OpenTeamSpeak-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="OpenTeamSpeak Telegram 群组">
+  </a>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://dr1mh4x.github.io/FlSpeak/readme-preview-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="https://dr1mh4x.github.io/FlSpeak/readme-preview-light.gif">
-  <img alt="FlSpeak 应用预览" src="https://dr1mh4x.github.io/FlSpeak/readme-preview-light.gif" width="90%">
+  <source media="(prefers-color-scheme: dark)" srcset="website/public/readme-preview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="website/public/readme-preview-light.png">
+  <img alt="FlSpeak 应用预览" src="website/public/readme-preview-light.png" width="90%">
 </picture>
 
 由 [tsclient-rs](https://github.com/Dr1mH4X/tsclient-rs) 驱动 · 界面基于 [prism_ui](https://github.com/chen08209/prism_ui) · 已接入 [OpenProtocol](https://github.com/Dr1mH4X/tsclient-rs/blob/master/docs/open-protocol.md)
@@ -36,15 +46,19 @@ _又一个多平台，开放的 teamspeak 客户端._
 
 | 平台 | 下载 |
 | :--- | :--- |
-| **Windows (x86_64 安装版)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.1.25/flspeak-0.1.25-windows-amd64-setup.exe) |
-| **macOS (Apple Silicon)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.1.25/flspeak-0.1.25-macos-arm64.dmg) |
-| **Android (ARM64-v8a)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.1.25/flspeak-0.1.25-android-arm64-v8a.apk) |
+| **Windows (x86_64 安装版)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-windows-amd64-setup.exe) |
+| **macOS (Apple Silicon)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-macos-arm64.dmg) |
+| **Android (ARM64-v8a)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-android-arm64-v8a.apk) |
 
 其他平台请前往 [GitHub Releases](https://github.com/Dr1mH4X/FlSpeak/releases/latest)。
 
 ## 参与贡献
 
 万事起头，不妨就从这里开始。完整流程与提交规范请查看 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
+
+## 社区
+
+- [OpenTeamSpeak 社区](https://t.me/+6SV537naGlg2NmRl)
 
 ## 许可证与免责声明
 

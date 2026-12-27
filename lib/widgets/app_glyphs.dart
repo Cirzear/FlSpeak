@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/ui/icons/app_glyphs.dart; remaining glyphs are FlSpeak actions. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/ui/icons/app_glyphs.dart; remaining glyphs are FlSpeak actions. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:math' as math;
 
@@ -571,6 +571,23 @@ abstract final class AppGlyphs {
   static const person = Glyph([
     GlyphCircle(12, 7.8, 3.2),
     GlyphArc(12, 19.4, 5.6, math.pi, math.pi, role: GlyphRole.line),
+  ]);
+
+  static const chevronUp = Glyph([
+    GlyphPolyline([
+      GlyphVertex(5.5, 15.25),
+      GlyphVertex(12, 8.75, 0.4),
+      GlyphVertex(18.5, 15.25),
+    ], role: GlyphRole.line),
+  ]);
+
+  static const globe = Glyph([
+    GlyphCircle(12, 12, 8.8),
+    GlyphOval(8, 3.2, 16, 20.8, role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(3.6, 12),
+      GlyphVertex(20.4, 12),
+    ], role: GlyphRole.detail),
   ]);
 
   static const key = Glyph([

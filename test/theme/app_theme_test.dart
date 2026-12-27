@@ -100,9 +100,10 @@ void main() {
         'outline border tokens meet >= 3:1 UI boundary contrast in $brightness',
         () {
           final theme = buildAppTheme(brightness);
+          final prismScheme = buildPrismColorScheme(brightness: brightness);
+          final pageColor = surfaceColorFor(SurfaceLevel.page, prismScheme);
+          final cardColor = surfaceColorFor(SurfaceLevel.card, prismScheme);
           final scheme = theme.colorScheme;
-          final pageColor = surfaceColorFor(SurfaceLevel.page, scheme);
-          final cardColor = surfaceColorFor(SurfaceLevel.card, scheme);
 
           expect(
             _contrastRatio(scheme.outline, pageColor),

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { Locale } from '../i18n/translations';
 import type {
-  ChangelogVersion,
   ClassifiedAsset,
   RawReleaseAsset,
   ReleaseManifest,
@@ -182,11 +182,10 @@ async function fetchLiveGithubFallback(repoSlug: string): Promise<{
   return { manifest, commits };
 }
 
-export function useReleaseData() {
+export function useReleaseData(locale: Locale = 'en') {
   const [manifest, setManifest] = useState<ReleaseManifest>(EMPTY_MANIFEST);
-  const [changelogVersions, setChangelogVersions] = useState<
-    ChangelogVersion[]
-  >([]);
+  const [changelogMarkdown, setChangelogMarkdown] = useState<string>('');
+  const [fallbackCommits, setFallbackCommits] = useState<RawCommitInput[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -196,6 +195,7 @@ export function useReleaseData() {
       setLoading(true);
       let loadedManifest: ReleaseManifest | null = null;
       let loadedMarkdown = '';
+      let loadedFallbackCommits: RawCommitInput[] = [];
 
       const [relRes, logRes] = await Promise.allSettled([
         fetch('./release.json', { cache: 'no-cache' }),
@@ -225,23 +225,18 @@ export function useReleaseData() {
       }
 
       const repoSlug = loadedManifest?.repo || DEFAULT_REPO;
-      let parsedVersions = parseChangelogMarkdown(loadedMarkdown, repoSlug);
+      const hasParsedChangelog =
+        parseChangelogMarkdown(loadedMarkdown, repoSlug).length > 0;
 
-      if (!loadedManifest || parsedVersions.length === 0) {
+      if (!loadedManifest || !hasParsedChangelog) {
         const cached = readLocalCache();
         if (cached) {
           if (!loadedManifest) loadedManifest = cached.manifest;
-          if (parsedVersions.length === 0) {
+          if (!hasParsedChangelog) {
             if (cached.changelogMarkdown) {
-              parsedVersions = parseChangelogMarkdown(
-                cached.changelogMarkdown,
-                repoSlug
-              );
+              loadedMarkdown = cached.changelogMarkdown;
             } else if (cached.FallbackCommits) {
-              parsedVersions = buildChangelogFromCommits(
-                cached.FallbackCommits,
-                repoSlug
-              );
+              loadedFallbackCommits = cached.FallbackCommits;
             }
           }
         } else {
@@ -258,11 +253,8 @@ export function useReleaseData() {
                 stars: live.manifest.stars,
               };
             }
-            if (parsedVersions.length === 0 && live.commits.length > 0) {
-              parsedVersions = buildChangelogFromCommits(
-                live.commits,
-                repoSlug
-              );
+            if (!hasParsedChangelog && live.commits.length > 0) {
+              loadedFallbackCommits = live.commits;
             }
             writeLocalCache({
               timestamp: Date.now(),
@@ -278,7 +270,8 @@ export function useReleaseData() {
 
       if (!cancelled) {
         setManifest(loadedManifest || EMPTY_MANIFEST);
-        setChangelogVersions(parsedVersions);
+        setChangelogMarkdown(loadedMarkdown);
+        setFallbackCommits(loadedFallbackCommits);
         setLoading(false);
       }
     }
@@ -288,6 +281,22 @@ export function useReleaseData() {
       cancelled = true;
     };
   }, []);
+
+  const repoSlug = manifest.repo || DEFAULT_REPO;
+  const preferChinese = locale === 'zh';
+
+  const changelogVersions = useMemo(() => {
+    const parsed = parseChangelogMarkdown(
+      changelogMarkdown,
+      repoSlug,
+      preferChinese
+    );
+    if (parsed.length > 0) return parsed;
+    if (fallbackCommits.length > 0) {
+      return buildChangelogFromCommits(fallbackCommits, repoSlug);
+    }
+    return [];
+  }, [changelogMarkdown, fallbackCommits, repoSlug, preferChinese]);
 
   const classifiedAssets: ClassifiedAsset[] = useMemo(
     () => classifyAllAssets(manifest.assets),

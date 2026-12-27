@@ -17,7 +17,6 @@ import '../core/server_icon.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
-import 'expressive_frame.dart';
 import 'monogram.dart';
 import 'prism.dart';
 
@@ -47,6 +46,9 @@ class ServerIconGrid extends StatelessWidget {
   final ValueChanged<ServerIconChoice> onSelected;
   final Uint8List? serverIconBytes;
 
+  static const int _columns = 5;
+  static const double _iconSize = 44;
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
@@ -55,55 +57,71 @@ class ServerIconGrid extends StatelessWidget {
       ServerIconChoice.auto,
       for (final preset in ServerIcon.values) ServerIconChoice.preset(preset),
     ];
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        for (final icon in choices)
-          SizedBox(
-            key: ValueKey('server-icon-${icon.id}'),
-            width: 80,
-            child: Semantics(
-              button: true,
-              selected: selected == icon,
-              child: AnimatedInkWell(
-                onTap: () => onSelected(icon),
-                borderRadius: Radii.largeAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    children: [
-                      ExpressiveFrame(
-                        size: 48,
-                        color: selected == icon
-                            ? scheme.primaryContainer
-                            : scheme.surfaceContainerHigh,
-                        child: ServerIconGlyph(
-                          choice: icon,
-                          serverIconBytes: serverIconBytes,
-                          size: 48,
-                          useAutoGlyph: true,
-                          fallbackColor: selected == icon
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        icon.label(l10n),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.texts.labelMedium?.copyWith(
-                          color: selected == icon
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+    final rowCount = (choices.length + _columns - 1) ~/ _columns;
+
+    Widget buildTile(ServerIconChoice icon) => Semantics(
+      key: ValueKey('server-icon-${icon.id}'),
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected == icon,
+      selected: selected == icon,
+      enabled: true,
+      label: icon.label(l10n),
+      onTap: () => onSelected(icon),
+      child: ExcludeSemantics(
+        child: AnimatedInkWell(
+          onTap: () => onSelected(icon),
+          borderRadius: Radii.largeAll,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ServerIconGlyph(
+                  choice: icon,
+                  serverIconBytes: serverIconBytes,
+                  size: _iconSize,
+                  frameColor: selected == icon
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHigh,
+                  useAutoGlyph: true,
+                  fallbackColor: selected == icon
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  icon.label(l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.labelSmall?.copyWith(
+                    color: selected == icon
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
-              ),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        for (var row = 0; row < rowCount; row++)
+          Row(
+            spacing: 4,
+            children: [
+              for (var col = 0; col < _columns; col++)
+                Expanded(
+                  child: row * _columns + col < choices.length
+                      ? buildTile(choices[row * _columns + col])
+                      : const SizedBox.shrink(),
+                ),
+            ],
           ),
       ],
     );

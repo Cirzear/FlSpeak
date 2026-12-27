@@ -101,6 +101,14 @@ class _CompactWorkspaceBottomBarState
     _switchToTextInput();
   }
 
+  Color _slotSurfaceColor(BuildContext context, {required bool floating}) =>
+      floating
+      ? surfaceColorFor(
+          floatingSurfaceLevelFor(context.prismScheme),
+          context.prismScheme,
+        )
+      : context.raisedSurfaceColor;
+
   Widget _buildSlotSurface(
     BuildContext context, {
     required bool floating,
@@ -109,13 +117,8 @@ class _CompactWorkspaceBottomBarState
     Color? color,
     required Widget child,
   }) {
-    final scheme = context.scheme;
     final glass = floating && LiquidGlassScope.of(context);
-    final fill =
-        color ??
-        (floating
-            ? surfaceColorFor(floatingSurfaceLevelFor(scheme), scheme)
-            : context.raisedSurfaceColor);
+    final fill = color ?? _slotSurfaceColor(context, floating: floating);
     if (glass && color == null) {
       return LiquidGlass(
         style: glassPillStyleOf(context),
@@ -188,6 +191,17 @@ class _CompactWorkspaceBottomBarState
   }) {
     final scheme = context.scheme;
     final texts = context.texts;
+    final inputStyle = texts.bodyMedium?.copyWith(
+      color: scheme.onSurface,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    final lineHeight =
+        (inputStyle?.fontSize ?? 14.0) * (inputStyle?.height ?? 1.5);
+    const capsuleVerticalPadding = 4.0;
+    final fieldVerticalPadding = math.max(
+      0.0,
+      (_slotHeight - capsuleVerticalPadding * 2 - lineHeight) / 2,
+    );
     final surface = _buildSlotSurface(
       context,
       floating: floating,
@@ -196,7 +210,10 @@ class _CompactWorkspaceBottomBarState
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _slotHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: listHeaderGap,
+            vertical: capsuleVerticalPadding,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -205,33 +222,44 @@ class _CompactWorkspaceBottomBarState
                   canRequestFocus: false,
                   skipTraversal: true,
                   onKeyEvent: widget.onKeyEvent,
-                  child: TextField(
-                    key: const ValueKey('chat-composer-field'),
-                    controller: widget.input,
-                    focusNode: widget.focusNode,
-                    enabled: widget.canSend,
-                    minLines: 1,
-                    maxLines: 5,
-                    keyboardType: TextInputType.multiline,
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    style: texts.bodyMedium?.copyWith(color: scheme.onSurface),
-                    decoration: InputDecoration(
-                      hintText: widget.hintText,
-                      hintMaxLines: 1,
-                      hintStyle: texts.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                  child: Semantics(
+                    label: widget.hintText,
+                    child: DefaultTextHeightBehavior(
+                      textHeightBehavior: const TextHeightBehavior(
+                        leadingDistribution: TextLeadingDistribution.even,
                       ),
-                      filled: false,
-                      hoverColor: Colors.transparent,
-                      isDense: true,
-                      border: const NoInputBorder(),
-                      enabledBorder: const NoInputBorder(),
-                      focusedBorder: const NoInputBorder(),
-                      disabledBorder: const NoInputBorder(),
-                      errorBorder: const NoInputBorder(),
-                      focusedErrorBorder: const NoInputBorder(),
-                      contentPadding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                      child: TextField(
+                        key: const ValueKey('chat-composer-field'),
+                        controller: widget.input,
+                        focusNode: widget.focusNode,
+                        enabled: widget.canSend,
+                        minLines: 1,
+                        maxLines: 5,
+                        textAlignVertical: TextAlignVertical.center,
+                        keyboardType: TextInputType.multiline,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        style: inputStyle,
+                        decoration: InputDecoration(
+                          hintText: widget.hintText,
+                          hintMaxLines: 1,
+                          isCollapsed: true,
+                          filled: false,
+                          hoverColor: Colors.transparent,
+                          border: const NoInputBorder(),
+                          enabledBorder: const NoInputBorder(),
+                          focusedBorder: const NoInputBorder(),
+                          disabledBorder: const NoInputBorder(),
+                          errorBorder: const NoInputBorder(),
+                          focusedErrorBorder: const NoInputBorder(),
+                          contentPadding: EdgeInsetsDirectional.fromSTEB(
+                            listBadgeTitleGap,
+                            fieldVerticalPadding,
+                            listHeaderGap,
+                            fieldVerticalPadding,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -245,7 +273,14 @@ class _CompactWorkspaceBottomBarState
                 selectedRecipient: widget.selectedRecipient,
                 unreadScopes: widget.unreadScopes,
                 unreadPeers: widget.unreadPeers,
+                ringColor: _slotSurfaceColor(context, floating: floating),
                 enabled: !widget.sending && !widget.busy,
+                peerAvatarBuilder: (peer) => SessionMemberAvatar(
+                  uid: peer.uid,
+                  nickname: peer.nickname,
+                  size: ChatScopeList.avatarSize,
+                  aiAura: isTsClawClient(peer),
+                ),
               ),
             ],
           ),
@@ -329,25 +364,22 @@ class _CompactWorkspaceBottomBarState
             context,
             floating: floating,
             color: bgColor,
-            child: Semantics(
+            child: AnimatedInkWell(
               key: const ValueKey('compact-voice-mute-toggle'),
-              button: true,
-              label: muted ? l10n.voiceUnmute : l10n.voiceMute,
-              child: AnimatedInkWell(
-                customBorder: AppShape.full,
-                onTap: () => unawaited(
-                  ref.read(sessionViewProvider.notifier).setMuted(!muted),
-                ),
-                onLongPress: () {
-                  HapticFeedback.selectionClick();
-                  _switchToVoiceControl();
-                },
-                child: Center(
-                  child: Icon(
-                    muted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                    size: IconSizes.toolbar,
-                    color: fgColor,
-                  ),
+              customBorder: AppShape.full,
+              onTap: () => unawaited(
+                ref.read(sessionViewProvider.notifier).setMuted(!muted),
+              ),
+              onLongPress: () {
+                HapticFeedback.selectionClick();
+                _switchToVoiceControl();
+              },
+              child: Center(
+                child: Icon(
+                  muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                  size: IconSizes.toolbar,
+                  color: fgColor,
+                  semanticLabel: muted ? l10n.voiceUnmute : l10n.voiceMute,
                 ),
               ),
             ),
@@ -359,24 +391,29 @@ class _CompactWorkspaceBottomBarState
           context,
           floating: floating,
           color: pttActive ? scheme.primary : null,
-          child: Semantics(
+          child: PressSurface(
             key: const ValueKey('compact-voice-ptt-toggle'),
-            button: true,
-            label: l10n.voiceHoldToTalk,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _switchToVoiceControl,
-              onLongPressStart: (_) {
-                HapticFeedback.selectionClick();
-                _setPttHeld(true);
-              },
-              onLongPressEnd: (_) => _setPttHeld(false),
-              onLongPressCancel: () => _setPttHeld(false),
-              child: Center(
-                child: Icon(
-                  pttActive ? Icons.mic_rounded : Icons.mic_none_rounded,
-                  size: IconSizes.toolbar,
-                  color: pttActive ? scheme.onPrimary : scheme.onSurface,
+            fill: Colors.transparent,
+            shape: AppShape.full,
+            look: PressLook.tint,
+            onPressed: _switchToVoiceControl,
+            childFills: true,
+            child: Semantics(
+              label: l10n.voiceHoldToTalk,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onLongPressStart: (_) {
+                  HapticFeedback.selectionClick();
+                  _setPttHeld(true);
+                },
+                onLongPressEnd: (_) => _setPttHeld(false),
+                onLongPressCancel: () => _setPttHeld(false),
+                child: Center(
+                  child: Icon(
+                    pttActive ? Icons.mic_rounded : Icons.mic_none_rounded,
+                    size: IconSizes.toolbar,
+                    color: pttActive ? scheme.onPrimary : scheme.onSurface,
+                  ),
                 ),
               ),
             ),
@@ -403,14 +440,15 @@ class _CompactWorkspaceBottomBarState
           minimumSize: const Size.square(_slotHeight),
           padding: EdgeInsets.zero,
         ),
-        icon: Badge(
-          isLabelVisible: _hasUnread,
-          smallSize: 8,
-          backgroundColor: scheme.error,
+        icon: UnreadDotBadge(
+          visible: _hasUnread,
+          ringColor: _slotSurfaceColor(context, floating: floating),
           child: Icon(
             Icons.keyboard_alt_outlined,
             size: IconSizes.toolbar,
-            semanticLabel: l10n.chatSwitchToText,
+            semanticLabel: _hasUnread
+                ? '${l10n.chatSwitchToText}, ${l10n.chatUnread}'
+                : l10n.chatSwitchToText,
           ),
         ),
       ),
@@ -576,7 +614,6 @@ class _CompactWorkspaceBottomBarState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final floating = ref.watch(
       preferencesProvider.select((prefs) => prefs.floatingNavigationBar),
@@ -687,7 +724,10 @@ class _CompactWorkspaceBottomBarState
     }
 
     return Surface(
-      color: surfaceColorFor(floatingSurfaceLevelFor(scheme), scheme),
+      color: surfaceColorFor(
+        floatingSurfaceLevelFor(context.prismScheme),
+        context.prismScheme,
+      ),
       shape: Border(top: BorderSide(color: dividerColorOf(context))),
       child: SafeArea(
         top: false,
@@ -718,14 +758,17 @@ class _VoiceControlSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: SizedBox.expand(
+    return SizedBox.expand(
+      child: Padding(
+        padding: const EdgeInsets.all(3),
         child: DecoratedBox(
-          decoration: BoxDecoration(color: backgroundColor),
+          decoration: ShapeDecoration(
+            color: backgroundColor,
+            shape: AppShape.full,
+          ),
           child: AnimatedInkWell(
             onTap: onTap,
+            customBorder: AppShape.full,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(

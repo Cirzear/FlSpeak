@@ -52,13 +52,12 @@ class IdentityCard extends StatelessWidget {
                       size: 56,
                       image: avatarBytes,
                     )
-                  : Semantics(
+                  : AnimatedInkWell(
                       key: const ValueKey('identity-avatar'),
-                      button: true,
-                      label: l10n.avatarManage,
-                      child: AnimatedInkWell(
-                        customBorder: AppShape.circle,
-                        onTap: onAvatarTap,
+                      customBorder: AppShape.circle,
+                      onTap: onAvatarTap,
+                      child: Semantics(
+                        label: l10n.avatarManage,
                         child: IdentityAvatar(
                           nickname: nickname,
                           size: 56,
@@ -126,18 +125,11 @@ class IdentityStrip extends StatelessWidget {
     );
     final avatarSlot = onAvatarTap == null
         ? avatar
-        : Semantics(
+        : AnimatedInkWell(
             key: const ValueKey('identity-avatar'),
-            button: true,
-            label: l10n.avatarManage,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onAvatarTap,
-                child: avatar,
-              ),
-            ),
+            customBorder: AppShape.circle,
+            onTap: onAvatarTap,
+            child: Semantics(label: l10n.avatarManage, child: avatar),
           );
 
     return SurfaceCard(
@@ -152,7 +144,7 @@ class IdentityStrip extends StatelessWidget {
               child: AnimatedInkWell(
                 key: const ValueKey('identity-manage'),
                 onTap: onManage,
-                customBorder: AppShape.xl,
+                customBorder: AppShape.md,
                 child: Row(
                   children: [
                     Expanded(

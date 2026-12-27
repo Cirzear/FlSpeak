@@ -183,4 +183,116 @@ void main() {
       expect(upgradeHeading.style?.color, scheme.error);
     },
   );
+
+  testWidgets(
+    'parseReleaseNotes and buildReleaseNotesSpan select block matching locale',
+    (tester) async {
+      const raw = '''
+# 0.2.0 (2026-12-25): Channel Upgrade
+
+English summary.
+
+## Added
+
+- English item.
+
+## Upgrade Notes
+
+- Please re-grant permission.
+
+## Contributors
+
+- @alice
+
+---
+
+# 0.2.0 (2026-12-25): 频道体验升级
+
+中文总述。
+
+## 新增
+
+- 中文条目。
+
+## 升级注意
+
+- 请重新授权限。
+
+## 贡献者
+
+- @alice
+
+**Full Changelog**: https://github.com/Dr1mH4X/FlSpeak/compare/v0.1.0...v0.2.0
+''';
+
+      final zhParsed = parseReleaseNotes(raw, preferChinese: true);
+      expect(zhParsed.summary, '中文总述。');
+      expect(zhParsed.sections.map((s) => s.title).toList(), ['新增', '升级注意']);
+      expect(zhParsed.sections.last.entries, ['请重新授权限。']);
+
+      final enParsed = parseReleaseNotes(raw, preferChinese: false);
+      expect(enParsed.summary, 'English summary.');
+      expect(enParsed.sections.map((s) => s.title).toList(), [
+        'Added',
+        'Upgrade Notes',
+      ]);
+
+      late TextSpan zhSpan;
+      late TextSpan enSpan;
+      late ColorScheme scheme;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Builder(
+            builder: (context) {
+              scheme = context.scheme;
+              zhSpan = buildReleaseNotesSpan(
+                context,
+                version: '0.2.0',
+                releaseNotes: raw,
+                fallbackMessage: 'fallback',
+              );
+              return Localizations.override(
+                context: context,
+                locale: const Locale('en'),
+                child: Builder(
+                  builder: (enContext) {
+                    enSpan = buildReleaseNotesSpan(
+                      enContext,
+                      version: '0.2.0',
+                      releaseNotes: raw,
+                      fallbackMessage: 'fallback',
+                    );
+                    return const SizedBox.shrink();
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      final zhChildren = zhSpan.children!.whereType<TextSpan>().toList();
+      expect(
+        zhChildren.firstWhere((s) => s.text == '\n新增\n').style?.color,
+        scheme.primary,
+      );
+      expect(
+        zhChildren.firstWhere((s) => s.text == '\n升级注意\n').style?.color,
+        scheme.error,
+      );
+      final enChildren = enSpan.children!.whereType<TextSpan>().toList();
+      expect(
+        enChildren.firstWhere((s) => s.text == '\nAdded\n').style?.color,
+        scheme.primary,
+      );
+      expect(
+        enChildren.firstWhere((s) => s.text == '\nUpgrade Notes\n').style?.color,
+        scheme.error,
+      );
+    },
+  );
 }

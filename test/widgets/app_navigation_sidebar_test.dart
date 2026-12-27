@@ -1,5 +1,8 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:flspeak_ffi/flspeak_ffi.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +132,23 @@ void main() {
       );
       expect(sidebarBox.size.width, 78.0);
 
+      // 收起态按钮锁定 40×40 正圆，并在 78px 侧栏内水平居中。
+      for (final keyName in [
+        'sidebar-toggle',
+        'sidebar-home',
+        'sidebar-add-server',
+        'sidebar-settings',
+      ]) {
+        final surface = find.descendant(
+          of: find.byKey(ValueKey(keyName)),
+          matching: find.byType(PressSurface),
+        );
+        final rect = tester.getRect(surface);
+        expect(rect.width, 40.0, reason: keyName);
+        expect(rect.height, 40.0, reason: keyName);
+        expect(rect.center.dx, closeTo(39.0, 0.01), reason: keyName);
+      }
+
       // 桌面端点击折叠按钮就地展开至 220px
       final toggle = find.byKey(const ValueKey('sidebar-toggle'));
       if (toggle.evaluate().isNotEmpty) {
@@ -136,6 +156,15 @@ void main() {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(sidebarBox.size.width, 220.0);
+
+        final homeRect = tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('sidebar-home')),
+            matching: find.byType(PressSurface),
+          ),
+        );
+        expect(homeRect.width, 196.0);
+        expect(homeRect.height, 40.0);
 
         expect(find.bySemanticsLabel(_en.sidebarCollapse), findsOneWidget);
         await tester.tap(toggle);
@@ -403,4 +432,95 @@ void main() {
     first.read(sidebarExpandedProvider.notifier).setExpanded(false);
     expect(first.read(sidebarExpandedProvider), isFalse);
   });
+
+  testWidgets(
+    'sidebar items expose single-layer actionable semantics and mutually exclusive destination selection',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final container = ProviderContainer(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_FakeCore()),
+            sessionViewProvider.overrideWith(_TestSessionController.new),
+            storePathProvider.overrideWithValue('/tmp/flspeak/prefs.json'),
+            preferencesStoreProvider.overrideWithValue(
+              PreferencesStore.inMemory(
+                preferences: const SessionPreferences(nickname: 'Test'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: Brightness.light, child: child!),
+              home: const Scaffold(
+                body: ViewScope(
+                  size: Size(1000, 700),
+                  isMobile: false,
+                  windowControls: Size(78, 32),
+                  child: Row(
+                    children: [
+                      AppNavigationSidebar(
+                        selectedDestination: AppNavDestination.home,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final (keyName, label) in [
+          ('sidebar-toggle', _en.sidebarExpand),
+          ('sidebar-home', _en.homeTitle),
+          ('sidebar-add-server', _en.serverAdd),
+          ('sidebar-settings', _en.settingsTitle),
+        ]) {
+          final node = tester.getSemantics(find.bySemanticsLabel(label));
+          final data = node.getSemanticsData();
+          expect(data.hasAction(SemanticsAction.tap), isTrue, reason: keyName);
+          var hasButtonChild = false;
+          void checkChildren(SemanticsNode current) {
+            current.visitChildren((child) {
+              if (child.getSemanticsData().flagsCollection.isButton) {
+                hasButtonChild = true;
+              }
+              checkChildren(child);
+              return true;
+            });
+          }
+
+          checkChildren(node);
+          expect(hasButtonChild, isFalse, reason: keyName);
+        }
+
+        final homeData = tester
+            .getSemantics(find.bySemanticsLabel(_en.homeTitle))
+            .getSemanticsData();
+        final settingsData = tester
+            .getSemantics(find.bySemanticsLabel(_en.settingsTitle))
+            .getSemanticsData();
+        expect(homeData.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+        expect(homeData.flagsCollection.isChecked, CheckedState.isTrue);
+        expect(settingsData.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+        expect(settingsData.flagsCollection.isChecked, CheckedState.isFalse);
+
+        tester.semantics.tap(find.semantics.byLabel(_en.sidebarExpand));
+        await tester.pumpAndSettle();
+        expect(container.read(sidebarExpandedProvider), isTrue);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }

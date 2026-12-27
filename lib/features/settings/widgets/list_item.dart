@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/ui/list_item.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/ui/list_item.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'package:material_ui/material_ui.dart'
     hide Checkbox, PopupMenuItem, Switch;
@@ -17,8 +17,13 @@ final class _DefaultAction extends _ListItemAction {
 final class _ToggleAction extends _ListItemAction {
   final bool value;
   final ValueChanged<bool>? onChanged;
+  final String? semanticLabel;
 
-  const _ToggleAction({required this.value, this.onChanged});
+  const _ToggleAction({
+    required this.value,
+    this.onChanged,
+    this.semanticLabel,
+  });
 }
 
 final class _CheckboxAction extends _ListItemAction {
@@ -149,6 +154,7 @@ class ListItem<T> extends StatelessWidget {
     this.padding = const EdgeInsets.only(left: 16, right: 8),
     required bool value,
     ValueChanged<bool>? onChanged,
+    String? semanticLabel,
     this.horizontalTitleGap,
     this.minTileHeight,
     this.minVerticalPadding = listRowVerticalPadding,
@@ -156,7 +162,11 @@ class ListItem<T> extends StatelessWidget {
     this.selected = false,
     this.destructive = false,
     this.invalid = false,
-  }) : _action = _ToggleAction(value: value, onChanged: onChanged),
+  }) : _action = _ToggleAction(
+         value: value,
+         onChanged: onChanged,
+         semanticLabel: semanticLabel,
+       ),
        trailing = null,
        onTap = null;
 
@@ -198,11 +208,7 @@ class ListItem<T> extends StatelessWidget {
     if (onTap == null) {
       return row;
     }
-    return AnimatedInkWell(
-      onTap: onTap,
-      customBorder: AppShape.none,
-      child: row,
-    );
+    return AnimatedInkWell(onTap: onTap, customBorder: AppShape.md, child: row);
   }
 
   Widget get _pageTrailing =>
@@ -233,6 +239,7 @@ class ListItem<T> extends StatelessWidget {
               return OptionsValueButton(
                 label: optionsDelegate.textBuilder(optionsDelegate.value),
                 onPressed: open,
+                embedded: true,
               );
             },
             popupBuilder: (_) => PopupMenu(
@@ -254,9 +261,13 @@ class ListItem<T> extends StatelessWidget {
           onTap: checkboxDelegate.onChanged == null
               ? null
               : () => checkboxDelegate.onChanged!(!checkboxDelegate.value),
-          trailing: Checkbox(
-            value: checkboxDelegate.value,
-            onChanged: checkboxDelegate.onChanged,
+          trailing: IgnorePointer(
+            child: ExcludeFocus(
+              child: Checkbox(
+                value: checkboxDelegate.value,
+                onChanged: checkboxDelegate.onChanged,
+              ),
+            ),
           ),
         );
       case final _ToggleAction toggleAction:
@@ -266,9 +277,14 @@ class ListItem<T> extends StatelessWidget {
           onTap: toggleAction.onChanged == null
               ? null
               : () => toggleAction.onChanged!(!toggleAction.value),
-          trailing: Switch(
-            value: toggleAction.value,
-            onChanged: toggleAction.onChanged,
+          trailing: IgnorePointer(
+            child: ExcludeFocus(
+              child: Switch(
+                value: toggleAction.value,
+                onChanged: toggleAction.onChanged,
+                semanticLabel: toggleAction.semanticLabel,
+              ),
+            ),
           ),
         );
       case _DefaultAction():

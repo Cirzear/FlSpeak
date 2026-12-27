@@ -1074,23 +1074,27 @@ mod tests {
         error_id: Option<&'static str>,
     }
 
-    impl tsclient_rs::CommandMiddleware for CapturingMiddleware {
-        fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+    impl tsclient_rs::LineMiddleware for CapturingMiddleware {
+        fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
             let commands = Arc::clone(&self.commands);
             let error_id = self.error_id;
-            Arc::new(move |command| {
-                commands.lock().unwrap().push(command);
-                Box::pin(async move {
-                    match error_id {
-                        Some(id) => Err(tsclient_rs::Error::ServerError {
-                            id: id.into(),
-                            server_message: "refused".into(),
-                            extra_message: None,
-                        }),
-                        None => Ok(()),
-                    }
-                })
-            })
+            Arc::new(
+                move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                    commands.lock().unwrap().push(line.text);
+                    Box::pin(async move {
+                        match error_id {
+                            Some(id) => Err(tsclient_rs::Error::ServerError {
+                                id: id.into(),
+                                server_message: "refused".into(),
+                                extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
+                            }),
+                            None => Ok(Vec::new()),
+                        }
+                    })
+                },
+            )
         }
     }
 
@@ -1102,7 +1106,7 @@ mod tests {
             "127.0.0.1:9987".into(),
             "Self".into(),
             tsclient_rs::ClientOptions {
-                command_middleware: vec![Box::new(CapturingMiddleware {
+                line_middleware: vec![Box::new(CapturingMiddleware {
                     commands: Arc::clone(&commands),
                     error_id: Some("2568"),
                 })],
@@ -1271,7 +1275,7 @@ mod tests {
             "127.0.0.1:9987".into(),
             "Self".into(),
             tsclient_rs::ClientOptions {
-                command_middleware: vec![Box::new(CapturingMiddleware {
+                line_middleware: vec![Box::new(CapturingMiddleware {
                     commands: Arc::clone(&commands),
                     error_id: Some("2568"),
                 })],

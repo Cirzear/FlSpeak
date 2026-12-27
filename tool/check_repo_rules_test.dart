@@ -247,14 +247,63 @@ Summary line.
 
 ## 修复
 
-- Item two.
-
-## 贡献者
-
-- @alice
+- Item two. @alice
 ''';
         expect(scanReleaseLog('docs/release/v0.2.0.md', valid), isEmpty);
         expect(scanReleaseLog(r'docs\release\v0.2.0.md', valid), isEmpty);
+
+        const bilingual = '''
+# 0.2.0 (2026-12-06): Voice Upgrade
+
+English summary.
+
+## Added
+
+- English item. @alice
+
+## Fixed
+
+- Fixed issue.
+
+## Improved
+
+- Improved experience.
+
+## Other
+
+- Maintenance update.
+
+## Upgrade Notes
+
+- Please restart.
+
+---
+
+# 0.2.0 (2026-12-06): 语音体验升级
+
+中文总述。
+
+## 新增
+
+- 中文条目。@alice
+
+## 修复
+
+- 修复问题。
+
+## 优化
+
+- 提升体验。
+
+## 其他
+
+- 维护更新。
+
+## 升级注意
+
+- 请重新启动。
+''';
+        expect(scanReleaseLog('docs/release/v0.2.0.md', bilingual), isEmpty);
 
         const invalid = '''
 # 0.2.1 (bad-date): Wrong version
@@ -266,6 +315,31 @@ Summary line.
         final violations = scanReleaseLog('docs/release/v0.2.0.md', invalid);
         expect(violations.length, 2);
         expect(violations.every((v) => v.rule == 'release-log-format'), isTrue);
+
+        const mismatched = '''
+# 0.2.0 (2026-12-06): Voice Upgrade
+
+## Added
+
+- English item.
+
+---
+
+# 0.2.0 (2026-12-07): 语音体验升级
+
+## 修复
+
+- 中文修复。
+''';
+        final mismatchViolations = scanReleaseLog(
+          'docs/release/v0.2.0.md',
+          mismatched,
+        );
+        expect(mismatchViolations.length, 2);
+        expect(
+          mismatchViolations.every((v) => v.rule == 'release-log-format'),
+          isTrue,
+        );
       },
     );
   });

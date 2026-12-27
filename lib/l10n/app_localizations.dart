@@ -1229,12 +1229,6 @@ abstract class AppLocalizations {
   /// **'Saving…'**
   String get serverSaving;
 
-  /// No description provided for @serverAddressDisconnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Disconnect to change the address'**
-  String get serverAddressDisconnect;
-
   /// No description provided for @networkStatus.
   ///
   /// In en, this message translates to:
@@ -2024,13 +2018,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelDetails.
   ///
   /// In en, this message translates to:
-  /// **'Channel Details'**
+  /// **'Channel details'**
   String get channelDetails;
 
   /// No description provided for @channelDescription.
   ///
   /// In en, this message translates to:
-  /// **'Channel Description'**
+  /// **'Channel description'**
   String get channelDescription;
 
   /// No description provided for @channelDescriptionEmpty.
@@ -2128,6 +2122,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'License'**
   String get aboutLicense;
+
+  /// No description provided for @aboutOpenSourceNotices.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-Source Notices'**
+  String get aboutOpenSourceNotices;
+
+  /// No description provided for @aboutOpenSourceNoticesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load open-source notices'**
+  String get aboutOpenSourceNoticesFailed;
 
   /// No description provided for @aboutCopySuccess.
   ///
@@ -3431,6 +3437,30 @@ abstract class AppLocalizations {
   /// **'Could not save the image. Try again.'**
   String get mediaSaveFailed;
 
+  /// No description provided for @mediaZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get mediaZoomIn;
+
+  /// No description provided for @mediaZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get mediaZoomOut;
+
+  /// No description provided for @chatImageStackExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand {count}'**
+  String chatImageStackExpand(int count);
+
+  /// No description provided for @chatImageStackCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get chatImageStackCollapse;
+
   /// No description provided for @memberLocalVolume.
   ///
   /// In en, this message translates to:
@@ -3674,7 +3704,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudImageCdkRequired.
   ///
   /// In en, this message translates to:
-  /// **'Cloud host needs a redemption code — tap to open settings'**
+  /// **'Cloud host needs a redemption code. Open settings to add one.'**
   String get cloudImageCdkRequired;
 
   /// No description provided for @cloudImageCdkMissingGuide.
@@ -3790,6 +3820,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide redemption code'**
   String get cloudImageHideCode;
+
+  /// No description provided for @cloudImageClearCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear redemption code'**
+  String get cloudImageClearCode;
 
   /// No description provided for @channelCollapse.
   ///

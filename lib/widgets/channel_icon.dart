@@ -7,6 +7,7 @@ import '../core/providers.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import 'expressive_frame.dart';
+import 'prism.dart' show AppRadius;
 
 class ChannelIcon extends ConsumerWidget {
   const ChannelIcon({this.iconId, required this.color, super.key});
@@ -95,8 +96,8 @@ class _IconImageState extends State<_IconImage> {
       size: IconSizes.medium,
       color: widget.color,
     );
-    final content = bytes == null || _decodeFailed
-        ? fallback
+    final imageWidget = bytes == null || _decodeFailed
+        ? null
         : Image.memory(
             bytes,
             width: 20,
@@ -114,17 +115,30 @@ class _IconImageState extends State<_IconImage> {
               return fallback;
             },
           );
+    final hasDecodedImage =
+        imageWidget != null && _decoded && !failed && !widget.data.isLoading;
+    final visual = hasDecodedImage
+        ? SizedBox.square(
+            dimension: 28,
+            child: Center(
+              child: ClipRSuperellipse(
+                borderRadius: AppRadius.xs,
+                child: imageWidget,
+              ),
+            ),
+          )
+        : ExpressiveFrame(
+            size: 28,
+            color: widget.color.withValues(alpha: 0.08),
+            loading: !failed && (widget.data.isLoading || !_decoded),
+            child: imageWidget ?? fallback,
+          );
     return Semantics(
       button: failed,
       label: failed ? AppLocalizations.of(context).channelIconRetry : null,
       child: GestureDetector(
         onTap: failed ? widget.onRetry : null,
-        child: ExpressiveFrame(
-          size: 28,
-          color: widget.color.withValues(alpha: 0.08),
-          loading: !failed && (widget.data.isLoading || !_decoded),
-          child: content,
-        ),
+        child: visual,
       ),
     );
   }

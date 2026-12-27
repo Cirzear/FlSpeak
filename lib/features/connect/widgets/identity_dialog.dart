@@ -63,13 +63,10 @@ Future<void> showIdentityDialog(
     onRename != null || onCommitRename != null,
     'Either onRename or onCommitRename must be provided',
   );
-  final contentKey = GlobalKey<_IdentityDialogContentState>();
-
   return showAppModal<void>(
     context,
     title: AppLocalizations.of(context).identityTitle,
     builder: (context) => _IdentityDialogContent(
-      key: contentKey,
       nickname: nickname,
       serverCount: serverCount,
       onRename: onRename,
@@ -78,29 +75,11 @@ Future<void> showIdentityDialog(
       avatarUid: avatarUid,
       avatarBytes: avatarBytes,
     ),
-    footer: (context) => ModalActionBar(
-      actions: [
-        ModalAction(
-          key: const ValueKey('identity-dialog-done'),
-          label: AppLocalizations.of(context).commonDone,
-          tone: ModalActionTone.primary,
-          onPressed: () async {
-            final ok =
-                await (contentKey.currentState?.commitIfEditing() ??
-                    Future.value(true));
-            if (ok && context.mounted) {
-              Navigator.of(context).pop();
-            }
-          },
-        ),
-      ],
-    ),
   );
 }
 
 class _IdentityDialogContent extends StatefulWidget {
   const _IdentityDialogContent({
-    super.key,
     required this.nickname,
     required this.serverCount,
     this.onRename,
@@ -129,8 +108,10 @@ String _displayNickname(String raw) {
 
 class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   late final TextEditingController _draft = TextEditingController();
+  late final FocusNode _nicknameFocus = FocusNode();
   late String _nickname = _displayNickname(widget.nickname);
   bool _editing = false;
+  bool _editingAvatar = false;
   bool _busy = false;
 
   @override
@@ -157,6 +138,7 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   @override
   void dispose() {
     _draft.dispose();
+    _nicknameFocus.dispose();
     super.dispose();
   }
 
@@ -218,15 +200,14 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
     final uid = widget.avatarUid;
     if (uid == null) {
       return Consumer(
-        builder: (context, ref, _) => Semantics(
+        builder: (context, ref, _) => AnimatedInkWell(
           key: const ValueKey('identity-avatar'),
-          button: true,
-          label: l10n.avatarManage,
-          child: AnimatedInkWell(
-            customBorder: AppShape.circle,
-            onTap: () => ref
-                .read(noticeCenterProvider.notifier)
-                .show(l10n.avatarRequiresConnection, tone: NoticeTone.info),
+          customBorder: AppShape.circle,
+          onTap: () => ref
+              .read(noticeCenterProvider.notifier)
+              .show(l10n.avatarRequiresConnection, tone: NoticeTone.info),
+          child: Semantics(
+            label: l10n.avatarManage,
             child: IdentityAvatar(
               nickname: labelNickname,
               size: 36,
@@ -242,14 +223,12 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
         final bytes = avatar is AsyncData<Uint8List?>
             ? avatar.value
             : widget.avatarBytes;
-        return Semantics(
+        return AnimatedInkWell(
           key: const ValueKey('identity-avatar'),
-          button: true,
-          label: l10n.avatarManage,
-          child: AnimatedInkWell(
-            customBorder: AppShape.circle,
-            onTap: () =>
-                showAvatarDialog(context, uid: uid, nickname: dialogNickname),
+          customBorder: AppShape.circle,
+          onTap: () => setState(() => _editingAvatar = true),
+          child: Semantics(
+            label: l10n.avatarManage,
             child: IdentityAvatar(
               nickname: labelNickname,
               size: 36,
@@ -264,28 +243,92 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
+    final avatarUid = widget.avatarUid;
+    if (_editingAvatar && avatarUid != null) {
+      final avatarNickname = _editing && _draft.text.trim().isNotEmpty
+          ? _draft.text.trim()
+          : _nickname;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Semantics(
+              header: true,
+              child: Text(l10n.avatarTitle, style: context.texts.titleMedium),
+            ),
+          ),
+          AvatarEditor(
+            uid: avatarUid,
+            nickname: avatarNickname,
+            onDone: () {
+              if (mounted) {
+                setState(() => _editingAvatar = false);
+              }
+            },
+          ),
+        ],
+      );
+    }
 
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: ShapeDecoration(
-        color: surfaceColorFor(context.raisedSurfaceLevel, scheme),
-        shape: AppShape.xl,
-      ),
-      child: AnimatedSwitcher(
-        duration: Motion.effectsFast,
-        switchInCurve: Motion.effectsFastCurve,
-        switchOutCurve: Motion.effectsFastCurve.flipped,
-        child: _editing
-            ? KeyedSubtree(
-                key: const ValueKey('identity-editor'),
-                child: _buildEditor(context, l10n),
-              )
-            : KeyedSubtree(
-                key: const ValueKey('identity-row'),
-                child: _buildRow(context, l10n),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListenableBuilder(
+          listenable: _nicknameFocus,
+          builder: (context, child) {
+            final scheme = context.scheme;
+            final showFocusedBorder = _editing && _nicknameFocus.hasFocus;
+            return Container(
+              padding: const EdgeInsets.all(8),
+              decoration: ShapeDecoration(
+                color: surfaceColorFor(
+                  context.raisedSurfaceLevel,
+                  context.prismScheme,
+                ),
+                shape: AppShape.xl.copyWith(
+                  side: showFocusedBorder
+                      ? BorderSide(color: scheme.primary, width: 2)
+                      : BorderSide.none,
+                ),
               ),
-      ),
+              child: child,
+            );
+          },
+          child: AnimatedSwitcher(
+            duration: Motion.effectsFast,
+            switchInCurve: Motion.effectsFastCurve,
+            switchOutCurve: Motion.effectsFastCurve.flipped,
+            child: _editing
+                ? KeyedSubtree(
+                    key: const ValueKey('identity-editor'),
+                    child: _buildEditor(context, l10n),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('identity-row'),
+                    child: _buildRow(context, l10n),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ModalActionBar(
+          actions: [
+            ModalAction(
+              key: const ValueKey('identity-dialog-done'),
+              label: l10n.commonDone,
+              tone: ModalActionTone.primary,
+              onPressed: () async {
+                final ok = await commitIfEditing();
+                if (ok && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -360,36 +403,36 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: TextField(
-            key: const ValueKey('identity-nickname-field'),
-            controller: _draft,
-            autofocus: true,
-            enabled: !_busy,
-            autocorrect: false,
-            textInputAction: TextInputAction.done,
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            inputFormatters: [LengthLimitingTextInputFormatter(32)],
-            style: context.texts.bodyLarge?.copyWith(fontSize: 14),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _commit(),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: l10n.connectNicknameLabel,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 8,
-              ),
-              border: AppShape.input.copyWith(
-                borderRadius: AppRadius.sm,
-                borderSide: BorderSide(color: scheme.outline),
-              ),
-              enabledBorder: AppShape.input.copyWith(
-                borderRadius: AppRadius.sm,
-                borderSide: BorderSide(color: scheme.outline),
-              ),
-              focusedBorder: AppShape.input.copyWith(
-                borderRadius: AppRadius.sm,
-                borderSide: BorderSide(color: scheme.primary, width: 2),
+          child: Semantics(
+            label: l10n.connectNicknameLabel,
+            child: TextField(
+              key: const ValueKey('identity-nickname-field'),
+              controller: _draft,
+              focusNode: _nicknameFocus,
+              autofocus: true,
+              enabled: !_busy,
+              autocorrect: false,
+              textInputAction: TextInputAction.done,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
+              inputFormatters: [LengthLimitingTextInputFormatter(32)],
+              style: context.texts.bodyLarge?.copyWith(fontSize: 14),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _commit(),
+              decoration: InputDecoration(
+                hintText: l10n.connectNicknameLabel,
+                filled: false,
+                hoverColor: Colors.transparent,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                border: const NoInputBorder(),
+                enabledBorder: const NoInputBorder(),
+                focusedBorder: const NoInputBorder(),
+                disabledBorder: const NoInputBorder(),
+                errorBorder: const NoInputBorder(),
+                focusedErrorBorder: const NoInputBorder(),
               ),
             ),
           ),

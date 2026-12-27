@@ -25,9 +25,11 @@ class _FixedUpdateController extends UpdateController {
 void main() {
   Widget buildTestWidget({
     Locale locale = const Locale('zh'),
+    Brightness brightness = Brightness.light,
     String? version,
     bool isDebug = false,
     Future<bool> Function(String url)? onOpenUrl,
+    VoidCallback? onOpenNotices,
     UpdateStateView updateResult = const UpdateStateView(available: false),
     UpdateCheckClient? checkClient,
   }) {
@@ -39,18 +41,19 @@ void main() {
           updateCheckClientProvider.overrideWithValue(checkClient),
       ],
       child: MaterialApp(
-        theme: buildAppTheme(Brightness.light),
+        theme: buildAppTheme(brightness),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
         builder: (context, child) =>
-            PrismRootScope(brightness: Brightness.light, child: child!),
+            PrismRootScope(brightness: brightness, child: child!),
         home: Scaffold(
           body: SingleChildScrollView(
             child: AboutCard(
               version: version,
               isDebug: isDebug,
               onOpenUrl: onOpenUrl ?? (_) async => true,
+              onOpenNotices: onOpenNotices,
             ),
           ),
         ),
@@ -62,6 +65,17 @@ void main() {
     expect(await openExternalUrl('file:///tmp/flspeak'), isFalse);
     expect(await openExternalUrl('ftp://example.com/file'), isFalse);
     expect(await openExternalUrl('not a url'), isFalse);
+  });
+
+  testWidgets('switches app icon asset with dark brightness', (tester) async {
+    await tester.pumpWidget(buildTestWidget(brightness: Brightness.dark));
+    await tester.pumpAndSettle();
+
+    final iconImage = tester.widget<Image>(find.byType(Image));
+    expect(
+      (iconImage.image as AssetImage).assetName,
+      'assets/icon/app_icon_dark_256.png',
+    );
   });
 
   testWidgets('renders about card elements correctly in Chinese and English', (
@@ -94,6 +108,11 @@ void main() {
     );
     expect(find.text(zh.aboutLicense), findsOneWidget);
     expect(find.byKey(const ValueKey('about-link-license')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('about-open-source-notices')),
+      findsOneWidget,
+    );
+    expect(find.text(zh.aboutOpenSourceNotices), findsOneWidget);
     expect(find.byKey(const ValueKey('about-link-tsclient')), findsOneWidget);
     expect(find.byKey(const ValueKey('about-link-prism-ui')), findsOneWidget);
     expect(
@@ -192,6 +211,20 @@ void main() {
     },
   );
 
+  testWidgets('tapping open-source notices row invokes callback', (
+    tester,
+  ) async {
+    var tapped = 0;
+    await tester.pumpWidget(buildTestWidget(onOpenNotices: () => tapped++));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('about-open-source-notices'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tapped, 1);
+  });
+
   testWidgets('renders custom version in pill correctly', (tester) async {
     await tester.pumpWidget(buildTestWidget(version: '0.2.5'));
     await tester.pumpAndSettle();
@@ -203,19 +236,19 @@ void main() {
   });
 
   testWidgets(
-    'appends debug suffixes in debug mode without duplicating prerelease',
+    'appends debug suffix only to version pill in debug mode without duplicating prerelease',
     (tester) async {
       final zh = lookupAppLocalizations(const Locale('zh'));
       await tester.pumpWidget(buildTestWidget(isDebug: true));
       await tester.pumpAndSettle();
-      expect(find.text('${zh.appName} Debug'), findsOneWidget);
+      expect(find.text(zh.appName), findsOneWidget);
       expect(find.text('v0.1.0-debug'), findsOneWidget);
 
       await tester.pumpWidget(
         buildTestWidget(version: '0.1.15-main.123.abc1234', isDebug: true),
       );
       await tester.pumpAndSettle();
-      expect(find.text('${zh.appName} Debug'), findsOneWidget);
+      expect(find.text(zh.appName), findsOneWidget);
       expect(find.text('v0.1.15-main.123.abc1234'), findsOneWidget);
     },
   );
@@ -385,6 +418,54 @@ void main() {
       expect(notices, isNotEmpty);
       expect(notices.first.message, zh.updateCheckFailed);
       expect(notices.first.tone, NoticeTone.error);
+    },
+  );
+
+  testWidgets(
+    'about links expose non-duplicated single-node link semantics without nested buttons',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(buildTestWidget(locale: const Locale('zh')));
+        await tester.pumpAndSettle();
+
+        for (final keyName in const [
+          'about-link-website',
+          'about-link-source',
+          'about-link-issues',
+          'about-link-license',
+          'about-link-tsclient',
+          'about-link-prism-ui',
+          'about-link-openprotocol',
+        ]) {
+          final node = tester.getSemantics(find.byKey(ValueKey(keyName)));
+          final data = node.getSemanticsData();
+          expect(data.flagsCollection.isLink, isTrue, reason: keyName);
+          expect(data.hasAction(SemanticsAction.tap), isTrue, reason: keyName);
+          expect(data.label, isNotEmpty, reason: keyName);
+          final lines = data.label.split('\n');
+          expect(
+            lines.length == 2 && lines[0] == lines[1],
+            isFalse,
+            reason: '$keyName duplicated label: ${data.label}',
+          );
+          var hasButtonChild = false;
+          void checkChildren(SemanticsNode current) {
+            current.visitChildren((child) {
+              if (child.getSemanticsData().flagsCollection.isButton) {
+                hasButtonChild = true;
+              }
+              checkChildren(child);
+              return true;
+            });
+          }
+
+          checkChildren(node);
+          expect(hasButtonChild, isFalse, reason: keyName);
+        }
+      } finally {
+        semantics.dispose();
+      }
     },
   );
 }

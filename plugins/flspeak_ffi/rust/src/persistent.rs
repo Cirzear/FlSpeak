@@ -6,11 +6,12 @@
 
 use std::ffi::c_void;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::Duration;
 
 use flutter_rust_bridge::BaseAsyncRuntime;
+use parking_lot::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use serde::Serialize;
 use server::ServerProfile;
 use session::{
@@ -117,33 +118,23 @@ static PERSISTENT_VIEW_EVENTS_CANCEL: Mutex<Option<tokio::sync::watch::Sender<bo
 static TRAY_CALLBACK: Mutex<Option<(TrayCallbackFn, usize)>> = Mutex::new(None);
 
 fn lock_slot() -> MutexGuard<'static, Option<PersistentSlot>> {
-    PERSISTENT_SESSION
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    PERSISTENT_SESSION.lock()
 }
 
 fn lock_ui_context() -> MutexGuard<'static, Option<UiTransientContextData>> {
-    UI_TRANSIENT_CONTEXT
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    UI_TRANSIENT_CONTEXT.lock()
 }
 
 fn lock_tray_callback() -> MutexGuard<'static, Option<(TrayCallbackFn, usize)>> {
-    TRAY_CALLBACK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    TRAY_CALLBACK.lock()
 }
 
 fn lock_headless_transition() -> MutexGuard<'static, HeadlessTransitionState> {
-    HEADLESS_TRANSITION
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    HEADLESS_TRANSITION.lock()
 }
 
 fn lock_view_events_cancel() -> MutexGuard<'static, Option<tokio::sync::watch::Sender<bool>>> {
-    PERSISTENT_VIEW_EVENTS_CANCEL
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    PERSISTENT_VIEW_EVENTS_CANCEL.lock()
 }
 
 pub(crate) fn register_view_events_cancel(tx: tokio::sync::watch::Sender<bool>) {
@@ -168,15 +159,11 @@ fn cancel_headless_transition_locked(transition: &mut HeadlessTransitionState) {
 }
 
 fn read_headless() -> RwLockReadGuard<'static, HeadlessMirror> {
-    HEADLESS_STATE
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    HEADLESS_STATE.read()
 }
 
 fn write_headless() -> RwLockWriteGuard<'static, HeadlessMirror> {
-    HEADLESS_STATE
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    HEADLESS_STATE.write()
 }
 
 fn normalize_store_path(path: &Path) -> PathBuf {

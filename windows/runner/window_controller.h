@@ -1,4 +1,4 @@
-// Adapted from FlClash plugins/window (7fd417f, MIT): windows/window_controller.h. See docs/THIRD-PARTY.md.
+// Adapted from FlClash plugins/window (7fd417f, MIT): windows/window_controller.h. See assets/THIRD_PARTY_NOTICES.txt.
 
 #ifndef RUNNER_WINDOW_CONTROLLER_H_
 #define RUNNER_WINDOW_CONTROLLER_H_
@@ -101,7 +101,7 @@ class WindowController {
   WindowState last_state_ = WindowState::kNormal;
   bool has_shown_once_ = false;
   bool is_prevent_close_ = false;
-  POINT minimum_size_{0, 0};
+  POINT minimum_size_{380, 600};
 
   bool is_fullscreen_ = false;
   FullScreenSavedState fullscreen_saved_{};

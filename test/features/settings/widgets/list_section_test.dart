@@ -354,18 +354,12 @@ void main() {
     );
 
     testWidgets(
-      'generateSection keeps grouped rows at SurfaceLevel.card with 24dp superellipse ends',
+      'generateSection keeps grouped rows at SurfaceLevel.card with listGroup superellipse ends',
       (tester) async {
         for (final brightness in Brightness.values) {
-          final theme = buildAppTheme(brightness);
-          final pageColor = surfaceColorFor(
-            SurfaceLevel.page,
-            theme.colorScheme,
-          );
-          final cardColor = surfaceColorFor(
-            SurfaceLevel.card,
-            theme.colorScheme,
-          );
+          final prismScheme = buildPrismColorScheme(brightness: brightness);
+          final pageColor = surfaceColorFor(SurfaceLevel.page, prismScheme);
+          final cardColor = surfaceColorFor(SurfaceLevel.card, prismScheme);
           expect(cardColor, isNot(pageColor));
 
           await tester.pumpWidget(
@@ -392,11 +386,11 @@ void main() {
           expect(surfaces[1].fill, cardColor);
           expect(
             surfaces[0].shape,
-            AppShape.vertical(top: AppCorner.xl, bottom: AppCorner.none),
+            AppShape.vertical(top: AppCorner.listGroup, bottom: AppCorner.none),
           );
           expect(
             surfaces[1].shape,
-            AppShape.vertical(top: AppCorner.none, bottom: AppCorner.xl),
+            AppShape.vertical(top: AppCorner.none, bottom: AppCorner.listGroup),
           );
         }
       },

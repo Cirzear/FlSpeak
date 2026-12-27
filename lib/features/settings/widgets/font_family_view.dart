@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/views/font_family.dart & lib/features/form/selection_sheet.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/views/font_family.dart & lib/features/form/selection_sheet.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 import 'dart:collection';
@@ -178,7 +178,6 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
                   key: const ValueKey('font-search-status'),
                   isLoading: _installed == null,
                   isEmpty: !hasAnyResult,
-                  holdsArrival: false,
                   loadingStatus: const NullStatus(
                     illustration: _FontsIllustration(),
                   ),
@@ -264,6 +263,8 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
         ),
       },
       isSelected: isSelected,
+      radio: true,
+      semanticLabel: label,
       trailing: isSelected ? const SelectionCheck() : null,
       onPressed: () => _select(choice),
     );

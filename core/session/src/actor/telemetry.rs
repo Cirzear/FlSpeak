@@ -102,19 +102,23 @@ mod tests {
         calls: Arc<std::sync::Mutex<Vec<String>>>,
     }
 
-    impl tsclient_rs::CommandMiddleware for RefusedDirectory {
-        fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+    impl tsclient_rs::LineMiddleware for RefusedDirectory {
+        fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
             let calls = Arc::clone(&self.calls);
-            Arc::new(move |command| {
-                calls.lock().unwrap().push(command);
-                Box::pin(async {
-                    Err(tsclient_rs::Error::ServerError {
-                        id: "2568".into(),
-                        server_message: "insufficient client permissions".into(),
-                        extra_message: None,
+            Arc::new(
+                move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                    calls.lock().unwrap().push(line.text);
+                    Box::pin(async {
+                        Err(tsclient_rs::Error::ServerError {
+                            id: "2568".into(),
+                            server_message: "insufficient client permissions".into(),
+                            extra_message: None,
+                            failed_permission_id: None,
+                            failed_permission: None,
+                        })
                     })
-                })
-            })
+                },
+            )
         }
     }
 
@@ -128,7 +132,7 @@ mod tests {
                     "127.0.0.1:9987".into(),
                     "test".into(),
                     tsclient_rs::ClientOptions {
-                        command_middleware: vec![Box::new(RefusedDirectory {
+                        line_middleware: vec![Box::new(RefusedDirectory {
                             calls: Arc::clone(&calls),
                         })],
                         ..Default::default()
@@ -182,7 +186,7 @@ mod tests {
                     "127.0.0.1:9987".into(),
                     "test".into(),
                     tsclient_rs::ClientOptions {
-                        command_middleware: vec![Box::new(RefusedDirectory {
+                        line_middleware: vec![Box::new(RefusedDirectory {
                             calls: Arc::clone(&calls),
                         })],
                         ..Default::default()
@@ -223,7 +227,7 @@ mod tests {
                     "127.0.0.1:9987".into(),
                     "test".into(),
                     tsclient_rs::ClientOptions {
-                        command_middleware: vec![Box::new(RefusedDirectory {
+                        line_middleware: vec![Box::new(RefusedDirectory {
                             calls: Arc::clone(&calls),
                         })],
                         ..Default::default()

@@ -21,6 +21,9 @@ import 'core/stream_viewer.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   WindowChrome.attach();
+  if (isDesktopWindowPlatform()) {
+    unawaited(WindowChrome.setMinimumSize(desktopMinWindowSize));
+  }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     unawaited(ensureWebRtcInitialized().catchError((Object _) {}));
     // Android 15 起系统强制 edge-to-edge；旧版本也统一成同一套 inset 行为，

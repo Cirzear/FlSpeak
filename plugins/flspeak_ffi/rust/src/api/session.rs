@@ -1,10 +1,11 @@
 //! Dart 可见的会话 API：只做转发与类型转换，Dart 拿到的类型都在本文件定义。
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use flutter_rust_bridge::for_generated::SseCodec;
 use flutter_rust_bridge::{BaseAsyncRuntime, frb};
+use parking_lot::Mutex;
 use proto::ConnectError;
 use server::ServerProfile as ServerProfileCore;
 use session::{
@@ -822,11 +823,7 @@ impl From<session::AccessView> for AccessView {
 
 impl CoreSession {
     fn cancel_events(&self) {
-        let sender = self
-            .events_cancel
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take();
+        let sender = self.events_cancel.lock().take();
         if let Some(tx) = sender {
             let _ = tx.send(true);
         }
@@ -911,10 +908,7 @@ impl CoreSession {
             crate::persistent::register_view_events_cancel(cancel_tx.clone());
         }
         {
-            let mut guard = self
-                .events_cancel
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut guard = self.events_cancel.lock();
             if let Some(prev) = guard.replace(cancel_tx) {
                 let _ = prev.send(true);
             }

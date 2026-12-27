@@ -22,6 +22,7 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/prism.dart';
 import '../../../widgets/update_dialog.dart';
 import '../../../widgets/update_dot.dart';
+import 'open_source_notices_page.dart';
 
 export '../../../core/update_check.dart' show openExternalUrl;
 
@@ -41,11 +42,13 @@ class AboutCard extends ConsumerStatefulWidget {
     super.key,
     this.version,
     this.onOpenUrl,
+    this.onOpenNotices,
     this.isDebug = kDebugMode,
   });
 
   final String? version;
   final Future<bool> Function(String url)? onOpenUrl;
+  final VoidCallback? onOpenNotices;
   final bool isDebug;
 
   @override
@@ -60,6 +63,20 @@ class _AboutCardState extends ConsumerState<AboutCard> {
       return opener(url);
     }
     return ref.read(externalUrlOpenerProvider)(url);
+  }
+
+  void _openNotices() {
+    if (widget.onOpenNotices case final opener?) {
+      opener();
+      return;
+    }
+    unawaited(
+      showExtend<void>(
+        context,
+        props: const ExtendProps(forceFull: true),
+        builder: (_) => const OpenSourceNoticesPage(),
+      ),
+    );
   }
 
   Future<void> _openUpdateDialog(UpdateStateView update) async {
@@ -112,11 +129,8 @@ class _AboutCardState extends ConsumerState<AboutCard> {
     final String displayVersion = widget.isDebug && !rawVersion.contains('-')
         ? '$rawVersion-debug'
         : rawVersion;
-    final String displayAppName = widget.isDebug
-        ? '${l10n.appName} Debug'
-        : l10n.appName;
 
-    final sectionBg = surfaceColorFor(SurfaceLevel.block, scheme);
+    final sectionBg = surfaceColorFor(SurfaceLevel.block, context.prismScheme);
 
     return SurfaceCard(
       clip: true,
@@ -129,7 +143,9 @@ class _AboutCardState extends ConsumerState<AboutCard> {
             // 1. 应用图标
             Center(
               child: Image.asset(
-                'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png',
+                Theme.of(context).brightness == Brightness.dark
+                    ? 'assets/icon/app_icon_dark_256.png'
+                    : 'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png',
                 width: 80,
                 height: 80,
                 filterQuality: FilterQuality.high,
@@ -141,7 +157,7 @@ class _AboutCardState extends ConsumerState<AboutCard> {
             // 2. 应用名称
             Center(
               child: Text(
-                displayAppName,
+                l10n.appName,
                 style: context.texts.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 24,
@@ -235,47 +251,94 @@ class _AboutCardState extends ConsumerState<AboutCard> {
               backgroundColor: sectionBg,
               icon: Icons.description_outlined,
               title: l10n.aboutLicense,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Semantics(
-                  key: const ValueKey('about-link-license'),
-                  link: true,
-                  label: 'GNU Affero General Public License v3.0 (AGPL-3.0)',
-                  child: AnimatedInkWell(
-                    customBorder: AppShape.sm,
-                    onTap: () => _openUrl(_licenseUrl),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 4,
-                        horizontal: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'GNU Affero General Public License v3.0 (AGPL-3.0)',
-                              style: context.texts.bodyMedium?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline,
-                                decorationColor: scheme.primary.withValues(
-                                  alpha: 0.4,
-                                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: Semantics(
+                        key: const ValueKey('about-link-license'),
+                        container: true,
+                        link: true,
+                        label:
+                            'GNU Affero General Public License v3.0 (AGPL-3.0)',
+                        onTap: () => _openUrl(_licenseUrl),
+                        child: ExcludeSemantics(
+                          child: AnimatedInkWell(
+                            customBorder: AppShape.full,
+                            onTap: () => _openUrl(_licenseUrl),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 4,
+                                horizontal: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'GNU Affero General Public License v3.0 (AGPL-3.0)',
+                                      style: context.texts.bodyMedium?.copyWith(
+                                        color: scheme.primary,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: scheme.primary
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 14,
+                                    color: scheme.primary,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.open_in_new_rounded,
-                            size: 14,
-                            color: scheme.primary,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  const Divider(height: 1),
+                  const SizedBox(height: 6),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: AnimatedInkWell(
+                      key: const ValueKey('about-open-source-notices'),
+                      customBorder: AppShape.md,
+                      onTap: _openNotices,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.aboutOpenSourceNotices,
+                                style: context.texts.bodyMedium?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 24),
@@ -384,12 +447,14 @@ class _InfoSection extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: context.texts.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: scheme.onSurface,
+              Flexible(
+                child: Text(
+                  title,
+                  style: context.texts.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -423,7 +488,7 @@ class _BulletLinkRow extends StatelessWidget {
     final scheme = context.scheme;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '•  ',
@@ -431,13 +496,25 @@ class _BulletLinkRow extends StatelessWidget {
             color: scheme.onSurfaceVariant,
           ),
         ),
-        Text(
-          label,
-          style: context.texts.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                label,
+                style: context.texts.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              _InteractiveLink(
+                key: linkKey,
+                text: linkText,
+                url: url,
+                onTap: onTap,
+              ),
+            ],
           ),
         ),
-        _InteractiveLink(key: linkKey, text: linkText, url: url, onTap: onTap),
       ],
     );
   }
@@ -474,13 +551,13 @@ class _InteractiveLinkState extends State<_InteractiveLink> {
           fontWeight: FontWeight.w600,
         );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Semantics(
-        link: true,
-        label: widget.text,
+    return Semantics(
+      container: true,
+      link: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
@@ -491,7 +568,7 @@ class _InteractiveLinkState extends State<_InteractiveLink> {
               color: _hovered
                   ? scheme.primary.withValues(alpha: 0.1)
                   : Colors.transparent,
-              shape: AppShape.xs,
+              shape: AppShape.full,
             ),
             child: Text(
               widget.text,

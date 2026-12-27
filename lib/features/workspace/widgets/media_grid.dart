@@ -1,9 +1,12 @@
+import 'dart:async' show unawaited;
+
 import 'package:material_ui/material_ui.dart'
     hide
         ButtonStyle,
         FilledButton,
         IconButton,
         OutlinedButton,
+        PopupMenuItem,
         Switch,
         TextButton;
 
@@ -93,9 +96,13 @@ class _MediaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final name = mediaFileName(item.url);
-    return Semantics(
-      button: true,
-      label: name.isEmpty ? l10n.mediaViewerTitle : name,
+    return ContextMenuRegion(
+      menuItems: [
+        PopupMenuItem(
+          label: l10n.commonSave,
+          onPressed: () => unawaited(saveMediaImage(context, item)),
+        ),
+      ],
       child: Surface(
         color: context.cardColor,
         shape: AppShape.xl,
@@ -108,22 +115,26 @@ class _MediaTile extends StatelessWidget {
             look: PressLook.tint,
             onPressed: onTap,
             childFills: true,
-            child: WidthBuilder(
-              builder: (context, width) {
-                final maxDecodeWidth = width.isFinite && width > 0
-                    ? (width * MediaQuery.devicePixelRatioOf(context))
-                          .round()
-                          .clamp(1, 512)
-                    : 512;
-                return RemoteImage(
-                  url: item.url,
-                  channelId: item.channelId,
-                  width: double.infinity,
-                  height: double.infinity,
-                  cacheWidth: maxDecodeWidth,
-                  fit: BoxFit.cover,
-                );
-              },
+            child: Semantics(
+              label: name.isEmpty ? l10n.mediaViewerTitle : name,
+              excludeSemantics: true,
+              child: WidthBuilder(
+                builder: (context, width) {
+                  final maxDecodeWidth = width.isFinite && width > 0
+                      ? (width * MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                            .clamp(1, 512)
+                      : 512;
+                  return RemoteImage(
+                    url: item.url,
+                    channelId: item.channelId,
+                    width: double.infinity,
+                    height: double.infinity,
+                    cacheWidth: maxDecodeWidth,
+                    fit: BoxFit.cover,
+                  );
+                },
+              ),
             ),
           ),
         ),

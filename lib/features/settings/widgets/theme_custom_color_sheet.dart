@@ -172,7 +172,7 @@ class _CustomColorPreview extends ConsumerWidget {
             child: SizedBox.fromSize(
               size: _screenSize,
               child: MiniScreen(
-                colorScheme: buildAppColorScheme(
+                colorScheme: buildPrismColorScheme(
                   brightness: brightness,
                   primaryColor: color.toARGB32(),
                   colorStyle: colorStyle,

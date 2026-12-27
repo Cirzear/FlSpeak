@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart'
         PopupMenuItem,
         Switch,
         TextButton;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flspeak_ffi/flspeak_ffi.dart';
 
@@ -35,6 +36,7 @@ import '../../widgets/remote_image.dart';
 import '../../widgets/scaffold/scaffold.dart' as app_scaffold;
 import '../../widgets/window_header.dart';
 import 'widgets/chat_pane.dart';
+import 'widgets/chat_scope_picker.dart';
 import 'widgets/channel_files_pane.dart';
 import 'widgets/channel_details_pane.dart';
 import 'widgets/client_actions.dart';
@@ -126,21 +128,127 @@ class WorkspacePage extends ConsumerStatefulWidget {
 }
 
 class _WorkspacePageState extends ConsumerState<WorkspacePage> {
+  final _desktopScaffoldKey = GlobalKey<app_scaffold.ScaffoldState>();
+  final _compactScaffoldKey = GlobalKey<app_scaffold.ScaffoldState>();
   bool _chatSearchOpen = false;
+  String _chatSearchQuery = '';
+  ({int current, int total}) _chatSearchMatches = (current: 0, total: 0);
+  ({int seq, bool previous}) _chatSearchStep = (seq: 0, previous: false);
 
-  void _setChatSearchOpen(bool open) {
-    if (_chatSearchOpen == open) {
+  void _clearChatSearchState() {
+    if (!_chatSearchOpen &&
+        _chatSearchQuery.isEmpty &&
+        _chatSearchMatches.total == 0) {
       return;
     }
-    setState(() => _chatSearchOpen = open);
+    setState(() {
+      _chatSearchOpen = false;
+      _chatSearchQuery = '';
+      _chatSearchMatches = (current: 0, total: 0);
+    });
+  }
+
+  void _exitChatSearch() {
+    _desktopScaffoldKey.currentState?.handleExitSearching();
+    _compactScaffoldKey.currentState?.handleExitSearching();
+    _clearChatSearchState();
+  }
+
+  void _setChatSearchOpen(bool open) {
+    if (open) {
+      if (!_chatSearchOpen) {
+        setState(() => _chatSearchOpen = true);
+      }
+      return;
+    }
+    _exitChatSearch();
+  }
+
+  void _stepChatSearch({required bool previous}) {
+    if (_chatSearchMatches.total == 0) {
+      return;
+    }
+    setState(() {
+      _chatSearchStep = (seq: _chatSearchStep.seq + 1, previous: previous);
+    });
+  }
+
+  app_scaffold.AppBarSearchState _buildChatSearchState(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final hasQuery = _chatSearchQuery.trim().isNotEmpty;
+    return app_scaffold.AppBarSearchState(
+      hintText: l10n.chatSearchHint,
+      semanticLabel: l10n.chatSearchMessages,
+      textFieldKey: const ValueKey('chat-search-field'),
+      onOpen: () {
+        if (mounted && !_chatSearchOpen) {
+          setState(() => _chatSearchOpen = true);
+        }
+      },
+      onClose: () {
+        if (mounted) {
+          _clearChatSearchState();
+        }
+      },
+      onSearch: (query) {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _chatSearchOpen = true;
+          _chatSearchQuery = query;
+          if (query.trim().isEmpty) {
+            _chatSearchMatches = (current: 0, total: 0);
+          }
+        });
+      },
+      onSubmitted: () =>
+          _stepChatSearch(previous: HardwareKeyboard.instance.isShiftPressed),
+      trailing: hasQuery
+          ? Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: Text(
+                l10n.chatSearchMatchCount(
+                  _chatSearchMatches.total == 0
+                      ? 0
+                      : _chatSearchMatches.current,
+                  _chatSearchMatches.total,
+                ),
+                key: const ValueKey('chat-search-match-count'),
+                style: context.texts.labelSmall?.copyWith(
+                  color: context.scheme.onSurfaceVariant,
+                  fontFeatures: tabularFigures,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  List<IconButtonData> _buildChatSearchActions(AppLocalizations l10n) {
+    final disabled = _chatSearchMatches.total == 0;
+    return [
+      app_scaffold.barActionData(
+        glyph: AppGlyphs.chevronUp,
+        semanticLabel: l10n.chatSearchPrevious,
+        onPressed: disabled ? null : () => _stepChatSearch(previous: true),
+      ),
+      app_scaffold.barActionData(
+        glyph: Glyphs.chevronDown,
+        semanticLabel: l10n.chatSearchNext,
+        onPressed: disabled ? null : () => _stepChatSearch(previous: false),
+      ),
+    ];
   }
 
   void _selectTab(WorkspaceMainTab tab) {
     if (tab == ref.read(workspaceMainTabProvider)) {
       return;
     }
-    if (tab != WorkspaceMainTab.chat && _chatSearchOpen) {
-      _chatSearchOpen = false;
+    if (tab != WorkspaceMainTab.chat) {
+      _exitChatSearch();
     }
     if (tab == WorkspaceMainTab.chat) {
       final selectedMember = ref.read(selectedMemberProvider);
@@ -214,7 +322,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       (previous, next) {
         if (previous != next) {
           if (previous?.serverId != next.serverId && _chatSearchOpen) {
-            setState(() => _chatSearchOpen = false);
+            _exitChatSearch();
           }
           ref.read(externalImageApprovalsProvider.notifier).setActiveScope((
             connected: next.connected,
@@ -230,7 +338,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     ref.listen<int?>(activeChannelIdProvider, (previous, next) {
       if (previous != next) {
         if (_chatSearchOpen) {
-          setState(() => _chatSearchOpen = false);
+          _exitChatSearch();
         }
         final view = ref.read(sessionViewProvider);
         ref.read(externalImageApprovalsProvider.notifier).setActiveScope((
@@ -326,6 +434,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           }
         },
         child: app_scaffold.Scaffold(
+          key: _compactScaffoldKey,
           backgroundColor: context.pageColor,
           titleWidget: _WorkspaceHeaderTitle(
             channel: channel,
@@ -333,17 +442,14 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
             compact: true,
           ),
           backAction: () => navigateWorkspaceBack(context),
+          searchInBar: true,
+          searchState: channel != null
+              ? _buildChatSearchState(context, l10n)
+              : null,
+          searchActions: channel != null
+              ? _buildChatSearchActions(l10n)
+              : const [],
           actions: [
-            if (channel != null)
-              IconButton(
-                onPressed: () => _setChatSearchOpen(!_chatSearchOpen),
-                isSelected: _chatSearchOpen,
-                icon: Icon(
-                  Icons.search_rounded,
-                  size: IconSizes.toolbar,
-                  semanticLabel: l10n.chatSearchMessages,
-                ),
-              ),
             if (trailingGroup.isNotEmpty)
               TonalButtonGroup(children: trailingGroup),
           ],
@@ -531,20 +637,77 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _ChannelHeader(
-          channel: channel,
-          tab: tab,
-          detailsTarget: detailsTarget,
-          detailsGlyph: detailsGlyph,
-          onTabSelected: _selectTab,
-          chatSearchOpen: _chatSearchOpen,
-          onToggleChatSearch: () => _setChatSearchOpen(!_chatSearchOpen),
+    final canSearchChat = channel != null && tab == WorkspaceMainTab.chat;
+    return app_scaffold.Scaffold(
+      key: _desktopScaffoldKey,
+      showBackButton: false,
+      floatingHeader: false,
+      toolbarHeight: Sizes.header,
+      bottomBorder: hairlineSide(context),
+      backgroundColor: context.pageColor,
+      titleWidget: SizedBox(
+        width: double.infinity,
+        height: Sizes.header,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            const Positioned.fill(
+              child: WindowDragRegion(child: SizedBox.expand()),
+            ),
+            WindowDragRegion(
+              allowDoubleTap: false,
+              child: _WorkspaceHeaderTitle(
+                channel: channel,
+                tab: tab,
+                detailsTarget: detailsTarget,
+              ),
+            ),
+          ],
         ),
-        Expanded(child: SafeArea(top: false, left: false, child: mainPane)),
+      ),
+      searchState: canSearchChat ? _buildChatSearchState(context, l10n) : null,
+      searchActions: canSearchChat ? _buildChatSearchActions(l10n) : const [],
+      actions: [
+        if (channel != null)
+          SizedBox(
+            width: 184,
+            child: GlyphSegmentedControl<WorkspaceMainTab>(
+              segments: [
+                GlyphSegment(
+                  value: WorkspaceMainTab.chat,
+                  glyph: AppGlyphs.chat,
+                  label: l10n.chatTabMessages,
+                ),
+                GlyphSegment(
+                  value: WorkspaceMainTab.media,
+                  glyph: AppGlyphs.photos,
+                  label: l10n.chatTabMedia,
+                ),
+                GlyphSegment(
+                  value: WorkspaceMainTab.files,
+                  glyph: AppGlyphs.folder,
+                  label: l10n.chatTabFiles,
+                ),
+                GlyphSegment(
+                  value: WorkspaceMainTab.details,
+                  glyph: detailsGlyph,
+                  label: l10n.chatTabDetails,
+                ),
+              ],
+              value: tab,
+              onChanged: _selectTab,
+            ),
+          ),
       ],
+      body: Builder(
+        builder: (context) => Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: EdgeInsets.only(top: context.appBarInset),
+            child: SafeArea(top: false, left: false, child: mainPane),
+          ),
+        ),
+      ),
     );
   }
 
@@ -588,7 +751,16 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     return _ChannelChatBody(
       channel: channel,
       searchOpen: _chatSearchOpen,
+      searchQuery: _chatSearchQuery,
+      searchStep: _chatSearchStep,
       onSearchOpenChanged: _setChatSearchOpen,
+      onSearchMatchStateChanged: (state) {
+        if (mounted &&
+            (_chatSearchMatches.current != state.current ||
+                _chatSearchMatches.total != state.total)) {
+          setState(() => _chatSearchMatches = state);
+        }
+      },
     );
   }
 
@@ -674,7 +846,16 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         return _ChannelChatBody(
           channel: channel,
           searchOpen: _chatSearchOpen,
+          searchQuery: _chatSearchQuery,
+          searchStep: _chatSearchStep,
           onSearchOpenChanged: _setChatSearchOpen,
+          onSearchMatchStateChanged: (state) {
+            if (mounted &&
+                (_chatSearchMatches.current != state.current ||
+                    _chatSearchMatches.total != state.total)) {
+              setState(() => _chatSearchMatches = state);
+            }
+          },
         );
     }
   }

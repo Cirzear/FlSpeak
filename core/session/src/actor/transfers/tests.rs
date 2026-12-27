@@ -94,16 +94,34 @@ fn avatar_paths_use_tsclient_rs_for_ts3_and_ts6_uids() {
     let ts3_uid = base64::engine::general_purpose::STANDARD.encode((0_u8..20).collect::<Vec<_>>());
     assert_eq!(
         tsclient_rs::avatar_file_name(&ts3_uid).unwrap(),
+        "avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbd"
+    );
+    assert_eq!(
+        tsclient_rs::classic_avatar_path(&ts3_uid).unwrap(),
+        "/avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbd"
+    );
+    assert_eq!(
+        tsclient_rs::s3_avatar_path(&ts3_uid).unwrap(),
         "/avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbd"
     );
     let ts6_uid = base64::engine::general_purpose::STANDARD.encode((0_u8..32).collect::<Vec<_>>());
     assert_eq!(
         tsclient_rs::avatar_file_name(&ts6_uid).unwrap(),
+        "avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbdbebfbgbhbibjbkblbmbnbobp"
+    );
+    assert_eq!(
+        tsclient_rs::classic_avatar_path(&ts6_uid).unwrap(),
         "/avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbdbebfbgbhbibjbkblbmbnbobp"
     );
-    for invalid in ["", "../avatar", "https://example.com/a.png", "YQ=="] {
+    assert_eq!(
+        tsclient_rs::s3_avatar_path(&ts6_uid).unwrap(),
+        "/avatar_aaabacadaeafagahaiajakalamanaoapbabbbcbdbebfbgbhbibjbkblbmbnbobp"
+    );
+    for invalid in ["", "../avatar", "https://example.com/a.png", "YQ="] {
         assert!(tsclient_rs::avatar_file_name(invalid).is_err());
     }
+    assert_eq!(tsclient_rs::classic_icon_path(12345), "/icon_12345");
+    assert_eq!(tsclient_rs::s3_icon_path(12345), "/icons/icon_12345");
 }
 
 #[tokio::test]
@@ -164,15 +182,11 @@ async fn server_icon_cache_dedupes_fetches_and_clears_on_zero_icon_id() {
             actor.sync_server_icon("127.0.0.1:9987".into(), Some(12345));
             assert!(actor.media.pending_images.is_empty());
 
-            // 收到 None 时保留已有缓存
-            actor.sync_server_icon("127.0.0.1:9987".into(), None);
-            assert!(actor.media.icons.server_icon_id("127.0.0.1:9987").is_some());
-
-            // 收到 Some(0) 时清除缓存并广播清除事件
+            // 收到 None（tsclient-rs 将 virtualserver_icon_id=0 规范为 None）时清除缓存并广播清除事件
             actor
                 .handle_signal(SessionSignal::ServerInfoUpdated {
                     epoch: actor.connection_epoch,
-                    icon_id: Some(0),
+                    icon_id: None,
                 })
                 .await;
             assert!(actor.media.icons.server_icon_id("127.0.0.1:9987").is_none());
@@ -265,27 +279,31 @@ struct StallFirstFtInit {
     calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
-impl tsclient_rs::CommandMiddleware for StallFirstFtInit {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for StallFirstFtInit {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let started = Arc::clone(&self.started);
         let calls = Arc::clone(&self.calls);
-        Arc::new(move |command| {
-            let started = Arc::clone(&started);
-            let calls = Arc::clone(&calls);
-            Box::pin(async move {
-                if command.starts_with("ftinitdownload ")
-                    && calls.fetch_add(1, Ordering::SeqCst) == 0
-                {
-                    started.notify_one();
-                    tokio::time::sleep(Duration::from_millis(300)).await;
-                }
-                Err(tsclient_rs::Error::ServerError {
-                    id: "2568".into(),
-                    server_message: "denied".into(),
-                    extra_message: None,
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                let started = Arc::clone(&started);
+                let calls = Arc::clone(&calls);
+                Box::pin(async move {
+                    if line.text.starts_with("ftinitdownload ")
+                        && calls.fetch_add(1, Ordering::SeqCst) == 0
+                    {
+                        started.notify_one();
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
+                    Err(tsclient_rs::Error::ServerError {
+                        id: "2568".into(),
+                        server_message: "denied".into(),
+                        extra_message: None,
+                        failed_permission_id: None,
+                        failed_permission: None,
+                    })
                 })
-            })
-        })
+            },
+        )
     }
 }
 
@@ -300,7 +318,7 @@ async fn icon_negotiation_requeues_when_preempted_by_control_command() {
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(StallFirstFtInit {
+                    line_middleware: vec![Box::new(StallFirstFtInit {
                         started: Arc::clone(&started),
                         calls: Arc::clone(&calls),
                     })],
@@ -440,7 +458,7 @@ async fn avatar_fetch_coalesces_misses_and_serves_disk_hits_for_hashed_and_unhas
             let pending = actor.media.pending_images.pop_front().unwrap();
             assert_eq!(
                 pending.remote_path,
-                tsclient_rs::avatar_file_name(&ts6_uid).unwrap()
+                tsclient_rs::classic_avatar_path(&ts6_uid).unwrap()
             );
             let _ = pending.reply.send(Ok(vec![10, 20, 30]));
             let fetched_signal = actor.signal_rx.recv().await.unwrap();
@@ -984,6 +1002,8 @@ fn avatar_error_codes_map_to_typed_session_errors() {
         id: id.to_string(),
         server_message: "refused".to_string(),
         extra_message: None,
+        failed_permission_id: None,
+        failed_permission: None,
     };
 
     assert!(matches!(
@@ -1013,31 +1033,35 @@ struct AvatarErrorMiddleware {
     calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
-impl tsclient_rs::CommandMiddleware for AvatarErrorMiddleware {
-    fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
+impl tsclient_rs::LineMiddleware for AvatarErrorMiddleware {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
         let code = Arc::clone(&self.code);
         let calls = Arc::clone(&self.calls);
-        Arc::new(move |command| {
-            let code = Arc::clone(&code);
-            let calls = Arc::clone(&calls);
-            Box::pin(async move {
-                if command.starts_with("ftinitdownload ") {
-                    calls.fetch_add(1, Ordering::SeqCst);
-                    let error_id = code.lock().unwrap().clone();
-                    return match error_id {
-                        Some(id) => Err(tsclient_rs::Error::ServerError {
-                            id,
-                            server_message: "server failure".into(),
-                            extra_message: None,
-                        }),
-                        None => Err(tsclient_rs::Error::CommandTimeout {
-                            command: "ftinitdownload".into(),
-                        }),
-                    };
-                }
-                Ok(())
-            })
-        })
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                let code = Arc::clone(&code);
+                let calls = Arc::clone(&calls);
+                Box::pin(async move {
+                    if line.text.starts_with("ftinitdownload ") {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                        let error_id = code.lock().unwrap().clone();
+                        return match error_id {
+                            Some(id) => Err(tsclient_rs::Error::ServerError {
+                                id,
+                                server_message: "server failure".into(),
+                                extra_message: None,
+                                failed_permission_id: None,
+                                failed_permission: None,
+                            }),
+                            None => Err(tsclient_rs::Error::CommandTimeout {
+                                command: "ftinitdownload".into(),
+                            }),
+                        };
+                    }
+                    Ok(Vec::new())
+                })
+            },
+        )
     }
 }
 
@@ -1057,7 +1081,7 @@ async fn avatar_negative_cache_classifies_errors_and_clears_on_update_or_reconne
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(AvatarErrorMiddleware {
+                    line_middleware: vec![Box::new(AvatarErrorMiddleware {
                         code: Arc::clone(&code),
                         calls: Arc::clone(&calls),
                     })],
@@ -2440,17 +2464,21 @@ fn image_priority_queue_orders_tiers_fifo_and_zero_idle_deadline_when_empty() {
 async fn channel_image_524_pauses_shared_pacer_and_requeues_until_retry_cap() {
     struct FloodMiddleware;
 
-    impl tsclient_rs::CommandMiddleware for FloodMiddleware {
-        fn wrap(&self, _: TestCommandHandler) -> TestCommandHandler {
-            Arc::new(move |_command| {
-                Box::pin(async move {
-                    Err(tsclient_rs::Error::ServerError {
-                        id: "524".into(),
-                        server_message: "flooding".into(),
-                        extra_message: None,
+    impl tsclient_rs::LineMiddleware for FloodMiddleware {
+        fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
+            Arc::new(
+                move |_line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                    Box::pin(async move {
+                        Err(tsclient_rs::Error::ServerError {
+                            id: "524".into(),
+                            server_message: "flooding".into(),
+                            extra_message: None,
+                            failed_permission_id: None,
+                            failed_permission: None,
+                        })
                     })
-                })
-            })
+                },
+            )
         }
     }
 
@@ -2461,7 +2489,7 @@ async fn channel_image_524_pauses_shared_pacer_and_requeues_until_retry_cap() {
                 "127.0.0.1:9987".into(),
                 "test".into(),
                 tsclient_rs::ClientOptions {
-                    command_middleware: vec![Box::new(FloodMiddleware)],
+                    line_middleware: vec![Box::new(FloodMiddleware)],
                     ..Default::default()
                 },
             );
@@ -2485,7 +2513,7 @@ async fn channel_image_524_pauses_shared_pacer_and_requeues_until_retry_cap() {
                 key,
                 ChannelImageEntry {
                     waiters: vec![tx],
-                    progress: Arc::new(std::sync::Mutex::new(Vec::new())),
+                    progress: Arc::new(parking_lot::Mutex::new(Vec::new())),
                 },
             );
             actor

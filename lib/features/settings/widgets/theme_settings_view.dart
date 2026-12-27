@@ -1,4 +1,4 @@
-// Adapted from FlClash (be84736, GPL-3.0): lib/views/theme.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (be84736, GPL-3.0): lib/views/theme.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -99,6 +99,8 @@ class _ThemeChoiceSection<T> extends StatelessWidget {
             key: option.key,
             title: Text(option.label),
             isSelected: option.value == value,
+            radio: true,
+            semanticLabel: option.label,
             trailing: option.value == value ? const SelectionCheck() : null,
             onPressed: () => onChanged(option.value),
           ),
@@ -270,7 +272,7 @@ class _FontFamilySection extends ConsumerWidget {
     Widget card(VoidCallback onTap) => PressSurface(
       key: const ValueKey('settings-font-family-card'),
       fill: cardColor,
-      shape: AppShape.lg,
+      shape: AppShape.all(AppCorner.listGroup),
       childFills: true,
       clipsChild: true,
       onPressed: onTap,
@@ -288,7 +290,7 @@ class _FontFamilySection extends ConsumerWidget {
           const SizedBox(height: 8),
           context.isCompact
               ? OpenContainer<void>(
-                  closedShape: AppShape.lg,
+                  closedShape: AppShape.all(AppCorner.listGroup),
                   closedBuilder: (_, open) => card(open),
                   openBuilder: (_, _) => const FontFamilyView(),
                 )
@@ -376,7 +378,7 @@ class _TextScaleSectionState extends ConsumerState<_TextScaleSection> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             decoration: ShapeDecoration(
               color: context.raisedSurfaceColor,
-              shape: AppShape.lg,
+              shape: AppShape.all(AppCorner.listGroup),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -418,7 +420,7 @@ class _TextScaleSectionState extends ConsumerState<_TextScaleSection> {
                         vertical: 4,
                       ),
                       decoration: ShapeDecoration(
-                        color: surfaceColorFor(level.next, scheme),
+                        color: surfaceColorFor(level.next, context.prismScheme),
                         shape: AppShape.full,
                       ),
                       child: Text(
@@ -449,17 +451,22 @@ class _TextScaleSectionState extends ConsumerState<_TextScaleSection> {
                         ),
                       ),
                       Expanded(
-                        child: Slider(
-                          key: const ValueKey('settings-text-scale-slider'),
-                          min: minTextScale,
-                          max: maxTextScale,
-                          divisions: divisions,
-                          value: scale,
-                          label: percent,
-                          onChanged: enabled
-                              ? (value) => setState(() => _draft = value)
-                              : null,
-                          onChangeEnd: (value) => _update(scale: value),
+                        child: MergeSemantics(
+                          child: Semantics(
+                            label: l10n.settingsTextScale,
+                            child: Slider(
+                              key: const ValueKey('settings-text-scale-slider'),
+                              min: minTextScale,
+                              max: maxTextScale,
+                              divisions: divisions,
+                              value: scale,
+                              label: percent,
+                              onChanged: enabled
+                                  ? (value) => setState(() => _draft = value)
+                                  : null,
+                              onChangeEnd: (value) => _update(scale: value),
+                            ),
+                          ),
                         ),
                       ),
                       ExcludeSemantics(

@@ -614,9 +614,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverSaving => '正在保存…';
 
   @override
-  String get serverAddressDisconnect => '断开连接后可以修改地址';
-
-  @override
   String get networkStatus => '网络状态';
 
   @override
@@ -1100,6 +1097,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutLicense => '许可证';
+
+  @override
+  String get aboutOpenSourceNotices => '开源软件声明';
+
+  @override
+  String get aboutOpenSourceNoticesFailed => '无法加载开源软件声明';
 
   @override
   String get aboutCopySuccess => '链接已复制到剪贴板';
@@ -1777,6 +1780,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaSaveFailed => '图片保存失败，请重试。';
 
   @override
+  String get mediaZoomIn => '放大';
+
+  @override
+  String get mediaZoomOut => '缩小';
+
+  @override
+  String chatImageStackExpand(int count) {
+    return '展开 $count';
+  }
+
+  @override
+  String get chatImageStackCollapse => '收起';
+
+  @override
   String get memberLocalVolume => '本地音量';
 
   @override
@@ -1969,6 +1986,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudImageHideCode => '隐藏兑换码';
 
   @override
+  String get cloudImageClearCode => '清除兑换码';
+
+  @override
   String get channelCollapse => '折叠频道';
 
   @override
@@ -2044,7 +2064,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageLogDir => '日志目录';
 
   @override
-  String get settingsStorageCopyPath => '复制地址';
+  String get settingsStorageCopyPath => '复制路径';
 
   @override
   String get settingsStorageCleanup => '清理';

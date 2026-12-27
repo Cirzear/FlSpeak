@@ -1,4 +1,4 @@
-// Adapted from FlClash (7fd417f/be84736, GPL-3.0): lib/ui/sidebar.dart & prism_ui lib/sidebar.dart. See docs/THIRD-PARTY.md.
+// Adapted from FlClash (7fd417f/be84736, GPL-3.0): lib/ui/sidebar.dart & prism_ui lib/sidebar.dart. See assets/THIRD_PARTY_NOTICES.txt.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -49,7 +49,7 @@ const double _labelGap = 12.0;
 const double _indicatorWidth = 3.0;
 const double _indicatorHeight = 16.0;
 const Duration _expandDuration = Duration(milliseconds: 250);
-final _itemShape = AppShape.all(10);
+const _itemShape = AppShape.full;
 
 enum AppNavDestination { home, server, settings }
 
@@ -341,6 +341,7 @@ class _SidebarButton extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.selected = false,
+    this.radio = false,
     this.semanticLabel,
   });
 
@@ -348,6 +349,7 @@ class _SidebarButton extends StatelessWidget {
   final double height;
   final double sideInset;
   final bool selected;
+  final bool radio;
   final String? semanticLabel;
   final VoidCallback onTap;
   final Widget child;
@@ -356,53 +358,65 @@ class _SidebarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget body = IconTheme.merge(
       data: IconThemeData(size: _iconSize, color: colors.icon),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          children: [
-            if (selected)
-              PositionedDirectional(
-                start: 0,
-                top: (height - _indicatorHeight) / 2,
-                width: _indicatorWidth,
-                height: _indicatorHeight,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: colors.indicator,
-                      shape: AppShape.full,
-                    ),
-                  ),
-                ),
-              ),
-            child,
-          ],
-        ),
+      child: SizedBox(height: height, child: child),
+    );
+    final Widget surface = FocusRing(
+      shape: _itemShape,
+      child: PressSurface(
+        fill: selected ? colors.selectedFill : Colors.transparent,
+        shape: _itemShape,
+        look: PressLook.tint,
+        onPressed: onTap,
+        selected: selected,
+        childFills: true,
+        child: !radio && semanticLabel != null
+            ? Semantics(
+                label: semanticLabel,
+                excludeSemantics: true,
+                child: body,
+              )
+            : body,
       ),
     );
-    return Padding(
+    final Widget padded = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: sideInset,
         vertical: _itemGap / 2,
       ),
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: selected,
-        label: semanticLabel,
-        child: FocusRing(
-          shape: _itemShape,
-          child: PressSurface(
-            fill: selected ? colors.selectedFill : Colors.transparent,
-            shape: _itemShape,
-            look: PressLook.tint,
-            onPressed: onTap,
-            selected: selected,
-            childFills: true,
-            child: body,
+      child: radio
+          ? Semantics(
+              container: true,
+              inMutuallyExclusiveGroup: true,
+              checked: selected,
+              selected: selected,
+              enabled: true,
+              label: semanticLabel,
+              onTap: onTap,
+              child: ExcludeSemantics(child: surface),
+            )
+          : surface,
+    );
+    if (!selected) {
+      return padded;
+    }
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        padded,
+        PositionedDirectional(
+          start: 0,
+          width: _indicatorWidth,
+          height: _indicatorHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: colors.indicator,
+                shape: AppShape.full,
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -454,10 +468,25 @@ class _SidebarPane extends StatelessWidget {
     final labelOpacity = ((progress - 0.4) / 0.6).clamp(0.0, 1.0);
 
     final compactWidth = math.max(_compactWidth, windowControls.width);
-    final sideInset = math.min(_maxSideInset, (compactWidth - _itemSize) / 2);
-    final itemWidth = compactWidth - sideInset * 2;
-    final iconInset = (itemWidth - _iconSize) / 2;
-    final rowWidth = _expandedWidth - sideInset * 2;
+    final compactSideInset = (compactWidth - _itemSize) / 2;
+    final expandedSideInset = math.min(_maxSideInset, compactSideInset);
+    final sideInset = lerpDouble(
+      compactSideInset,
+      expandedSideInset,
+      progress,
+    )!;
+    final iconShift = compactSideInset - expandedSideInset;
+    final iconInset = lerpDouble(
+      (_itemSize - _iconSize) / 2,
+      (_itemSize - _iconSize) / 2 + iconShift,
+      progress,
+    )!;
+    final iconSlotWidth = lerpDouble(
+      _itemSize,
+      _itemSize + iconShift * 2,
+      progress,
+    )!;
+    final rowWidth = _expandedWidth - expandedSideInset * 2;
     final currentWidth = lerpDouble(compactWidth, _expandedWidth, progress)!;
 
     return SizedBox(
@@ -487,7 +516,7 @@ class _SidebarPane extends StatelessWidget {
                   : l10n.sidebarExpand,
               onTap: onToggle,
               child: SizedBox(
-                width: itemWidth,
+                width: iconSlotWidth,
                 child: Center(child: GlyphIcon(Glyphs.sidebar(progress))),
               ),
             ),
@@ -501,6 +530,7 @@ class _SidebarPane extends StatelessWidget {
             height: _itemSize,
             sideInset: sideInset,
             selected: selectedDestination == AppNavDestination.home,
+            radio: true,
             semanticLabel: l10n.homeTitle,
             onTap: onHome,
             child: _SidebarNavRow(
@@ -550,7 +580,7 @@ class _SidebarPane extends StatelessWidget {
                           isConnected,
                           isLoading,
                           busy,
-                          itemWidth,
+                          iconSlotWidth,
                           rowWidth,
                           iconInset,
                           sideInset,
@@ -566,7 +596,7 @@ class _SidebarPane extends StatelessWidget {
                           selected: isSelected,
                           connected: isConnected,
                           loading: isLoading,
-                          itemWidth: itemWidth,
+                          itemWidth: iconSlotWidth,
                           rowWidth: rowWidth,
                           iconInset: iconInset,
                           sideInset: sideInset,
@@ -608,6 +638,7 @@ class _SidebarPane extends StatelessWidget {
             height: _itemSize,
             sideInset: sideInset,
             selected: selectedDestination == AppNavDestination.settings,
+            radio: true,
             semanticLabel: l10n.settingsTitle,
             onTap: onSettings,
             child: _SidebarNavRow(
@@ -675,7 +706,7 @@ class _SidebarNavRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: context.texts.bodyMedium?.copyWith(
                     color: colors.label,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -759,6 +790,7 @@ class _SidebarServerTile extends StatelessWidget {
         height: _itemSize,
         sideInset: sideInset,
         selected: selected,
+        radio: true,
         semanticLabel: '${server.label} · ${server.host}:${server.port}',
         onTap: () => onTap?.call(),
         child: _SidebarServerRow(
@@ -830,7 +862,7 @@ class _SidebarServerRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: context.texts.bodyMedium?.copyWith(
                     color: colors.label,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -898,7 +930,7 @@ class _SidebarOverlay extends StatelessWidget {
                         ).resolve(Directionality.of(context)),
                         shadows: menuShadowsOf(context),
                         child: SurfaceScope(
-                          level: floatingSurfaceLevelFor(scheme),
+                          level: floatingSurfaceLevelFor(context.prismScheme),
                           child: AnimatedBuilder(
                             animation: progress,
                             builder: (_, _) => builder(progress.value),

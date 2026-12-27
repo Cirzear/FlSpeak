@@ -71,19 +71,16 @@ class ServerBadge extends ConsumerWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            ExpressiveFrame(
+            ServerIconGlyph(
+              choice: choice,
+              serverIconBytes: serverBytes,
               size: size,
+              frameColor: frameColor,
               loading: loading,
-              color: frameColor,
-              child: ServerIconGlyph(
-                choice: choice,
-                serverIconBytes: serverBytes,
-                size: size,
-                fallbackColor: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-                opacity: clampedOpacity,
-              ),
+              fallbackColor: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+              opacity: clampedOpacity,
             ),
             if (online)
               Positioned(
@@ -108,6 +105,8 @@ class ServerIconGlyph extends StatelessWidget {
     required this.size,
     required this.fallbackColor,
     this.serverIconBytes,
+    this.frameColor,
+    this.loading = false,
     this.useAutoGlyph = false,
     this.opacity = 1.0,
     super.key,
@@ -117,6 +116,8 @@ class ServerIconGlyph extends StatelessWidget {
   final Uint8List? serverIconBytes;
   final double size;
   final Color fallbackColor;
+  final Color? frameColor;
+  final bool loading;
   final bool useAutoGlyph;
   final double opacity;
 
@@ -126,33 +127,46 @@ class ServerIconGlyph extends StatelessWidget {
     final effectiveFallbackColor = clampedOpacity < 1.0
         ? fallbackColor.withValues(alpha: fallbackColor.a * clampedOpacity)
         : fallbackColor;
-    final fallback = Icon(
-      useAutoGlyph ? choice.pickerIcon : choice.fallbackPreset.icon,
-      size: size * 0.5,
-      color: effectiveFallbackColor,
+    final cloverFallback = ExpressiveFrame(
+      size: size,
+      loading: loading,
+      color: frameColor,
+      child: Icon(
+        useAutoGlyph ? choice.pickerIcon : choice.fallbackPreset.icon,
+        size: size * 0.5,
+        color: effectiveFallbackColor,
+      ),
     );
     final bytes = choice.isAuto ? serverIconBytes : null;
-    if (bytes == null) return fallback;
-    final imageSize = size * 0.55;
+    if (bytes == null) return cloverFallback;
+    // 圆形填充面积大于同尺寸四叶花，按 0.88 缩放保持与相邻四叶花一致的视觉外径。
+    final imageSize = size * 0.88;
     final cacheExtent = (imageSize * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(1, 256);
-    return Image.memory(
-      bytes,
-      width: imageSize,
-      height: imageSize,
-      fit: BoxFit.contain,
-      opacity: clampedOpacity < 1.0
-          ? AlwaysStoppedAnimation<double>(clampedOpacity)
-          : null,
-      cacheWidth: cacheExtent,
-      cacheHeight: cacheExtent,
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) return child;
-        return fallback;
-      },
-      errorBuilder: (context, error, stackTrace) => fallback,
+    return SizedBox.square(
+      dimension: size,
+      child: Center(
+        child: ClipOval(
+          child: Image.memory(
+            bytes,
+            width: imageSize,
+            height: imageSize,
+            fit: BoxFit.cover,
+            opacity: clampedOpacity < 1.0
+                ? AlwaysStoppedAnimation<double>(clampedOpacity)
+                : null,
+            cacheWidth: cacheExtent,
+            cacheHeight: cacheExtent,
+            excludeFromSemantics: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return cloverFallback;
+            },
+            errorBuilder: (context, error, stackTrace) => cloverFallback,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -425,6 +439,96 @@ class StatusDot extends StatelessWidget {
           border: Border.all(color: ringColor, width: size * 0.18),
         ),
       ),
+    );
+  }
+}
+
+/// 未读消息纯圆点提示，默认使用主题主色。
+class UnreadDot extends StatelessWidget {
+  const UnreadDot({
+    this.size = 7,
+    this.color,
+    this.ringColor,
+    this.ringWidth = 0,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final double size;
+  final Color? color;
+  final Color? ringColor;
+  final double ringWidth;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color ?? context.scheme.primary,
+        shape: BoxShape.circle,
+        border: ringColor != null && ringWidth > 0
+            ? Border.all(
+                color: ringColor!,
+                width: ringWidth,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : null,
+      ),
+      child: SizedBox.square(dimension: size),
+    );
+    if (semanticLabel == null) {
+      return ExcludeSemantics(child: dot);
+    }
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: dot,
+    );
+  }
+}
+
+/// 独立头像或图标槽位右上角的未读圆点角标。
+class UnreadDotBadge extends StatelessWidget {
+  const UnreadDotBadge({
+    required this.visible,
+    required this.ringColor,
+    required this.child,
+    this.size = 8,
+    this.ringWidth = 1.5,
+    this.top = -2,
+    this.right = -2,
+    this.color,
+    super.key,
+  });
+
+  final bool visible;
+  final Color ringColor;
+  final Widget child;
+  final double size;
+  final double ringWidth;
+  final double top;
+  final double right;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        if (visible)
+          Positioned(
+            right: right,
+            top: top,
+            child: UnreadDot(
+              size: size,
+              color: color,
+              ringColor: ringColor,
+              ringWidth: ringWidth,
+            ),
+          ),
+      ],
     );
   }
 }

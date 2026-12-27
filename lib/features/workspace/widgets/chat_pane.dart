@@ -44,7 +44,10 @@ import 'message_content.dart';
 
 import 'chat_autocomplete.dart';
 import 'chat_format.dart';
+import 'chat_image_stack.dart';
+import 'chat_scope_picker.dart';
 import 'chat_search.dart';
+import 'member_avatar.dart';
 
 export 'chat_format.dart'
     show
@@ -95,7 +98,10 @@ class ChatPane extends StatefulWidget {
     this.loadingOlderHistory = false,
     this.onLoadOlderHistory,
     this.searchOpen = false,
+    this.searchQuery = '',
+    this.searchStep,
     this.onSearchOpenChanged,
+    this.onSearchMatchStateChanged,
     super.key,
   });
 
@@ -138,7 +144,10 @@ class ChatPane extends StatefulWidget {
   final bool loadingOlderHistory;
   final VoidCallback? onLoadOlderHistory;
   final bool searchOpen;
+  final String searchQuery;
+  final ({int seq, bool previous})? searchStep;
   final ValueChanged<bool>? onSearchOpenChanged;
+  final ValueChanged<({int current, int total})>? onSearchMatchStateChanged;
 
   @override
   State<ChatPane> createState() => _ChatPaneState();
@@ -163,8 +172,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     AiComposerAuraMode.off,
   );
   final _autocompleteScroll = ScrollController();
-  final _searchController = TextEditingController();
-  final _searchFocus = FocusNode();
   bool _searchOpen = false;
   String _searchQuery = '';
   List<int> _searchMatches = const <int>[];
@@ -172,6 +179,9 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
   int _searchCursor = 0;
   List<ChatMessage>? _searchCachedMessages;
   String _searchCachedQuery = '';
+  bool _lastReportedSearchActive = false;
+  int _lastReportedSearchCurrent = 0;
+  int _lastReportedSearchTotal = 0;
   bool _loadOlderDispatched = false;
   String? _lastAutocompleteToken;
   final _chatSelectionDelegate = _ChatSelectionDelegate();
@@ -183,6 +193,14 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
 
   bool _selecting = false;
   final Set<ChatMessage> _selectedMessages = <ChatMessage>{};
+  final Set<ChatMessage> _expandedStackMessages = <ChatMessage>{};
+  final Set<ChatMessage> _pinnedStackCards = <ChatMessage>{};
+  List<ChatMessage>? _displayCachedMessages;
+  bool _displayCachedSelecting = false;
+  int _expandedStateVersion = 0;
+  int _displayCachedExpandedVersion = -1;
+  ChatDisplayProjection _displayProjection =
+      const ChatDisplayProjection.empty();
   String _dragSelection = '';
 
   bool _sending = false;
@@ -276,6 +294,12 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _focus.addListener(_syncComposerAuraMode);
     _recipientName = _selectedRecipient?.nickname;
     _searchOpen = widget.searchOpen;
+    _searchQuery = widget.searchQuery;
+    if (_searchOpen && _searchQuery.isNotEmpty) {
+      _recomputeSearchMatches();
+      _syncSearchMatchStackCard();
+      _scheduleReportSearchMatchState();
+    }
     _syncComposerAuraMode();
     if (widget.messages.isEmpty &&
         widget.hasMoreHistory &&
@@ -518,6 +542,14 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
         widget.searchOpen != _searchOpen) {
       _setSearchOpen(widget.searchOpen, notifyParent: false);
     }
+    if (widget.searchQuery != oldWidget.searchQuery &&
+        widget.searchQuery != _searchQuery) {
+      _handleSearchChanged(widget.searchQuery);
+    }
+    if (widget.searchStep != null &&
+        widget.searchStep?.seq != oldWidget.searchStep?.seq) {
+      _stepSearch(previous: widget.searchStep!.previous);
+    }
     if (widget.loadingOlderHistory != oldWidget.loadingOlderHistory &&
         !widget.loadingOlderHistory) {
       _loadOlderDispatched = false;
@@ -539,6 +571,9 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
       _uploadedImageUrl = draft.uploadedUrl;
       _selecting = false;
       _selectedMessages.clear();
+      _expandedStackMessages.clear();
+      _pinnedStackCards.clear();
+      _expandedStateVersion++;
       _dragSelection = '';
       _lastAutocompleteToken = null;
       _dismissedAutocompleteToken.value = null;
@@ -548,9 +583,19 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
       if (_searchOpen || _searchQuery.isNotEmpty) {
         _setSearchOpen(false);
       }
-    } else if (_selectedMessages.isNotEmpty) {
+    } else if (_selectedMessages.isNotEmpty ||
+        _expandedStackMessages.isNotEmpty ||
+        _pinnedStackCards.isNotEmpty) {
       final visible = widget.messages.toSet();
       _selectedMessages.removeWhere((m) => !visible.contains(m));
+      if (_expandedStackMessages.isNotEmpty) {
+        final before = _expandedStackMessages.length;
+        _expandedStackMessages.removeWhere((m) => !visible.contains(m));
+        if (_expandedStackMessages.length != before) {
+          _expandedStateVersion++;
+        }
+      }
+      _pinnedStackCards.removeWhere((m) => !visible.contains(m));
     }
     if (changed &&
         widget.messages.isEmpty &&
@@ -577,9 +622,13 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
       final anchorIdx = widget.messages.indexWhere(
         (m) => identical(m, oldWidget.messages.first),
       );
-      final prependedCount = anchorIdx >= 0
-          ? anchorIdx
-          : (widget.messages.length - oldWidget.messages.length);
+      final resolvedMsgIdx =
+          (anchorIdx >= 0
+                  ? anchorIdx
+                  : (widget.messages.length - oldWidget.messages.length))
+              .clamp(0, widget.messages.length - 1);
+      final projection = _ensureDisplayProjection();
+      final targetDisplayIdx = projection.messageToDisplayIndex[resolvedMsgIdx];
       _followingMessages = false;
       _scrollRequest++;
       _scrollingToEnd = false;
@@ -588,7 +637,7 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
           return;
         }
         _listController.jumpToItem(
-          index: prependedCount + 1,
+          index: targetDisplayIdx + 1,
           scrollController: _scroll,
           alignment: 0.0,
         );
@@ -651,8 +700,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _dismissedAutocompleteToken.dispose();
     _composerAuraMode.dispose();
     _autocompleteScroll.dispose();
-    _searchController.dispose();
-    _searchFocus.dispose();
     _chatSelectionDelegate.dispose();
     super.dispose();
   }
@@ -741,6 +788,28 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
             : keyboard.isControlPressed && !keyboard.isMetaPressed);
   }
 
+  void _scheduleReportSearchMatchState() {
+    final callback = widget.onSearchMatchStateChanged;
+    if (callback == null) {
+      return;
+    }
+    final total = _searchMatches.length;
+    final current = total == 0 ? 0 : _searchCursor + 1;
+    if (_lastReportedSearchActive == _searchOpen &&
+        _lastReportedSearchCurrent == current &&
+        _lastReportedSearchTotal == total) {
+      return;
+    }
+    _lastReportedSearchActive = _searchOpen;
+    _lastReportedSearchCurrent = current;
+    _lastReportedSearchTotal = total;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        callback((current: current, total: total));
+      }
+    });
+  }
+
   void _setSearchOpen(bool open, {bool notifyParent = true}) {
     if (_searchOpen == open && !open && _searchQuery.isEmpty) {
       return;
@@ -748,7 +817,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     setState(() {
       _searchOpen = open;
       if (!open) {
-        _searchController.clear();
         _searchQuery = '';
         _searchMatches = const <int>[];
         _searchMatchSet = const <int>{};
@@ -757,16 +825,11 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
         _searchCachedQuery = '';
       }
     });
+    _scheduleReportSearchMatchState();
     if (notifyParent) {
       widget.onSearchOpenChanged?.call(open);
     }
-    if (open) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _searchOpen) {
-          _searchFocus.requestFocus();
-        }
-      });
-    } else if (_canSend) {
+    if (!open && _canSend) {
       _focus.requestFocus();
     }
   }
@@ -800,12 +863,88 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _searchCursor = matches.isEmpty
         ? 0
         : nextCursor.clamp(0, matches.length - 1);
+    _scheduleReportSearchMatchState();
+  }
+
+  ChatDisplayProjection _ensureDisplayProjection() {
+    if (identical(_displayCachedMessages, widget.messages) &&
+        _displayCachedSelecting == _selecting &&
+        _displayCachedExpandedVersion == _expandedStateVersion) {
+      return _displayProjection;
+    }
+    _displayCachedMessages = widget.messages;
+    _displayCachedSelecting = _selecting;
+    _displayCachedExpandedVersion = _expandedStateVersion;
+    _displayProjection = projectChatDisplayItems(
+      widget.messages,
+      expandAll: _selecting,
+      expandedStackMessages: _expandedStackMessages,
+    );
+    return _displayProjection;
+  }
+
+  void _expandImageStack(List<ImageStackEntry> entries) {
+    setState(() {
+      for (final entry in entries) {
+        _expandedStackMessages.add(entry.message);
+      }
+      _expandedStateVersion++;
+    });
+  }
+
+  void _collapseImageStack(List<ImageStackEntry> entries) {
+    setState(() {
+      for (final entry in entries) {
+        _expandedStackMessages.remove(entry.message);
+      }
+      _expandedStateVersion++;
+    });
+  }
+
+  void _pinStackActiveIndex(ImageStackDisplayItem item, int nextIndex) {
+    final clamped = nextIndex.clamp(0, item.entries.length - 1);
+    setState(() {
+      _pinStackCardUnchecked(item, item.entries[clamped].message);
+    });
+  }
+
+  bool _pinStackCardUnchecked(ImageStackDisplayItem item, ChatMessage target) {
+    final isTail = identical(target, item.entries.last.message);
+    var changed = false;
+    for (final entry in item.entries) {
+      if (_pinnedStackCards.remove(entry.message)) {
+        changed = true;
+      }
+    }
+    if (!isTail) {
+      if (_pinnedStackCards.add(target)) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  void _syncSearchMatchStackCard() {
+    if (_searchMatches.isEmpty) {
+      return;
+    }
+    final msgIdx = _searchMatches[_searchCursor];
+    final projection = _ensureDisplayProjection();
+    if (msgIdx < 0 || msgIdx >= projection.messageToDisplayIndex.length) {
+      return;
+    }
+    final displayItem =
+        projection.items[projection.messageToDisplayIndex[msgIdx]];
+    if (displayItem is ImageStackDisplayItem) {
+      _pinStackCardUnchecked(displayItem, widget.messages[msgIdx]);
+    }
   }
 
   void _handleSearchChanged(String raw) {
     setState(() {
       _searchQuery = raw;
       _recomputeSearchMatches();
+      _syncSearchMatchStackCard();
     });
     if (_searchMatches.isNotEmpty) {
       _jumpToActiveSearchMatch();
@@ -822,6 +961,7 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
         total: _searchMatches.length,
         previous: previous,
       );
+      _syncSearchMatchStackCard();
     });
     _jumpToActiveSearchMatch();
   }
@@ -830,7 +970,13 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     if (_searchMatches.isEmpty) {
       return;
     }
-    final targetIndex = _searchMatches[_searchCursor] + 1;
+    final messageIndex = _searchMatches[_searchCursor];
+    final projection = _ensureDisplayProjection();
+    if (messageIndex < 0 ||
+        messageIndex >= projection.messageToDisplayIndex.length) {
+      return;
+    }
+    final targetIndex = projection.messageToDisplayIndex[messageIndex] + 1;
     _followingMessages = false;
     _scrollRequest++;
     _scrollingToEnd = false;
@@ -846,22 +992,9 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     });
   }
 
-  KeyEventResult _handleSearchFieldKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      _setSearchOpen(false);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   KeyEventResult _handleSelectionKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) {
       return KeyEventResult.ignored;
-    }
-    if (_isPrimaryShortcut(event, LogicalKeyboardKey.keyF)) {
-      _setSearchOpen(true);
-      return KeyEventResult.handled;
     }
     if (!_selecting) {
       return KeyEventResult.ignored;
@@ -1063,12 +1196,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_isPrimaryShortcut(event, LogicalKeyboardKey.keyF)) {
-      if (event is KeyDownEvent) {
-        _setSearchOpen(true);
-      }
-      return KeyEventResult.handled;
-    }
     final keyboard = HardwareKeyboard.instance;
     final isPasteShortcut =
         widget.onPasteImage != null &&
@@ -1132,11 +1259,30 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
   }
 
   /// 正文里的图片交给全屏浏览；浏览列表取当前频道所有图片，翻页才能连续。
-  void _openImage(String url, {int? channelId}) {
-    final items = mediaItemsInMessages(widget.messages);
-    final index = items.indexWhere(
-      (item) => item.url == url && item.channelId == channelId,
-    );
+  void _openImage(String url, {int? channelId, int? messageIndex}) {
+    final items = <MediaImageItem>[];
+    int? matchedIndex;
+    for (var i = 0; i < widget.messages.length; i++) {
+      final message = widget.messages[i];
+      final pinnedChannelId = pinnedChannelIdForMessage(message);
+      for (final line in message.text.split('\n')) {
+        final parsed = parseImageUrl(line, pinnedChannelId: pinnedChannelId);
+        if (parsed != null) {
+          if (matchedIndex == null &&
+              parsed == url &&
+              pinnedChannelId == channelId &&
+              (messageIndex == null || messageIndex == i)) {
+            matchedIndex = items.length;
+          }
+          items.add(MediaImageItem(url: parsed, channelId: pinnedChannelId));
+        }
+      }
+    }
+    final index =
+        matchedIndex ??
+        items.indexWhere(
+          (item) => item.url == url && item.channelId == channelId,
+        );
     if (index < 0) {
       showMediaViewer(
         context,
@@ -1151,6 +1297,10 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
       items: items,
       initialIndex: index,
     );
+  }
+
+  void _saveImage(MediaImageItem item) {
+    unawaited(saveMediaImage(context, item));
   }
 }
 
@@ -1168,6 +1318,7 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
         ? widget.description
         : '';
 
+    final displayItems = _ensureDisplayProjection().items;
     return Focus(
       focusNode: _selectionFocus,
       onKeyEvent: _handleSelectionKeyEvent,
@@ -1234,237 +1385,263 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                     delegate: _chatSelectionDelegate,
                     child: ValueListenableBuilder<double>(
                       valueListenable: _dockInset,
-                      builder: (context, dockInset, _) => PrismListView(
+                      builder: (context, dockInset, _) => CustomScrollView(
                         controller: _scroll,
-                        listController: _listController,
                         // 拖动消息列表时收起键盘，避免触屏上键盘挡住输入区。
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: EdgeInsets.fromLTRB(
-                          horizontal,
-                          _searchOpen ? 76 : 24,
-                          horizontal,
-                          24 + dockInset,
-                        ),
-                        estimatedItemExtent: 84,
-                        itemCount: widget.messages.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: _contentMaxWidth,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (widget.loadingOlderHistory)
-                                      const Padding(
-                                        padding: EdgeInsets.only(bottom: 12),
-                                        child: Center(
-                                          child: ActivityIndicator(size: 18),
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontal,
+                              24,
+                              horizontal,
+                              24 + dockInset,
+                            ),
+                            sliver: SliverPrismList(
+                              listController: _listController,
+                              estimatedItemExtent: 84,
+                              itemCount: displayItems.length + 1,
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  return Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: _contentMaxWidth,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (widget.loadingOlderHistory)
+                                            const Padding(
+                                              padding: EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Center(
+                                                child: ActivityIndicator(
+                                                  size: 18,
+                                                ),
+                                              ),
+                                            )
+                                          else if (_searchOpen &&
+                                              widget.hasMoreHistory &&
+                                              widget.onLoadOlderHistory != null)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Align(
+                                                alignment:
+                                                    AlignmentDirectional.center,
+                                                child: TextButton(
+                                                  key: const ValueKey(
+                                                    'chat-load-older',
+                                                  ),
+                                                  onPressed:
+                                                      widget.onLoadOlderHistory,
+                                                  child: Text(
+                                                    l10n.chatLoadOlder,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          _Welcome(
+                                            title: welcomeTitle,
+                                            body: welcomeBody,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+                                final displayItem = displayItems[index - 1];
+                                switch (displayItem) {
+                                  case SingleChatDisplayItem(
+                                    :final messageIndex,
+                                    :final message,
+                                    :final collapseStackEntries,
+                                  ):
+                                    final animateEntry = identical(
+                                      message,
+                                      _animatedMessage,
+                                    );
+                                    final isSelected =
+                                        _selecting &&
+                                        _selectedMessages.contains(message);
+                                    final rowIsMatch =
+                                        _searchOpen &&
+                                        _searchMatchSet.contains(messageIndex);
+                                    final rowHighlightQuery = rowIsMatch
+                                        ? _searchQuery
+                                        : '';
+                                    final rowIsActiveMatch =
+                                        rowIsMatch &&
+                                        _searchMatches.isNotEmpty &&
+                                        _searchMatches[_searchCursor] ==
+                                            messageIndex;
+                                    final canCollapse =
+                                        collapseStackEntries != null &&
+                                        !_selecting;
+                                    return Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: _contentMaxWidth,
+                                        ),
+                                        child: MemoBuilder(
+                                          inputs: [
+                                            message,
+                                            animateEntry,
+                                            context.isCompact,
+                                            _selecting,
+                                            isSelected,
+                                            _canSend,
+                                            rowHighlightQuery,
+                                            rowIsActiveMatch,
+                                            canCollapse,
+                                          ],
+                                          builder: (context) => _MessageRow(
+                                            avatar: widget.avatarBuilder?.call(
+                                              message,
+                                            ),
+                                            message: message,
+                                            highlightQuery: rowHighlightQuery,
+                                            activeHighlight: rowIsActiveMatch,
+                                            onImageTap: (url) => _openImage(
+                                              url,
+                                              channelId:
+                                                  pinnedChannelIdForMessage(
+                                                    message,
+                                                  ),
+                                              messageIndex: messageIndex,
+                                            ),
+                                            onSaveImage: _saveImage,
+                                            animateEntry: animateEntry,
+                                            selecting: _selecting,
+                                            selected: isSelected,
+                                            selectionDelegate:
+                                                _chatSelectionDelegate,
+                                            onCopy: () => unawaited(
+                                              _dragSelection.isNotEmpty
+                                                  ? _copyText(_dragSelection)
+                                                  : _copyMessages([message]),
+                                            ),
+                                            onQuote: _canSend
+                                                ? () => _quoteMessage(message)
+                                                : null,
+                                            onStartSelect: () =>
+                                                _enterSelectionMode(message),
+                                            onToggleSelect: () =>
+                                                _toggleMessageSelection(
+                                                  message,
+                                                ),
+                                            collapseStackKey: canCollapse
+                                                ? ValueKey(
+                                                    'image-stack-collapse-${collapseStackEntries.first.messageIndex}',
+                                                  )
+                                                : null,
+                                            onCollapseStack: canCollapse
+                                                ? () => _collapseImageStack(
+                                                    collapseStackEntries,
+                                                  )
+                                                : null,
+                                          ),
                                         ),
                                       ),
-                                    _Welcome(
-                                      title: welcomeTitle,
-                                      body: welcomeBody,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }
-                          final messageIndex = index - 1;
-                          final message = widget.messages[messageIndex];
-                          final animateEntry = identical(
-                            message,
-                            _animatedMessage,
-                          );
-                          final isSelected =
-                              _selecting && _selectedMessages.contains(message);
-                          final rowIsMatch =
-                              _searchOpen &&
-                              _searchMatchSet.contains(messageIndex);
-                          final rowHighlightQuery = rowIsMatch
-                              ? _searchQuery
-                              : '';
-                          final rowIsActiveMatch =
-                              rowIsMatch &&
-                              _searchMatches.isNotEmpty &&
-                              _searchMatches[_searchCursor] == messageIndex;
-                          return Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: _contentMaxWidth,
-                              ),
-                              child: MemoBuilder(
-                                inputs: [
-                                  message,
-                                  animateEntry,
-                                  context.isCompact,
-                                  _selecting,
-                                  isSelected,
-                                  _canSend,
-                                  rowHighlightQuery,
-                                  rowIsActiveMatch,
-                                ],
-                                builder: (context) => _MessageRow(
-                                  avatar: widget.avatarBuilder?.call(message),
-                                  message: message,
-                                  highlightQuery: rowHighlightQuery,
-                                  activeHighlight: rowIsActiveMatch,
-                                  onImageTap: (url) => _openImage(
-                                    url,
-                                    channelId:
-                                        message.scope == ChatScope.channel &&
-                                            message.targetId > 0
-                                        ? message.targetId
-                                        : null,
-                                  ),
-                                  animateEntry: animateEntry,
-                                  selecting: _selecting,
-                                  selected: isSelected,
-                                  selectionDelegate: _chatSelectionDelegate,
-                                  onCopy: () => unawaited(
-                                    _dragSelection.isNotEmpty
-                                        ? _copyText(_dragSelection)
-                                        : _copyMessages([message]),
-                                  ),
-                                  onQuote: _canSend
-                                      ? () => _quoteMessage(message)
-                                      : null,
-                                  onStartSelect: () =>
-                                      _enterSelectionMode(message),
-                                  onToggleSelect: () =>
-                                      _toggleMessageSelection(message),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (_searchOpen)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
-                  child: _buildFloatingContainer(
-                    context,
-                    glassStyle: glassPillStyleOf(context),
-                    fallbackColor: context.scheme.surfaceContainerHigh,
-                    shadows: menuShadowsOf(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Focus(
-                              canRequestFocus: false,
-                              skipTraversal: true,
-                              onKeyEvent: _handleSearchFieldKeyEvent,
-                              child: SearchField(
-                                key: const ValueKey('chat-search-field'),
-                                controller: _searchController,
-                                focusNode: _searchFocus,
-                                hintText: l10n.chatSearchHint,
-                                height: 36,
-                                fill: Colors.transparent,
-                                onChanged: _handleSearchChanged,
-                                onSubmitted: () => _stepSearch(
-                                  previous:
-                                      HardwareKeyboard.instance.isShiftPressed,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (_searchQuery.trim().isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: Text(
-                                l10n.chatSearchMatchCount(
-                                  _searchMatches.isEmpty
-                                      ? 0
-                                      : _searchCursor + 1,
-                                  _searchMatches.length,
-                                ),
-                                key: const ValueKey('chat-search-match-count'),
-                                style: context.texts.labelSmall?.copyWith(
-                                  color: context.scheme.onSurfaceVariant,
-                                  fontFeatures: tabularFigures,
-                                ),
-                              ),
-                            ),
-                          if (widget.hasMoreHistory &&
-                              !widget.loadingOlderHistory)
-                            TextButton(
-                              key: const ValueKey('chat-load-older'),
-                              onPressed: widget.onLoadOlderHistory,
-                              child: Text(l10n.chatLoadOlder),
-                            ),
-                          const SizedBox(width: 4),
-                          SurfaceScope(
-                            level: SurfaceLevel.block,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TonalButtonGroup(
-                                  size: TonalButtonSize.compact,
-                                  children: [
-                                    IconButton(
-                                      key: const ValueKey(
-                                        'chat-search-previous',
+                                    );
+                                  case ImageStackDisplayItem(:final entries):
+                                    final activeIndex = displayItem
+                                        .resolveActiveIndex(_pinnedStackCards);
+                                    final activeEntry = entries[activeIndex];
+                                    final activeMessage = activeEntry.message;
+                                    final animateEntry = entries.any(
+                                      (entry) => identical(
+                                        entry.message,
+                                        _animatedMessage,
                                       ),
-                                      onPressed: _searchMatches.isEmpty
-                                          ? null
-                                          : () => _stepSearch(previous: true),
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_up_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.chatSearchPrevious,
+                                    );
+                                    final rowIsMatch =
+                                        _searchOpen &&
+                                        entries.any(
+                                          (entry) => _searchMatchSet.contains(
+                                            entry.messageIndex,
+                                          ),
+                                        );
+                                    final rowHighlightQuery = rowIsMatch
+                                        ? _searchQuery
+                                        : '';
+                                    final rowIsActiveMatch =
+                                        rowIsMatch &&
+                                        _searchMatches.isNotEmpty &&
+                                        displayItem.containsMessageIndex(
+                                          _searchMatches[_searchCursor],
+                                        );
+                                    final prevUrl = activeIndex > 0
+                                        ? entries[activeIndex - 1].url
+                                        : null;
+                                    final nextUrl =
+                                        activeIndex + 1 < entries.length
+                                        ? entries[activeIndex + 1].url
+                                        : null;
+                                    return Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: _contentMaxWidth,
+                                        ),
+                                        child: MemoBuilder(
+                                          inputs: [
+                                            entries.first.message,
+                                            entries.length,
+                                            activeIndex,
+                                            activeMessage,
+                                            prevUrl,
+                                            nextUrl,
+                                            animateEntry,
+                                            context.isCompact,
+                                            _canSend,
+                                            rowHighlightQuery,
+                                            rowIsActiveMatch,
+                                          ],
+                                          builder: (context) => _ImageStackRow(
+                                            avatar: widget.avatarBuilder?.call(
+                                              activeMessage,
+                                            ),
+                                            entries: entries,
+                                            activeIndex: activeIndex,
+                                            onActiveIndexChanged: (next) =>
+                                                _pinStackActiveIndex(
+                                                  displayItem,
+                                                  next,
+                                                ),
+                                            onOpenImage: (entry) => _openImage(
+                                              entry.url,
+                                              channelId: entry.channelId,
+                                              messageIndex: entry.messageIndex,
+                                            ),
+                                            onExpand: () =>
+                                                _expandImageStack(entries),
+                                            onSaveImage: _saveImage,
+                                            onCopy: () => unawaited(
+                                              _copyMessages([activeMessage]),
+                                            ),
+                                            onQuote: _canSend
+                                                ? () => _quoteMessage(
+                                                    activeMessage,
+                                                  )
+                                                : null,
+                                            onStartSelect: () =>
+                                                _enterSelectionMode(
+                                                  activeMessage,
+                                                ),
+                                            highlightQuery: rowHighlightQuery,
+                                            activeHighlight: rowIsActiveMatch,
+                                            animateEntry: animateEntry,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                    IconButton(
-                                      key: const ValueKey('chat-search-next'),
-                                      onPressed: _searchMatches.isEmpty
-                                          ? null
-                                          : () => _stepSearch(previous: false),
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.chatSearchNext,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(width: 6),
-                                TonalButtonTheme(
-                                  size: TonalButtonSize.compact,
-                                  child: ElasticPress(
-                                    child: IconButton(
-                                      key: const ValueKey('chat-search-close'),
-                                      onPressed: () => _setSearchOpen(false),
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.commonCancel,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                    );
+                                }
+                              },
                             ),
                           ),
                         ],
@@ -1474,6 +1651,7 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                 ),
               ),
             ),
+          ),
           if (!_selecting)
             Align(
               alignment: Alignment.bottomRight,
@@ -1508,10 +1686,11 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                                 ? scheme.primaryContainer
                                 : scheme.surfaceContainerHigh,
                             shadows: menuShadowsOf(context),
+                            borderRadius: AppRadius.full,
                             clip: true,
                             child: AnimatedInkWell(
                               key: const ValueKey('chat-scroll-pill'),
-                              customBorder: AppShape.xl,
+                              customBorder: AppShape.full,
                               onTap: () {
                                 _scrollPillState.value = (
                                   visible: false,

@@ -66,6 +66,95 @@ void main() {
     });
   });
 
+  group('desktop minimum window size', () {
+    test('uses 380x600 and identifies desktop platforms only', () {
+      expect(desktopMinWindowSize, const Size(380, 600));
+      for (final desktop in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) {
+        expect(isDesktopWindowPlatform(desktop), isTrue);
+      }
+      for (final mobile in [
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+        TargetPlatform.fuchsia,
+      ]) {
+        expect(isDesktopWindowPlatform(mobile), isFalse);
+      }
+    });
+
+    test('setMinimumSize invokes native channel only on desktop', () async {
+      for (final desktop in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) {
+        calls.clear();
+        await WindowChrome.setMinimumSize(
+          desktopMinWindowSize,
+          platform: desktop,
+        );
+        expect(calls, hasLength(1));
+        expect(calls.single.method, 'setMinimumSize');
+        expect(calls.single.arguments, <String, double>{
+          'width': 380.0,
+          'height': 600.0,
+        });
+      }
+
+      for (final mobile in [TargetPlatform.iOS, TargetPlatform.android]) {
+        calls.clear();
+        await WindowChrome.setMinimumSize(
+          desktopMinWindowSize,
+          platform: mobile,
+        );
+        expect(calls, isEmpty);
+      }
+    });
+
+    testWidgets(
+      'macOS narrow window header keeps title clear of traffic lights at 380x600',
+      (tester) async {
+        tester.view.physicalSize = desktopMinWindowSize;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const titleKey = ValueKey('macos-narrow-title');
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: WindowHeaderLayout(
+                height: getWindowHeaderHeight(isMacOS: true),
+                header: const WindowHeader(
+                  title: Text(
+                    'FlSpeak Very Long Window Title That Must Not Overlap Traffic Lights',
+                    key: titleKey,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleRect = tester.getRect(find.byKey(titleKey));
+        expect(
+          titleRect.left,
+          greaterThanOrEqualTo(macOSTrafficLightsArea.width),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
   group('WindowHeaderActions', () {
     testWidgets(
       'renders all 4 buttons on Windows with correct caption glyphs',

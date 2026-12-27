@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:material_ui/material_ui.dart'
     hide
         ButtonStyle,
@@ -75,6 +76,24 @@ class ChannelPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = context.scheme;
+    Widget buildTree(double extraBottomInset) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(label: l10n.channelsSection),
+        Expanded(
+          child: _ChannelTree(
+            onChannelSelected: onChannelSelected,
+            bottomInset: bottomInset + extraBottomInset,
+            onCompactDirectChat: onCompactDirectChat,
+            onCompactWatchStream: onCompactWatchStream,
+            onShowChannelDetails: onShowChannelDetails,
+            onShowChannelFiles: onShowChannelFiles,
+            onShowMemberDetails: onShowMemberDetails,
+          ),
+        ),
+      ],
+    );
+
     return Surface(
       color: showHeader ? scheme.surfaceContainerLow : context.pageColor,
       child: Column(
@@ -82,31 +101,18 @@ class ChannelPanel extends StatelessWidget {
         children: [
           if (showHeader) const _ChannelHeader(),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionLabel(label: l10n.channelsSection),
-                Expanded(
-                  child: _ChannelTree(
-                    onChannelSelected: onChannelSelected,
-                    bottomInset: bottomInset,
-                    onCompactDirectChat: onCompactDirectChat,
-                    onCompactWatchStream: onCompactWatchStream,
-                    onShowChannelDetails: onShowChannelDetails,
-                    onShowChannelFiles: onShowChannelFiles,
-                    onShowMemberDetails: onShowMemberDetails,
-                  ),
-                ),
-              ],
-            ),
+            child: showUserFooter
+                ? _FloatingFooterHost(
+                    treeBuilder: buildTree,
+                    footer: SafeArea(
+                      top: false,
+                      left: false,
+                      right: false,
+                      child: _UserFooter(onDisconnect: onDisconnect),
+                    ),
+                  )
+                : buildTree(0),
           ),
-          if (showUserFooter)
-            SafeArea(
-              top: false,
-              left: false,
-              right: false,
-              child: _UserFooter(onDisconnect: onDisconnect),
-            ),
         ],
       ),
     );
@@ -429,7 +435,6 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
                   spacer?.align,
                   spacer?.text,
                   scheme.primary,
-                  scheme.onPrimary,
                   scheme.primaryContainer,
                   scheme.onPrimaryContainer,
                   scheme.onSurfaceVariant,
@@ -534,17 +539,15 @@ class _ChannelTile extends StatelessWidget {
     Color foreground,
   ) {
     final label = collapsed ? l10n.channelExpand : l10n.channelCollapse;
-    return Semantics(
-      container: true,
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: AnimatedInkWell(
-        onTap: onToggleCollapse,
-        customBorder: AppShape.sm,
+    return AnimatedInkWell(
+      onTap: onToggleCollapse,
+      customBorder: AppShape.full,
+      child: Semantics(
+        label: label,
+        expanded: !collapsed,
         child: SizedBox(
-          width: 24,
-          height: 36,
+          width: 28,
+          height: 28,
           child: Center(
             child: Icon(
               collapsed
@@ -559,34 +562,14 @@ class _ChannelTile extends StatelessWidget {
     );
   }
 
-  Widget _buildUnreadPill(BuildContext context, AppLocalizations l10n) {
+  Widget _buildUnreadDot(BuildContext context, AppLocalizations l10n) {
     final scheme = context.scheme;
-    final label = unreadCount > 99 ? '99+' : '$unreadCount';
-    return Semantics(
-      container: true,
-      label: l10n.channelUnreadCount(unreadCount),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 6),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: selected ? scheme.onPrimaryContainer : scheme.primary,
-            shape: AppShape.full,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: context.texts.labelSmall?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: selected ? scheme.primaryContainer : scheme.onPrimary,
-                fontFeatures: tabularFigures,
-              ),
-            ),
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: UnreadDot(
+        size: 7,
+        color: selected ? scheme.onPrimaryContainer : scheme.primary,
+        semanticLabel: l10n.channelUnreadCount(unreadCount),
       ),
     );
   }
@@ -632,10 +615,63 @@ class _ChannelTile extends StatelessWidget {
         enabled: menuItems.isNotEmpty,
         openOnSecondaryTap: true,
         items: menuItems,
-        builder: (context, _) => Semantics(
-          button: true,
-          selected: selected,
-          child: AnimatedContainer(
+        builder: (context, _) {
+          final showToggle = hasChildren && onToggleCollapse != null;
+          final mainRow = AnimatedInkWell(
+            onTap: onTap,
+            selected: selected,
+            customBorder: AppShape.md,
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: EdgeInsets.only(left: showToggle ? 4 : 12, right: 14),
+                child: spacer == null
+                    ? Row(
+                        children: [
+                          ChannelIcon(
+                            iconId: channel.iconId,
+                            color: foreground,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.texts.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                color: selected
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (channel.passwordProtected == true)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.lock_rounded,
+                                size: IconSizes.small,
+                                color: foreground,
+                                semanticLabel: l10n.channelPasswordProtected,
+                              ),
+                            ),
+                          if (unreadCount > 0) _buildUnreadDot(context, l10n),
+                        ],
+                      )
+                    : unreadCount > 0
+                    ? Row(
+                        children: [
+                          Expanded(child: _spacerBody(context, foreground)),
+                          _buildUnreadDot(context, l10n),
+                        ],
+                      )
+                    : _spacerBody(context, foreground),
+              ),
+            ),
+          );
+          return AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : Motion.effectsFast,
@@ -646,90 +682,24 @@ class _ChannelTile extends StatelessWidget {
             ),
             child: ClipRSuperellipse(
               borderRadius: AppRadius.md,
-              child: AnimatedInkWell(
-                onTap: onTap,
-                customBorder: AppShape.md,
-                child: SizedBox(
-                  height: 48,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 14),
-                    child: spacer == null
-                        ? Padding(
-                            padding: EdgeInsets.only(
-                              left: hasChildren && onToggleCollapse != null
-                                  ? 4
-                                  : 12,
-                            ),
-                            child: Row(
-                              children: [
-                                if (hasChildren && onToggleCollapse != null)
-                                  _buildCollapseToggle(
-                                    context,
-                                    l10n,
-                                    foreground,
-                                  ),
-                                ChannelIcon(
-                                  iconId: channel.iconId,
-                                  color: foreground,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.texts.bodyMedium?.copyWith(
-                                      fontSize: 14,
-                                      color: selected
-                                          ? scheme.onPrimaryContainer
-                                          : scheme.onSurfaceVariant,
-                                      fontWeight: selected
-                                          ? FontWeight.w500
-                                          : FontWeight.w400,
-                                    ),
-                                  ),
-                                ),
-                                if (channel.passwordProtected == true)
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 6),
-                                    child: Icon(
-                                      Icons.lock_rounded,
-                                      size: IconSizes.small,
-                                      color: foreground,
-                                      semanticLabel:
-                                          l10n.channelPasswordProtected,
-                                    ),
-                                  ),
-                                if (unreadCount > 0)
-                                  _buildUnreadPill(context, l10n),
-                              ],
-                            ),
-                          )
-                        : (hasChildren && onToggleCollapse != null) ||
-                              unreadCount > 0
-                        ? Row(
-                            children: [
-                              if (hasChildren && onToggleCollapse != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 4),
-                                  child: _buildCollapseToggle(
-                                    context,
-                                    l10n,
-                                    foreground,
-                                  ),
-                                ),
-                              Expanded(child: _spacerBody(context, foreground)),
-                              if (unreadCount > 0)
-                                _buildUnreadPill(context, l10n),
-                            ],
-                          )
-                        : _spacerBody(context, foreground),
-                  ),
-                ),
-              ),
+              child: showToggle
+                  ? Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: _buildCollapseToggle(
+                            context,
+                            l10n,
+                            foreground,
+                          ),
+                        ),
+                        Expanded(child: mainRow),
+                      ],
+                    )
+                  : mainRow,
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -866,11 +836,29 @@ class _MemberTile extends ConsumerWidget {
       onSurface: true,
     );
 
+    final memberLabels = <String>[
+      client.nickname,
+      if (speaking) l10n.memberSpeaking,
+      if (isAi)
+        l10n.clientTypeAiAssistant
+      else if (client.clientType == ClientType.bot)
+        l10n.clientTypeBot
+      else if (client.clientType == ClientType.flSpeak)
+        l10n.clientTypeFlSpeak,
+      ...describeMemberStatusFlags(
+        l10n,
+        client: client,
+        sharingScreen: sharingScreen,
+        locallyMuted: locallyMuted,
+      ),
+    ];
+
     return Padding(
       padding: EdgeInsets.only(left: 32.0 + (depth - 1) * 16.0, right: 6),
       child: ClientActionsButton(
         client: client,
         compactMenuOnTap: compactMenuOnTap,
+        radioSemanticLabel: compactMenuOnTap ? null : memberLabels.join(', '),
         onShowDetails: onShowDetails,
         onDirectChat: onDirectChat,
         onWatchStream: onWatchStream,
@@ -1028,11 +1016,19 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
       },
     );
 
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: SurfaceCard(
-        shape: AppShape.md,
-        clip: true,
+    final useGlass = LiquidGlassScope.of(context);
+    final prismScheme = context.prismScheme;
+    final floatingLevel = floatingSurfaceLevelFor(prismScheme);
+    final ribbonFill = useGlass
+        ? scheme.surfaceContainerLowest.withValues(
+            alpha: context.isDark ? 0.42 : 0.45,
+          )
+        : surfaceColorFor(floatingLevel.next, prismScheme);
+
+    final cardBody = ClipRSuperellipse(
+      borderRadius: AppRadius.xl,
+      child: SurfaceScope(
+        level: floatingLevel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1125,10 +1121,8 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
                   Expanded(
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.28),
-                        shape: RoundedSuperellipseBorder(
-                          borderRadius: Radii.mediumAll,
-                        ),
+                        color: ribbonFill,
+                        shape: AppShape.full,
                       ),
                       child: const SizedBox(
                         height: 40,
@@ -1170,6 +1164,123 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
         ),
       ),
     );
+
+    final Widget floatingCard = useGlass
+        ? LiquidGlass(
+            style: glassPillStyleOf(context),
+            borderRadius: AppRadius.xl,
+            shadows: dockShadowsOf(context),
+            child: cardBody,
+          )
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: surfaceColorFor(floatingLevel, prismScheme),
+              shape: AppShape.xl,
+              shadows: dockShadowsOf(context),
+            ),
+            child: cardBody,
+          );
+
+    return Padding(padding: const EdgeInsets.all(8), child: floatingCard);
+  }
+}
+
+/// 将用户状态卡悬浮在频道树底部，并按实测高度补足列表底部滚动留白。
+class _FloatingFooterHost extends StatefulWidget {
+  const _FloatingFooterHost({required this.treeBuilder, required this.footer});
+
+  final Widget Function(double footerInset) treeBuilder;
+  final Widget footer;
+
+  @override
+  State<_FloatingFooterHost> createState() => _FloatingFooterHostState();
+}
+
+class _FloatingFooterHostState extends State<_FloatingFooterHost> {
+  double _footerHeight = 0;
+
+  void _handleHeightChanged(double height) {
+    if (!mounted || (_footerHeight - height).abs() <= 0.5) {
+      return;
+    }
+    setState(() => _footerHeight = height);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: widget.treeBuilder(_footerHeight)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _MeasureFooterHeight(
+            onHeightChanged: _handleHeightChanged,
+            child: widget.footer,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MeasureFooterHeight extends SingleChildRenderObjectWidget {
+  const _MeasureFooterHeight({
+    required this.onHeightChanged,
+    required super.child,
+  });
+
+  final ValueChanged<double> onHeightChanged;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureFooterHeight(onHeightChanged);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMeasureFooterHeight renderObject,
+  ) {
+    renderObject.onHeightChanged = onHeightChanged;
+  }
+}
+
+class _RenderMeasureFooterHeight extends RenderProxyBox {
+  _RenderMeasureFooterHeight(this.onHeightChanged);
+
+  ValueChanged<double> onHeightChanged;
+  double? _lastHeight;
+  bool _scheduled = false;
+
+  @override
+  void detach() {
+    _scheduled = false;
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (_lastHeight != null && (height - _lastHeight!).abs() <= 0.5) {
+      return;
+    }
+    _lastHeight = height;
+    if (_scheduled) {
+      return;
+    }
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!attached) {
+        return;
+      }
+      final current = _lastHeight;
+      if (current != null) {
+        onHeightChanged(current);
+      }
+    });
   }
 }
 
@@ -1292,40 +1403,36 @@ class _IconToggle extends StatelessWidget {
     final scheme = context.scheme;
     final activeBackground = activeContainer ?? scheme.errorContainer;
     final activeForeground = activeOnContainer ?? scheme.onErrorContainer;
-    return Semantics(
-      label: label,
-      button: true,
-      toggled: active,
-      child: IconButton(
-        onPressed: onTap,
-        isSelected: active,
-        style: ButtonStyle.from(
-          backgroundColor: active ? activeBackground : Colors.transparent,
-          foregroundColor: active ? activeForeground : scheme.onSurfaceVariant,
-          shape: AppShape.circle,
-          minimumSize: const Size(36, 36),
-          maximumSize: const Size(36, 36),
-          padding: EdgeInsets.zero,
+    return IconButton(
+      onPressed: onTap,
+      isSelected: active,
+      semanticLabel: label,
+      style: ButtonStyle.from(
+        backgroundColor: active ? activeBackground : Colors.transparent,
+        foregroundColor: active ? activeForeground : scheme.onSurfaceVariant,
+        shape: AppShape.circle,
+        minimumSize: const Size(36, 36),
+        maximumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+      ),
+      icon: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : Motion.effectsFast,
+        switchInCurve: Motion.effectsFastCurve,
+        switchOutCurve: Motion.effectsFastCurve.flipped,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: animation.drive(Tween(begin: 0.8, end: 1.0)),
+            child: child,
+          ),
         ),
-        icon: AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : Motion.effectsFast,
-          switchInCurve: Motion.effectsFastCurve,
-          switchOutCurve: Motion.effectsFastCurve.flipped,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: animation.drive(Tween(begin: 0.8, end: 1.0)),
-              child: child,
-            ),
-          ),
-          child: Icon(
-            icon,
-            key: ValueKey(icon),
-            size: IconSizes.toolbar,
-            color: active ? activeForeground : scheme.onSurfaceVariant,
-          ),
+        child: Icon(
+          icon,
+          key: ValueKey(icon),
+          size: IconSizes.toolbar,
+          color: active ? activeForeground : scheme.onSurfaceVariant,
         ),
       ),
     );

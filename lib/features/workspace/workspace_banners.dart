@@ -1,112 +1,5 @@
 part of 'workspace_page.dart';
 
-class _ChannelHeader extends StatelessWidget {
-  const _ChannelHeader({
-    required this.channel,
-    required this.tab,
-    required this.detailsTarget,
-    required this.detailsGlyph,
-    required this.onTabSelected,
-    this.chatSearchOpen = false,
-    this.onToggleChatSearch,
-  });
-
-  final ChannelView? channel;
-  final WorkspaceMainTab tab;
-  final DetailsTarget? detailsTarget;
-  final Glyph detailsGlyph;
-  final ValueChanged<WorkspaceMainTab> onTabSelected;
-  final bool chatSearchOpen;
-  final VoidCallback? onToggleChatSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final hasChannel = channel != null;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: dividerColorOf(context))),
-      ),
-      child: SafeArea(
-        bottom: false,
-        left: false,
-        child: SizedBox(
-          height: Sizes.header,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: WindowDragRegion(
-                    child: Semantics(
-                      header: true,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _WorkspaceHeaderTitle(
-                          channel: channel,
-                          tab: tab,
-                          detailsTarget: detailsTarget,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (hasChannel) ...[
-                  if (tab == WorkspaceMainTab.chat &&
-                      onToggleChatSearch != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: onToggleChatSearch,
-                      isSelected: chatSearchOpen,
-                      icon: Icon(
-                        Icons.search_rounded,
-                        size: IconSizes.toolbar,
-                        semanticLabel: l10n.chatSearchMessages,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 184,
-                    child: GlyphSegmentedControl<WorkspaceMainTab>(
-                      segments: [
-                        GlyphSegment(
-                          value: WorkspaceMainTab.chat,
-                          glyph: AppGlyphs.chat,
-                          label: l10n.chatTabMessages,
-                        ),
-                        GlyphSegment(
-                          value: WorkspaceMainTab.media,
-                          glyph: AppGlyphs.photos,
-                          label: l10n.chatTabMedia,
-                        ),
-                        GlyphSegment(
-                          value: WorkspaceMainTab.files,
-                          glyph: AppGlyphs.folder,
-                          label: l10n.chatTabFiles,
-                        ),
-                        GlyphSegment(
-                          value: WorkspaceMainTab.details,
-                          glyph: detailsGlyph,
-                          label: l10n.chatTabDetails,
-                        ),
-                      ],
-                      value: tab,
-                      onChanged: onTabSelected,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 工作区顶栏标题：消息/媒体视图跟随当前聊天范围（服务器、频道、私聊），
 /// 详情视图跟随目标成员或频道，文件视图固定归属当前频道。
 class _WorkspaceHeaderTitle extends ConsumerStatefulWidget {
@@ -128,9 +21,55 @@ class _WorkspaceHeaderTitle extends ConsumerStatefulWidget {
 }
 
 class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
+  final _buttonKey = GlobalKey();
+  final _leadingKey = GlobalKey();
   String? _lastDirectUid;
   String? _lastDirectName;
   bool _lastDirectIsAi = false;
+
+  Rect? _rectInNavigator(BuildContext context, RenderObject? renderObject) {
+    if (renderObject is! RenderBox ||
+        !renderObject.attached ||
+        !renderObject.hasSize) {
+      return null;
+    }
+    final navigatorBox =
+        sheetNavigatorOf(context).context.findRenderObject() as RenderBox?;
+    final origin = renderObject.localToGlobal(
+      Offset.zero,
+      ancestor: navigatorBox,
+    );
+    return origin & renderObject.size;
+  }
+
+  void _openScopePopover(BuildContext context) {
+    final avoid = _rectInNavigator(
+      context,
+      _buttonKey.currentContext?.findRenderObject(),
+    );
+    final capturedThemes = InheritedTheme.capture(
+      from: context,
+      to: sheetNavigatorOf(context).context,
+    );
+    sheetNavigatorOf(context).push(
+      AnchoredPopupRoute<void>(
+        barrierLabel: UiLocalizations.of(context).close,
+        placement: PopupPlacement.belowPoint,
+        elevated: ElevatedSurfaceTheme.isIn(context),
+        anchorOf: () => _rectInNavigator(
+          context,
+          _leadingKey.currentContext?.findRenderObject() ??
+              _buttonKey.currentContext?.findRenderObject(),
+        ),
+        avoid: avoid,
+        builder: (popupContext) => capturedThemes.wrap(
+          _ChatScopePopoverCard(
+            onClose: () => Navigator.of(popupContext).pop(),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +79,8 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
         widget.compact ||
         widget.tab == WorkspaceMainTab.chat ||
         widget.tab == WorkspaceMainTab.media;
+    final isScopeSwitcher =
+        !widget.compact && widget.channel != null && followsChatScope;
 
     final (
       :chatScope,
@@ -147,9 +88,12 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
       :directRecipientName,
       :directRecipientIsAi,
       :fallbackDirectName,
+      :hasUnread,
     ) = followsChatScope
         ? ref.watch(
             sessionViewProvider.select((view) {
+              final hasUnread =
+                  view.unreadScopes.isNotEmpty || view.unreadPeers.isNotEmpty;
               if (view.chatScope != ChatScope.direct) {
                 return (
                   chatScope: view.chatScope,
@@ -157,6 +101,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
                   directRecipientName: null,
                   directRecipientIsAi: false,
                   fallbackDirectName: null,
+                  hasUnread: hasUnread,
                 );
               }
               final recipient = view.directRecipient;
@@ -167,6 +112,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
                   directRecipientName: recipient.nickname,
                   directRecipientIsAi: isTsClawClient(recipient),
                   fallbackDirectName: null,
+                  hasUnread: hasUnread,
                 );
               }
               final uid = view.directRecipientUid;
@@ -189,6 +135,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
                 directRecipientName: null,
                 directRecipientIsAi: false,
                 fallbackDirectName: fromHistory,
+                hasUnread: hasUnread,
               );
             }),
           )
@@ -198,6 +145,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
             directRecipientName: null,
             directRecipientIsAi: false,
             fallbackDirectName: null,
+            hasUnread: false,
           );
 
     if (followsChatScope && chatScope == ChatScope.direct) {
@@ -217,6 +165,7 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
     final detailsTarget = widget.detailsTarget;
     final String title;
     Widget? leading;
+    var showAiBadge = false;
 
     if (!widget.compact &&
         widget.tab == WorkspaceMainTab.details &&
@@ -235,22 +184,40 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
       switch (chatScope) {
         case ChatScope.server:
           title = l10n.chatServerTitle;
-          leading = Icon(
-            Icons.public_rounded,
-            size: IconSizes.medium,
+          leading = GlyphIcon(
+            AppGlyphs.globe,
+            size: isScopeSwitcher ? 22 : IconSizes.medium,
             color: scheme.onSurfaceVariant,
           );
         case ChatScope.channel:
           title = channelDisplayName(channel);
+          if (isScopeSwitcher) {
+            leading = GlyphIcon(
+              AppGlyphs.chat,
+              size: 22,
+              color: scheme.onSurfaceVariant,
+            );
+          }
         case ChatScope.direct:
           title = _lastDirectName ?? l10n.chatScopeDirect;
-          leading = _lastDirectIsAi
-              ? const AiClientBadge(size: IconSizes.medium)
-              : GlyphIcon(
-                  AppGlyphs.person,
-                  size: IconSizes.medium,
-                  color: scheme.onSurfaceVariant,
-                );
+          showAiBadge = _lastDirectIsAi;
+          leading = isScopeSwitcher
+              ? SessionMemberAvatar(
+                  uid: _lastDirectUid ?? '',
+                  nickname: title,
+                  size: ChatScopeList.avatarSize,
+                  aiAura: _lastDirectIsAi,
+                )
+              : (_lastDirectIsAi
+                    ? const AiClientBadge(size: IconSizes.medium)
+                    : GlyphIcon(
+                        AppGlyphs.person,
+                        size: IconSizes.medium,
+                        color: scheme.onSurfaceVariant,
+                      ));
+          if (!isScopeSwitcher) {
+            showAiBadge = false;
+          }
       }
     } else {
       title = channelDisplayName(channel);
@@ -269,16 +236,164 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
             ),
     );
 
-    if (leading == null) {
-      return text;
+    if (!isScopeSwitcher) {
+      if (leading == null) {
+        return text;
+      }
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(child: leading),
+          const SizedBox(width: 8),
+          Flexible(child: text),
+        ],
+      );
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(child: leading),
-        const SizedBox(width: 8),
-        Flexible(child: text),
-      ],
+
+    final badgedLeading = KeyedSubtree(
+      key: _leadingKey,
+      child: UnreadDotBadge(
+        visible: hasUnread,
+        ringColor: context.pageColor,
+        child: leading!,
+      ),
+    );
+
+    return PressSurface(
+      key: _buttonKey,
+      fill: Colors.transparent,
+      shape: AppShape.full,
+      look: PressLook.tint,
+      onPressed: () => _openScopePopover(context),
+      child: Semantics(
+        label: hasUnread
+            ? '$title, ${l10n.chatScopeUnread}'
+            : '$title, ${l10n.chatScopeTitle}',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: infoSectionContentGap,
+            vertical: listHeaderGap,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: badgedLeading),
+              const SizedBox(width: 8),
+              Flexible(child: ExcludeSemantics(child: text)),
+              if (showAiBadge) ...[
+                const SizedBox(width: 4),
+                const ExcludeSemantics(
+                  child: AiClientBadge(size: IconSizes.state),
+                ),
+              ],
+              const SizedBox(width: 4),
+              ExcludeSemantics(
+                child: GlyphIcon(
+                  Glyphs.chevronDown,
+                  size: IconSizes.small,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatScopePopoverCard extends ConsumerWidget {
+  const _ChatScopePopoverCard({required this.onClose});
+
+  static const double _minWidth = 240.0;
+  static const double _maxWidth = 280.0;
+  static const double _maxListHeight = 280.0;
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (
+      :scope,
+      :clients,
+      :selfClientId,
+      :selectedRecipientUid,
+      :selectedRecipientId,
+      :unreadScopes,
+      :unreadPeers,
+    ) = ref.watch(
+      sessionViewProvider.select(
+        (view) => (
+          scope: view.chatScope,
+          clients: view.clients,
+          selfClientId: view.selfClientId,
+          selectedRecipientUid: view.directRecipientUid,
+          selectedRecipientId: view.directRecipientId,
+          unreadScopes: view.unreadScopes,
+          unreadPeers: view.unreadPeers,
+        ),
+      ),
+    );
+    final recipients = clients
+        .where((peer) => peer.id != selfClientId && peer.uid.isNotEmpty)
+        .toList(growable: false);
+    final controller = ref.read(sessionViewProvider.notifier);
+    final prismScheme = context.prismScheme;
+    final floatingLevel = floatingSurfaceLevelFor(prismScheme);
+    final useGlass = LiquidGlassScope.of(context);
+
+    final content = SurfaceScope(
+      level: floatingLevel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: _minWidth,
+            maxWidth: _maxWidth,
+            maxHeight: _maxListHeight,
+          ),
+          child: ChatScopeList(
+            scope: scope,
+            recipients: recipients,
+            selectedRecipientUid: selectedRecipientUid,
+            selectedRecipientId: selectedRecipientId,
+            unreadScopes: unreadScopes,
+            unreadPeers: unreadPeers,
+            padding: const EdgeInsets.all(infoSectionContentGap),
+            peerAvatarBuilder: (peer) => SessionMemberAvatar(
+              uid: peer.uid,
+              nickname: peer.nickname,
+              size: ChatScopeList.avatarSize,
+              aiAura: isTsClawClient(peer),
+            ),
+            onScopeSelected: (next) {
+              onClose();
+              controller.selectChatScope(next);
+            },
+            onRecipientSelected: (peer) {
+              onClose();
+              controller.selectDirectRecipient(peer.uid, clientId: peer.id);
+            },
+          ),
+        ),
+      ),
+    );
+
+    if (useGlass) {
+      return LiquidGlass(
+        style: glassMenuStyleOf(context),
+        borderRadius: AppRadius.xl,
+        shadows: menuShadowsOf(context),
+        child: content,
+      );
+    }
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: surfaceColorFor(floatingLevel, prismScheme),
+        shape: AppShape.xl,
+        shadows: menuShadowsOf(context),
+      ),
+      child: content,
     );
   }
 }

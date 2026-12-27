@@ -176,7 +176,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -184,6 +184,7 @@ dependencies = [
  "df3-weights",
  "flate2",
  "num-complex",
+ "parking_lot",
  "realfft",
  "rusty-opus",
  "symphonia",
@@ -759,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "df3-weights"
-version = "0.1.25"
+version = "0.2.0"
 
 [[package]]
 name = "digest"
@@ -1012,12 +1013,13 @@ checksum = "8ce81f49ae8a0482e4c55ea62ebbd7e5a686af544c00b9d090bba3ff9be97b3d"
 
 [[package]]
 name = "flspeak_ffi"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "audio",
  "flutter_rust_bridge",
  "jni",
  "ndk-context",
+ "parking_lot",
  "proto",
  "serde",
  "serde_json",
@@ -2685,10 +2687,11 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "hickory-resolver 0.24.4",
+ "parking_lot",
  "server",
  "thiserror 2.0.21",
  "tokio",
@@ -3294,7 +3297,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -3302,13 +3305,14 @@ dependencies = [
 
 [[package]]
 name = "session"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "audio",
  "base64 0.22.1",
  "futures-core",
  "image",
+ "parking_lot",
  "proto",
  "pulldown-cmark",
  "rand 0.10.3",
@@ -4252,9 +4256,9 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tsclient-rs"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30db7f5529df0b7100588ff3d83816201cfa6093f52733a9989f1584b05169e0"
+checksum = "dbcdeba1550e263227d6421dae006bc12abf2e830c9f908d16b1c32a3bfdac26"
 dependencies = [
  "aes",
  "async-trait",
@@ -4266,12 +4270,14 @@ dependencies = [
  "curve25519-dalek",
  "der",
  "ed25519-dalek",
+ "futures-core",
  "hickory-resolver 0.26.3",
  "hkdf",
  "hmac",
  "md-5",
  "num-bigint",
  "p256",
+ "parking_lot",
  "rand 0.8.8",
  "reqwest",
  "rsa",

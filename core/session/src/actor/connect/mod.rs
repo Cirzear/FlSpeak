@@ -200,7 +200,7 @@ impl ReconnectState {
     pub(super) fn on_connect_failed(&mut self, err: &tsclient_rs::Error) -> bool {
         self.consecutive_timeouts = 0;
         let retry = !err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid)
-            && tsclient_rs::default_should_retry(err);
+            && tsclient_rs::default_client_should_retry(err);
         if !retry {
             self.auto_reconnect = false;
         }
@@ -619,15 +619,16 @@ impl Actor {
                     if need_fetch && let Ok(fetched) = client.get_server_info().await {
                         info = Some(fetched);
                     }
-                    let icon_id = info.as_ref().and_then(|i| i.icon_id);
-                    if !reconnecting && let Some(info) = info.as_ref() {
-                        welcome_message = Self::build_welcome_message(
-                            &profile,
-                            &info.welcome_message,
-                            now_millis(),
-                        );
+                    if let Some(info) = info.as_ref() {
+                        if !reconnecting {
+                            welcome_message = Self::build_welcome_message(
+                                &profile,
+                                &info.welcome_message,
+                                now_millis(),
+                            );
+                        }
+                        self.sync_server_icon(profile.id.clone(), info.icon_id);
                     }
-                    self.sync_server_icon(profile.id.clone(), icon_id);
                 }
                 self.open_protocol_connected(client_id, self.self_channel_id);
                 self.start_voice();

@@ -22,8 +22,7 @@ mixin _SettingsSoundCuesSubpageMixin on _SettingsPageStateBase {
       final customCueIds = <String>{
         for (final entry in soundCues.customFiles) entry.cueId,
       };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsSoundCues,
@@ -33,6 +32,7 @@ mixin _SettingsSoundCuesSubpageMixin on _SettingsPageStateBase {
                 icon: Icons.notifications_active_outlined,
                 title: l10n.settingsSoundCuesEnabled,
                 trailing: Switch(
+                  semanticLabel: l10n.settingsSoundCuesEnabled,
                   value: soundCues.enabled,
                   onChanged: (enabled) =>
                       _updateSoundCuesEnabled(ref, soundCues, enabled: enabled),
@@ -93,21 +93,35 @@ mixin _SettingsSoundCuesSubpageMixin on _SettingsPageStateBase {
     required bool hasCustom,
   }) {
     final enabled = _isGroupEnabled(soundCues.events, group);
+    final label = _soundCueGroupLabel(l10n, group);
     return SettingsTile(
       key: ValueKey('settings-sound-cue-group-${group.name}'),
       icon: _soundCueGroupIcon(group),
-      title: _soundCueGroupLabel(l10n, group),
+      title: label,
       subtitle: hasCustom ? l10n.settingsSoundCueCustom : null,
-      trailing: Switch(
-        value: enabled,
-        onChanged: (next) => _toggleSoundCueGroup(ref, soundCues, group, next),
-      ),
-      onTap: () => unawaited(
-        showAppModal<void>(
-          context,
-          title: _soundCueGroupLabel(l10n, group),
-          builder: (_) => _SoundCueGroupModal(group: group),
-        ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          IconButton(
+            key: ValueKey('settings-sound-cue-group-${group.name}-open'),
+            semanticLabel: label,
+            onPressed: () => unawaited(
+              showAppModal<void>(
+                context,
+                title: label,
+                builder: (_) => _SoundCueGroupModal(group: group),
+              ),
+            ),
+            icon: const Icon(Icons.tune_rounded, size: IconSizes.medium),
+          ),
+          Switch(
+            semanticLabel: label,
+            value: enabled,
+            onChanged: (next) =>
+                _toggleSoundCueGroup(ref, soundCues, group, next),
+          ),
+        ],
       ),
     );
   }
