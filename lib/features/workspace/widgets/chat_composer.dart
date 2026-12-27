@@ -574,6 +574,7 @@ class _ScopeButton extends StatelessWidget {
     required this.enabled,
     required this.unreadScopes,
     required this.unreadPeers,
+    this.ringColor,
     this.selectedRecipient,
     this.onRecipientSelected,
     this.peerAvatarBuilder,
@@ -588,6 +589,7 @@ class _ScopeButton extends StatelessWidget {
   final bool enabled;
   final Set<ChatScope> unreadScopes;
   final Set<String> unreadPeers;
+  final Color? ringColor;
   final Widget Function(ClientView peer)? peerAvatarBuilder;
 
   bool get _hasUnread => unreadScopes.isNotEmpty || unreadPeers.isNotEmpty;
@@ -670,10 +672,9 @@ class _ScopeButton extends StatelessWidget {
                 ),
               );
             },
-      icon: Badge(
-        isLabelVisible: _hasUnread,
-        smallSize: 8,
-        backgroundColor: scheme.error,
+      icon: UnreadDotBadge(
+        visible: _hasUnread,
+        ringColor: ringColor ?? context.raisedSurfaceColor,
         child: Icon(
           switch (scope) {
             ChatScope.server => Icons.public_rounded,

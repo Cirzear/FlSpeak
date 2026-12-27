@@ -435,7 +435,6 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
                   spacer?.align,
                   spacer?.text,
                   scheme.primary,
-                  scheme.onPrimary,
                   scheme.primaryContainer,
                   scheme.onPrimaryContainer,
                   scheme.onSurfaceVariant,
@@ -563,34 +562,14 @@ class _ChannelTile extends StatelessWidget {
     );
   }
 
-  Widget _buildUnreadPill(BuildContext context, AppLocalizations l10n) {
+  Widget _buildUnreadDot(BuildContext context, AppLocalizations l10n) {
     final scheme = context.scheme;
-    final label = unreadCount > 99 ? '99+' : '$unreadCount';
-    return Semantics(
-      container: true,
-      label: l10n.channelUnreadCount(unreadCount),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 6),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: selected ? scheme.onPrimaryContainer : scheme.primary,
-            shape: AppShape.full,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: context.texts.labelSmall?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: selected ? scheme.primaryContainer : scheme.onPrimary,
-                fontFeatures: tabularFigures,
-              ),
-            ),
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: UnreadDot(
+        size: 7,
+        color: selected ? scheme.onPrimaryContainer : scheme.primary,
+        semanticLabel: l10n.channelUnreadCount(unreadCount),
       ),
     );
   }
@@ -678,14 +657,14 @@ class _ChannelTile extends StatelessWidget {
                                 semanticLabel: l10n.channelPasswordProtected,
                               ),
                             ),
-                          if (unreadCount > 0) _buildUnreadPill(context, l10n),
+                          if (unreadCount > 0) _buildUnreadDot(context, l10n),
                         ],
                       )
                     : unreadCount > 0
                     ? Row(
                         children: [
                           Expanded(child: _spacerBody(context, foreground)),
-                          _buildUnreadPill(context, l10n),
+                          _buildUnreadDot(context, l10n),
                         ],
                       )
                     : _spacerBody(context, foreground),

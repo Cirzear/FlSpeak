@@ -101,6 +101,14 @@ class _CompactWorkspaceBottomBarState
     _switchToTextInput();
   }
 
+  Color _slotSurfaceColor(BuildContext context, {required bool floating}) =>
+      floating
+      ? surfaceColorFor(
+          floatingSurfaceLevelFor(context.prismScheme),
+          context.prismScheme,
+        )
+      : context.raisedSurfaceColor;
+
   Widget _buildSlotSurface(
     BuildContext context, {
     required bool floating,
@@ -110,14 +118,7 @@ class _CompactWorkspaceBottomBarState
     required Widget child,
   }) {
     final glass = floating && LiquidGlassScope.of(context);
-    final fill =
-        color ??
-        (floating
-            ? surfaceColorFor(
-                floatingSurfaceLevelFor(context.prismScheme),
-                context.prismScheme,
-              )
-            : context.raisedSurfaceColor);
+    final fill = color ?? _slotSurfaceColor(context, floating: floating);
     if (glass && color == null) {
       return LiquidGlass(
         style: glassPillStyleOf(context),
@@ -272,6 +273,7 @@ class _CompactWorkspaceBottomBarState
                 selectedRecipient: widget.selectedRecipient,
                 unreadScopes: widget.unreadScopes,
                 unreadPeers: widget.unreadPeers,
+                ringColor: _slotSurfaceColor(context, floating: floating),
                 enabled: !widget.sending && !widget.busy,
                 peerAvatarBuilder: (peer) => SessionMemberAvatar(
                   uid: peer.uid,
@@ -438,14 +440,15 @@ class _CompactWorkspaceBottomBarState
           minimumSize: const Size.square(_slotHeight),
           padding: EdgeInsets.zero,
         ),
-        icon: Badge(
-          isLabelVisible: _hasUnread,
-          smallSize: 8,
-          backgroundColor: scheme.error,
+        icon: UnreadDotBadge(
+          visible: _hasUnread,
+          ringColor: _slotSurfaceColor(context, floating: floating),
           child: Icon(
             Icons.keyboard_alt_outlined,
             size: IconSizes.toolbar,
-            semanticLabel: l10n.chatSwitchToText,
+            semanticLabel: _hasUnread
+                ? '${l10n.chatSwitchToText}, ${l10n.chatUnread}'
+                : l10n.chatSwitchToText,
           ),
         ),
       ),

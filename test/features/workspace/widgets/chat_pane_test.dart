@@ -31,6 +31,7 @@ import 'package:flspeak/features/workspace/widgets/chat_scope_picker.dart';
 import 'package:flspeak/features/workspace/widgets/member_avatar.dart';
 import 'package:flspeak/features/workspace/widgets/message_content.dart';
 import 'package:flspeak/widgets/ai_aura.dart';
+import 'package:flspeak/widgets/monogram.dart';
 import 'package:flspeak/widgets/prism.dart';
 import 'package:flspeak/widgets/progress_ring.dart';
 import 'package:flspeak/widgets/scaffold/scaffold.dart' as app_scaffold;
@@ -530,17 +531,20 @@ void main() {
         ),
       );
 
-      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+      final badge = tester.widget<UnreadDotBadge>(find.byType(UnreadDotBadge));
+      expect(badge.visible, isTrue);
       await tester.tap(find.byIcon(Icons.chat_bubble_rounded));
       await tester.pumpAndSettle();
-      // 服务器行与私聊成员行各一个未读红点。
-      expect(
-        find.descendant(
-          of: find.byType(ChatScopeList),
-          matching: find.byIcon(Icons.circle),
-        ),
-        findsNWidgets(2),
+      // 服务器行与私聊成员行各一个主题主色未读圆点。
+      final scopeDots = find.descendant(
+        of: find.byType(ChatScopeList),
+        matching: find.byType(UnreadDot),
       );
+      expect(scopeDots, findsNWidgets(2));
+      final lightScheme = buildAppTheme(Brightness.light).colorScheme;
+      for (final dot in tester.widgetList<UnreadDot>(scopeDots)) {
+        expect(dot.color, lightScheme.primary);
+      }
     },
   );
 

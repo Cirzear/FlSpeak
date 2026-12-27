@@ -207,10 +207,9 @@ class _ScopePickerRow extends StatelessWidget {
               ),
               if (unread) ...[
                 const SizedBox(width: 8),
-                Icon(
-                  Icons.circle,
-                  size: 8,
-                  color: scheme.error,
+                UnreadDot(
+                  size: 7,
+                  color: selected ? scheme.onPrimaryContainer : scheme.primary,
                   semanticLabel: l10n.chatUnread,
                 ),
               ],

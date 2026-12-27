@@ -252,11 +252,10 @@ class _WorkspaceHeaderTitleState extends ConsumerState<_WorkspaceHeaderTitle> {
 
     final badgedLeading = KeyedSubtree(
       key: _leadingKey,
-      child: Badge(
-        isLabelVisible: hasUnread,
-        smallSize: 8,
-        backgroundColor: scheme.error,
-        child: leading,
+      child: UnreadDotBadge(
+        visible: hasUnread,
+        ringColor: context.pageColor,
+        child: leading!,
       ),
     );
 

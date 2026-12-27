@@ -1710,30 +1710,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('4'), findsNothing);
       expect(find.bySemanticsLabel(_zh.channelUnreadCount(4)), findsOneWidget);
-      expect(find.text('99+'), findsOneWidget);
+      expect(find.text('99+'), findsNothing);
       expect(
         find.bySemanticsLabel(_zh.channelUnreadCount(120)),
         findsOneWidget,
       );
+      expect(find.byType(UnreadDot), findsNWidgets(2));
       expect(find.byType(Tooltip), findsNothing);
+      final lightScheme = buildAppTheme(Brightness.light).colorScheme;
+      final dotDecoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: find.bySemanticsLabel(_zh.channelUnreadCount(4)),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(dotDecoration.color, lightScheme.primary);
 
       // Collapse Parent: Child unread (4) aggregates onto Parent.
       await tester.tap(find.bySemanticsLabel(_zh.channelCollapse));
       await tester.pumpAndSettle();
       expect(find.text('Child'), findsNothing);
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('4'), findsNothing);
       expect(find.bySemanticsLabel(_zh.channelUnreadCount(4)), findsOneWidget);
+      expect(find.byType(UnreadDot), findsNWidgets(2));
 
-      // Opening HugeUnread clears its unread badge.
+      // Opening HugeUnread clears its unread dot.
       await tester.tap(find.text('HugeUnread'));
       await tester.pumpAndSettle();
       expect(
         container.read(sessionViewProvider).unreadChannelCounts.containsKey(3),
         isFalse,
       );
-      expect(find.text('99+'), findsNothing);
+      expect(find.bySemanticsLabel(_zh.channelUnreadCount(120)), findsNothing);
+      expect(find.byType(UnreadDot), findsOneWidget);
     },
   );
 
@@ -1938,7 +1955,7 @@ void main() {
       );
       final leadingFinder = find.descendant(
         of: buttonFinder,
-        matching: find.byType(Badge),
+        matching: find.byType(UnreadDotBadge),
       );
 
       expect(

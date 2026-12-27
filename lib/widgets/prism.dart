@@ -32,6 +32,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import '../core/preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'monogram.dart' show UnreadDotBadge;
 
 export 'package:prism_ui/prism_ui.dart'
     show
@@ -1236,6 +1237,8 @@ String? _extractSemanticLabel(Widget widget) {
       return value != null && value.isNotEmpty ? value : null;
     case Badge(:final child):
       return child == null ? null : _extractSemanticLabel(child);
+    case UnreadDotBadge(:final child):
+      return _extractSemanticLabel(child);
     case AnimatedSwitcher(:final child):
       return child == null ? null : _extractSemanticLabel(child);
     case FittedBox(:final child):

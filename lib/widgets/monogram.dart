@@ -442,3 +442,93 @@ class StatusDot extends StatelessWidget {
     );
   }
 }
+
+/// 未读消息纯圆点提示，默认使用主题主色。
+class UnreadDot extends StatelessWidget {
+  const UnreadDot({
+    this.size = 7,
+    this.color,
+    this.ringColor,
+    this.ringWidth = 0,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final double size;
+  final Color? color;
+  final Color? ringColor;
+  final double ringWidth;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color ?? context.scheme.primary,
+        shape: BoxShape.circle,
+        border: ringColor != null && ringWidth > 0
+            ? Border.all(
+                color: ringColor!,
+                width: ringWidth,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : null,
+      ),
+      child: SizedBox.square(dimension: size),
+    );
+    if (semanticLabel == null) {
+      return ExcludeSemantics(child: dot);
+    }
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: dot,
+    );
+  }
+}
+
+/// 独立头像或图标槽位右上角的未读圆点角标。
+class UnreadDotBadge extends StatelessWidget {
+  const UnreadDotBadge({
+    required this.visible,
+    required this.ringColor,
+    required this.child,
+    this.size = 8,
+    this.ringWidth = 1.5,
+    this.top = -2,
+    this.right = -2,
+    this.color,
+    super.key,
+  });
+
+  final bool visible;
+  final Color ringColor;
+  final Widget child;
+  final double size;
+  final double ringWidth;
+  final double top;
+  final double right;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        if (visible)
+          Positioned(
+            right: right,
+            top: top,
+            child: UnreadDot(
+              size: size,
+              color: color,
+              ringColor: ringColor,
+              ringWidth: ringWidth,
+            ),
+          ),
+      ],
+    );
+  }
+}
