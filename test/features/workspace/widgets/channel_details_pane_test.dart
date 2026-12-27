@@ -182,11 +182,13 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            locale: Locale('zh'),
+          child: MaterialApp(
+            locale: const Locale('zh'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: WorkspacePage()),
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const Scaffold(body: WorkspacePage()),
           ),
         ),
       );
@@ -243,11 +245,13 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            locale: Locale('zh'),
+          child: MaterialApp(
+            locale: const Locale('zh'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: WorkspacePage()),
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const Scaffold(body: WorkspacePage()),
           ),
         ),
       );
