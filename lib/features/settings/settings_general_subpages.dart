@@ -106,8 +106,7 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
     builder: (context, ref, _) {
       final hotkeys = ref.watch(preferencesProvider.select((p) => p.hotkeys));
       final hotkeyStatuses = ref.watch(hotkeyStatusesProvider);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsHotkeysSection,
@@ -138,8 +137,7 @@ mixin _SettingsGeneralSubpagesMixin on _SettingsPageStateBase {
           ),
         ),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsScreenShareCapture,

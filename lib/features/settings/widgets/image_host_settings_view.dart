@@ -1007,8 +1007,7 @@ class _ImageHostSettingsViewState extends ConsumerState<ImageHostSettingsView> {
             });
           }
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        return SectionColumn(
           children: [
             generateSection(
               title: l10n.imageUploadService,

@@ -36,8 +36,7 @@ mixin _SettingsVoiceSubpageMixin
   Widget _buildVoiceSubpageContent(
     AppLocalizations l10n, {
     required bool showHotkeys,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  }) => SectionColumn(
     children: [
       Consumer(
         builder: (context, ref, _) {

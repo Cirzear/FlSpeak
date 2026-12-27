@@ -92,8 +92,7 @@ mixin _SettingsStorageSubpageMixin on _SettingsPageStateBase {
       onTap: () => unawaited(_copyDirectoryPath(l10n, path)),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SectionColumn(
       children: [
         generateSection(
           title: l10n.settingsStorageDirectories,

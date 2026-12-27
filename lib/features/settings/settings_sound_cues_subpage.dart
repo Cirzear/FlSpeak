@@ -22,8 +22,7 @@ mixin _SettingsSoundCuesSubpageMixin on _SettingsPageStateBase {
       final customCueIds = <String>{
         for (final entry in soundCues.customFiles) entry.cueId,
       };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return SectionColumn(
         children: [
           generateSection(
             title: l10n.settingsSoundCues,
