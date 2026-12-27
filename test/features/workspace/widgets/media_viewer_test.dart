@@ -40,6 +40,21 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => root;
 }
 
+Future<void> _waitForViewerImageLoaded(WidgetTester tester) async {
+  for (var i = 0; i < 50; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+    final saveButton = tester.widget<IconButton>(
+      find.byKey(const ValueKey('media-viewer-save')),
+    );
+    if (saveButton.onPressed != null) {
+      return;
+    }
+  }
+}
+
 void main() {
   final api = _MockRustApi();
   setUpAll(() => overrideRustLibApi(api));
@@ -117,13 +132,17 @@ void main() {
           MemoryImage(_png),
           tester.element(find.byType(Scaffold)),
         );
-        await Future<void>.delayed(Duration.zero);
       });
-      await tester.pump();
-      await tester.pump();
+      await _waitForViewerImageLoaded(tester);
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('media-viewer-save')))
+            .onPressed,
+        isNotNull,
+      );
 
       await tester.tap(find.byKey(const ValueKey('media-viewer-save')));
-      for (var i = 0; i < 20 && exportedBytes == null; i++) {
+      for (var i = 0; i < 50 && exportedBytes == null; i++) {
         await tester.pump();
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -421,10 +440,8 @@ void main() {
           MemoryImage(_png),
           tester.element(find.byType(Scaffold)),
         );
-        await Future<void>.delayed(Duration.zero);
       });
-      await tester.pump();
-      await tester.pump();
+      await _waitForViewerImageLoaded(tester);
 
       final l10n = lookupAppLocalizations(const Locale('en'));
       final center = tester.getCenter(
@@ -443,7 +460,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text(l10n.commonSave));
-      for (var i = 0; i < 20 && exportedName == null; i++) {
+      for (var i = 0; i < 50 && exportedName == null; i++) {
         await tester.pump();
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
