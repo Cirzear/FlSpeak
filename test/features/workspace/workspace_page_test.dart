@@ -27,6 +27,8 @@ import 'package:flspeak/localization.dart';
 import 'package:flspeak/theme/app_theme.dart';
 import 'package:flspeak/features/workspace/widgets/channel_pane.dart';
 import 'package:flspeak/features/workspace/widgets/chat_pane.dart';
+import 'package:flspeak/features/workspace/widgets/chat_scope_picker.dart';
+import 'package:flspeak/features/workspace/widgets/member_avatar.dart';
 import 'package:flspeak/features/workspace/workspace_page.dart';
 import 'package:flspeak/features/workspace/workspace_shell.dart';
 import 'package:flspeak/features/workspace/workspace_state.dart';
@@ -1908,6 +1910,88 @@ void main() {
       expect(find.text(_zh.channelDetails), findsOneWidget);
       expect(find.text(_zh.chatTabFiles), findsOneWidget);
       expect(find.text(_zh.chatTabMedia), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'desktop header opens flattened scope popover below title left-aligned with leading icon and switches to direct peer avatar',
+    (tester) async {
+      final container = await _mount(tester, size: const Size(1280, 800));
+      final headerTitle = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: headerTitle,
+        matching: find.byType(PressSurface),
+      );
+      final leadingFinder = find.descendant(
+        of: buttonFinder,
+        matching: find.byType(Badge),
+      );
+
+      expect(
+        find.descendant(
+          of: buttonFinder,
+          matching: find.byWidgetPredicate(
+            (w) => w is GlyphIcon && w.glyph == Glyphs.chevronDown,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      final buttonRect = tester.getRect(buttonFinder);
+      final leadingRect = tester.getRect(leadingFinder);
+
+      await tester.tap(headerTitle);
+      await tester.pumpAndSettle();
+
+      final popoverFinder = find.byType(ChatScopeList);
+      expect(popoverFinder, findsOneWidget);
+      final popoverRect = tester.getRect(popoverFinder);
+      expect(popoverRect.left, closeTo(leadingRect.left, 0.5));
+      expect(popoverRect.top, greaterThanOrEqualTo(buttonRect.bottom + 7.5));
+      expect(popoverRect.width, inInclusiveRange(240.0, 280.0));
+      expect(popoverRect.height, lessThanOrEqualTo(280.0));
+
+      // 无重复「私聊」副标题，无二级折叠。
+      expect(find.byType(ExpansionTile), findsNothing);
+      final peerRow = find.byKey(const ValueKey('chat-scope-peer-2'));
+      expect(peerRow, findsOneWidget);
+      expect(
+        find.descendant(
+          of: peerRow,
+          matching: find.byType(SessionMemberAvatar),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: peerRow, matching: find.text(_zh.chatDirectTag)),
+        findsNothing,
+      );
+
+      await tester.tap(peerRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatScopeList), findsNothing);
+      expect(container.read(sessionViewProvider).chatScope, ChatScope.direct);
+      expect(tester.widget<Text>(headerTitle).data, 'Alice');
+      expect(
+        find.descendant(
+          of: buttonFinder,
+          matching: find.byType(SessionMemberAvatar),
+        ),
+        findsOneWidget,
+      );
+
+      // 点击 Files 页签后隐藏下拉箭头，不响应范围弹出。
+      container
+          .read(workspaceMainTabProvider.notifier)
+          .select(WorkspaceMainTab.files);
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is GlyphIcon && w.glyph == Glyphs.chevronDown,
+        ),
+        findsNothing,
+      );
     },
   );
 }

@@ -285,8 +285,13 @@ class WindowHeaderActions extends StatelessWidget {
 
 /// 宽屏没有标题条时，把侧栏顶部留白与通栏页面顶栏接到同一套拖拽手势。
 class WindowDragRegion extends StatelessWidget {
-  const WindowDragRegion({super.key, required this.child});
+  const WindowDragRegion({
+    super.key,
+    this.allowDoubleTap = true,
+    required this.child,
+  });
 
+  final bool allowDoubleTap;
   final Widget child;
 
   @override
@@ -294,7 +299,9 @@ class WindowDragRegion extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onPanStart: (_) => unawaited(WindowChrome.startDragging()),
-      onDoubleTap: () => unawaited(WindowChrome.toggleZoom()),
+      onDoubleTap: allowDoubleTap
+          ? () => unawaited(WindowChrome.toggleZoom())
+          : null,
       child: child,
     );
   }

@@ -45,7 +45,9 @@ import 'message_content.dart';
 import 'chat_autocomplete.dart';
 import 'chat_format.dart';
 import 'chat_image_stack.dart';
+import 'chat_scope_picker.dart';
 import 'chat_search.dart';
+import 'member_avatar.dart';
 
 export 'chat_format.dart'
     show

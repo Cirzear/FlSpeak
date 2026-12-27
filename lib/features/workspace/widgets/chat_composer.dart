@@ -41,9 +41,13 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
   Widget _buildSelectionBar(BuildContext context, AppLocalizations l10n) {
     final scheme = context.scheme;
     final texts = context.texts;
-    final horizontal = context.isCompact ? 16.0 : 32.0;
+    final horizontal = context.isCompact
+        ? infoSectionSpacing
+        : infoSectionSpacing * 2;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final bottom = context.isCompact ? math.max(16.0, safeBottom) : 24.0;
+    final bottom = context.isCompact
+        ? math.max(infoSectionSpacing, safeBottom)
+        : infoSectionContentGap;
     final count = _selectedMessages.length;
 
     return Padding(
@@ -343,12 +347,31 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
     return l10n.chatComposerHintTo(target);
   }
 
+  static const double _composerActionSize = 36.0;
+  static const int _composerMaxLines = 6;
+  static const TextHeightBehavior _composerTextHeightBehavior =
+      TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even);
+
   Widget _buildComposer(BuildContext context, AppLocalizations l10n) {
     final scheme = context.scheme;
     final texts = context.texts;
-    final horizontal = context.isCompact ? 16.0 : 32.0;
-    final bottom = context.isCompact ? 16.0 : 24.0;
+    final horizontal = context.isCompact
+        ? infoSectionSpacing
+        : infoSectionSpacing * 2;
+    final bottom = context.isCompact
+        ? infoSectionSpacing
+        : infoSectionContentGap;
     final scope = widget.scope;
+    final inputStyle = texts.bodyMedium?.copyWith(
+      color: scheme.onSurface,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    final lineHeight =
+        (inputStyle?.fontSize ?? 14.0) * (inputStyle?.height ?? 1.5);
+    final fieldVerticalPadding = math.max(
+      0.0,
+      (_composerActionSize - lineHeight) / 2,
+    );
 
     final useGlass = LiquidGlassScope.of(context);
     final composerSurface = _buildFloatingContainer(
@@ -360,42 +383,41 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
       shadows: dockShadowsOf(context),
       omitOutline: true,
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        // 24 (AppCorner.xl) - 6 (listHeaderGap) = 18 = 36 / 2，与左右圆形按钮严格同心。
+        padding: const EdgeInsets.all(listHeaderGap),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _ScopeButton(
-              scope: scope,
-              onChanged: widget.onScopeChanged,
-              recipients: widget.recipients,
-              onRecipientChanged: widget.onRecipientChanged,
-              onRecipientSelected: widget.onRecipientSelected,
-              selectedRecipient: _selectedRecipient,
-              unreadScopes: widget.unreadScopes,
-              unreadPeers: widget.unreadPeers,
-              enabled: !_sending && !widget.busy,
-            ),
             if (widget.onPickImage != null)
               IconButton(
+                key: const ValueKey('chat-composer-attach-image'),
                 onPressed: !_sending && !widget.busy
                     ? () => _selectImage(widget.onPickImage!)
                     : null,
+                style: ButtonStyle.from(
+                  minimumSize: const Size.square(_composerActionSize),
+                  maximumSize: const Size.square(_composerActionSize),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: TapTargetSize.shrinkWrap,
+                ),
                 icon: Icon(
                   Icons.add_photo_alternate_outlined,
                   size: IconSizes.toolbar,
                   semanticLabel: l10n.chatAttachImage,
                 ),
               ),
-            const SizedBox(width: 4),
             Expanded(
               child: WidthBuilder(
                 builder: (context, width) {
-                  final hintStyle = texts.bodyMedium?.copyWith(
+                  final hintStyle = inputStyle?.copyWith(
                     color: scheme.onSurfaceVariant,
                   );
                   var hintText = _composerHintText(context, l10n);
                   if (scope == ChatScope.channel) {
-                    final textWidth = math.max(0.0, width - 44);
+                    final textWidth = math.max(
+                      0.0,
+                      width - infoSectionContentGap * 2,
+                    );
                     final painter = TextPainter(
                       text: TextSpan(text: hintText, style: hintStyle),
                       maxLines: 1,
@@ -414,36 +436,37 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                     onKeyEvent: _handleKeyEvent,
                     child: Semantics(
                       label: hintText,
-                      child: TextField(
-                        key: const ValueKey('chat-composer-field'),
-                        controller: _input,
-                        focusNode: _focus,
-                        enabled: _canSend,
-                        minLines: 1,
-                        maxLines: 5,
-                        keyboardType: TextInputType.multiline,
-                        // 触屏没有 Tab 键：点输入框外收起键盘。
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        style: texts.bodyMedium?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: hintText,
-                          hintMaxLines: 1,
-                          filled: false,
-                          hoverColor: Colors.transparent,
-                          border: const NoInputBorder(),
-                          enabledBorder: const NoInputBorder(),
-                          focusedBorder: const NoInputBorder(),
-                          disabledBorder: const NoInputBorder(),
-                          errorBorder: const NoInputBorder(),
-                          focusedErrorBorder: const NoInputBorder(),
-                          // 文本距弧边的总内边距 = 容器 8 + 22 = 30，
-                          // 与有效圆角半径（60 高钳制后的 30）光学对齐。
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 11,
+                      child: DefaultTextHeightBehavior(
+                        textHeightBehavior: _composerTextHeightBehavior,
+                        child: TextField(
+                          key: const ValueKey('chat-composer-field'),
+                          controller: _input,
+                          focusNode: _focus,
+                          enabled: _canSend,
+                          minLines: 1,
+                          maxLines: _composerMaxLines,
+                          textAlignVertical: TextAlignVertical.center,
+                          keyboardType: TextInputType.multiline,
+                          // 触屏没有 Tab 键：点输入框外收起键盘。
+                          onTapOutside: (_) =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
+                          style: inputStyle,
+                          decoration: InputDecoration(
+                            hintText: hintText,
+                            hintMaxLines: 1,
+                            isCollapsed: true,
+                            filled: false,
+                            hoverColor: Colors.transparent,
+                            border: const NoInputBorder(),
+                            enabledBorder: const NoInputBorder(),
+                            focusedBorder: const NoInputBorder(),
+                            disabledBorder: const NoInputBorder(),
+                            errorBorder: const NoInputBorder(),
+                            focusedErrorBorder: const NoInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: infoSectionContentGap,
+                              vertical: fieldVerticalPadding,
+                            ),
                           ),
                         ),
                       ),
@@ -452,7 +475,6 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                 },
               ),
             ),
-            const SizedBox(width: 4),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _input,
               builder: (context, value, child) {
@@ -464,7 +486,13 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                           (value.text.trim().isNotEmpty || _image != null)
                       ? _send
                       : null,
-                  style: ButtonStyle.from(foregroundColor: scheme.primary),
+                  style: ButtonStyle.from(
+                    foregroundColor: scheme.primary,
+                    minimumSize: const Size.square(_composerActionSize),
+                    maximumSize: const Size.square(_composerActionSize),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: TapTargetSize.shrinkWrap,
+                  ),
                   icon: Icon(
                     Icons.send_rounded,
                     size: IconSizes.toolbar,
@@ -474,7 +502,7 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                 return _uploadingImage
                     ? ProgressRing(
                         progress: _uploadProgress,
-                        size: 40,
+                        size: _composerActionSize,
                         strokeWidth: 2.5,
                         color: scheme.primary,
                         child: sendButton,
@@ -488,7 +516,12 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, bottom),
+      padding: EdgeInsets.fromLTRB(
+        horizontal,
+        infoSectionContentGap,
+        horizontal,
+        bottom,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
@@ -541,6 +574,7 @@ class _ScopeButton extends StatelessWidget {
     required this.unreadPeers,
     this.selectedRecipient,
     this.onRecipientSelected,
+    this.peerAvatarBuilder,
   });
 
   final ChatScope scope;
@@ -552,6 +586,7 @@ class _ScopeButton extends StatelessWidget {
   final bool enabled;
   final Set<ChatScope> unreadScopes;
   final Set<String> unreadPeers;
+  final Widget Function(ClientView peer)? peerAvatarBuilder;
 
   bool get _hasUnread => unreadScopes.isNotEmpty || unreadPeers.isNotEmpty;
 
@@ -559,133 +594,73 @@ class _ScopeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = context.scheme;
-    final isDirect = scope == ChatScope.direct;
+    final prismScheme = context.prismScheme;
     return IconButton(
+      style: ButtonStyle.from(
+        minimumSize: const Size.square(40),
+        maximumSize: const Size.square(40),
+        padding: EdgeInsets.zero,
+        tapTargetSize: TapTargetSize.shrinkWrap,
+      ),
       onPressed: !enabled
           ? null
           : () {
-              final navigator = Navigator.of(context, rootNavigator: true);
-              final capturedThemes = InheritedTheme.capture(
-                from: context,
-                to: navigator.context,
-              );
-              navigator.push<void>(
-                SnapSheetRoute<void>(
-                  fitsContent: true,
-                  sheetBarrierColor: scheme.scrim.withValues(alpha: 0.32),
-                  barrierLabel: MaterialLocalizations.of(context)
-                      .modalBarrierDismissLabel,
-                  builder: (context, _) => capturedThemes.wrap(
-                    SurfaceScope(
-                      level: SurfaceLevel.page,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: SafeArea(
-                          top: false,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: MediaQuery.sizeOf(context).height * .7,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SheetDragHandle(),
-                                const SizedBox(height: 8),
-                                Flexible(
-                                  child: ListView(
-                                    shrinkWrap: true,
-                                    children: [
-                                      for (final entry in [
-                                        (
-                                          ChatScope.channel,
-                                          l10n.chatScopeChannel,
-                                          Icons.chat_bubble_rounded,
-                                        ),
-                                        (
-                                          ChatScope.server,
-                                          l10n.chatScopeServer,
-                                          Icons.public_rounded,
-                                        ),
-                                      ])
-                                        _ScopeOptionRow(
-                                          icon: entry.$3,
-                                          title: entry.$2,
-                                          unread: unreadScopes.contains(
-                                            entry.$1,
-                                          ),
-                                          selected: scope == entry.$1,
-                                          onTap: () {
-                                            Navigator.pop(context);
-                                            onChanged(entry.$1);
-                                          },
-                                        ),
-                                      if (recipients.isNotEmpty) ...[
-                                        Divider(
-                                          color: dividerColorOf(context),
-                                          height: 1,
-                                        ),
-                                        ExpansionTile(
-                                          leading: const Icon(
-                                            Icons.person_rounded,
-                                          ),
-                                          title: Row(
-                                            children: [
-                                              Text(l10n.chatScopeDirect),
-                                              if (unreadPeers.isNotEmpty) ...[
-                                                const SizedBox(width: 8),
-                                                const _UnreadDot(),
-                                              ],
-                                            ],
-                                          ),
-                                          initiallyExpanded: false,
-                                          shape: const Border(),
-                                          collapsedShape: const Border(),
-                                          textColor: isDirect
-                                              ? scheme.primary
-                                              : null,
-                                          iconColor: isDirect
-                                              ? scheme.primary
-                                              : null,
-                                          collapsedTextColor: isDirect
-                                              ? scheme.primary
-                                              : null,
-                                          collapsedIconColor: isDirect
-                                              ? scheme.primary
-                                              : null,
-                                          children: [
-                                            for (final peer in recipients)
-                                              _ScopeOptionRow(
-                                                icon: Icons.person_rounded,
-                                                title: peer.nickname,
-                                                subtitle: l10n.chatDirectTag,
-                                                unread: unreadPeers.contains(
-                                                  peer.uid,
-                                                ),
-                                                selected:
-                                                    isDirect &&
-                                                    peer.uid ==
-                                                        selectedRecipient?.uid,
-                                                onTap: () {
-                                                  Navigator.pop(context);
-                                                  if (onRecipientSelected !=
-                                                      null) {
-                                                    onRecipientSelected!(peer);
-                                                  } else {
-                                                    onRecipientChanged(
-                                                      peer.uid,
-                                                    );
-                                                  }
-                                                },
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+              unawaited(
+                showModalBottomSheet<void>(
+                  context: context,
+                  useRootNavigator: true,
+                  isScrollControlled: true,
+                  backgroundColor: surfaceColorFor(
+                    SurfaceLevel.page,
+                    prismScheme,
+                  ),
+                  barrierColor: scheme.scrim.withValues(alpha: 0.32),
+                  shape: AppShape.top(AppCorner.xxl),
+                  clipBehavior: Clip.antiAlias,
+                  builder: (sheetContext) => SurfaceScope(
+                    level: SurfaceLevel.page,
+                    child: SafeArea(
+                      top: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight:
+                              MediaQuery.sizeOf(sheetContext).height * 0.7,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SheetDragHandle(),
+                            const SizedBox(height: listHeaderGap),
+                            Flexible(
+                              child: ChatScopeList(
+                                scope: scope,
+                                recipients: recipients,
+                                selectedRecipientUid: selectedRecipient?.uid,
+                                selectedRecipientId: selectedRecipient?.id,
+                                unreadScopes: unreadScopes,
+                                unreadPeers: unreadPeers,
+                                peerAvatarBuilder: peerAvatarBuilder,
+                                padding: const EdgeInsets.fromLTRB(
+                                  infoSectionContentGap,
+                                  0,
+                                  infoSectionContentGap,
+                                  infoSectionContentGap,
                                 ),
-                              ],
+                                onScopeSelected: (next) {
+                                  Navigator.pop(sheetContext);
+                                  onChanged(next);
+                                },
+                                onRecipientSelected: (peer) {
+                                  Navigator.pop(sheetContext);
+                                  if (onRecipientSelected != null) {
+                                    onRecipientSelected!(peer);
+                                  } else {
+                                    onRecipientChanged(peer.uid);
+                                  }
+                                },
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -709,80 +684,6 @@ class _ScopeButton extends StatelessWidget {
               : l10n.chatScopeTitle,
         ),
       ),
-    );
-  }
-}
-
-class _ScopeOptionRow extends StatelessWidget {
-  const _ScopeOptionRow({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    required this.unread,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final bool unread;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
-    final foreground = selected ? scheme.onPrimaryContainer : null;
-    final semanticLabel = [
-      title,
-      if (subtitle != null && subtitle!.isNotEmpty) subtitle!,
-      if (unread) l10n.chatUnread,
-    ].join(', ');
-    final row = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
-        shape: AppShape.none,
-      ),
-      child: AnimatedInkWell(
-        onTap: onTap,
-        selected: selected,
-        child: ListRow(
-          leading: Icon(icon, color: foreground),
-          title: Text(
-            title,
-            style: foreground != null ? TextStyle(color: foreground) : null,
-          ),
-          subtitle: subtitle == null ? null : Text(subtitle!),
-          trailing: unread ? const _UnreadDot() : null,
-        ),
-      ),
-    );
-    return Semantics(
-      container: true,
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      selected: selected,
-      enabled: true,
-      label: semanticLabel,
-      onTap: onTap,
-      child: ExcludeSemantics(child: row),
-    );
-  }
-}
-
-/// 未读提示的小圆点；随行文字一起读出，不额外占用文案。
-class _UnreadDot extends StatelessWidget {
-  const _UnreadDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Icon(
-      Icons.circle,
-      size: 8,
-      color: context.scheme.error,
-      semanticLabel: AppLocalizations.of(context).chatUnread,
     );
   }
 }

@@ -27,6 +27,8 @@ import 'package:flspeak/l10n/app_localizations.dart';
 import 'package:flspeak/localization.dart';
 import 'package:flspeak/theme/app_theme.dart';
 import 'package:flspeak/features/workspace/widgets/chat_pane.dart';
+import 'package:flspeak/features/workspace/widgets/chat_scope_picker.dart';
+import 'package:flspeak/features/workspace/widgets/member_avatar.dart';
 import 'package:flspeak/features/workspace/widgets/message_content.dart';
 import 'package:flspeak/widgets/ai_aura.dart';
 import 'package:flspeak/widgets/prism.dart';
@@ -96,6 +98,10 @@ PickedChatImage _picked() => PickedChatImage(
   name: 'picked.png',
 );
 
+Future<void> _pickImageViaMenu(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+}
+
 void main() {
   testWidgets('private recipients keep separate drafts', (tester) async {
     final key = GlobalKey<_ChatHarnessState>();
@@ -128,7 +134,7 @@ void main() {
     final key = GlobalKey<_ChatHarnessState>();
     final picked = Completer<PickedChatImage?>();
     await tester.pumpWidget(_ChatHarness(key: key, pick: () => picked.future));
-    await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+    await _pickImageViaMenu(tester);
     await tester.pumpAndSettle();
     key.currentState!.select('bob');
     await tester.pump();
@@ -162,7 +168,7 @@ void main() {
         ),
       );
       await tester.enterText(find.byType(TextField).last, 'caption');
-      await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+      await _pickImageViaMenu(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pump();
@@ -340,32 +346,47 @@ void main() {
   );
 
   testWidgets(
-    'recipient picker names the private target and the pane drops channel copy',
+    'compact recipient picker names the private target and flattens peers without repeating subtitle',
     (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       String? chosen;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildAppTheme(Brightness.light),
-          locale: const Locale('zh'),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) =>
-              PrismRootScope(brightness: Brightness.light, child: child!),
-          home: Scaffold(
-            body: ChatPane(
-              channelName: 'Lobby',
-              description: 'Channel introduction',
-              messages: const [],
-              scope: ChatScope.direct,
-              canSendChannel: false,
-              busy: false,
-              recipients: const [
-                ClientView(id: 2, nickname: 'Peer', uid: 'peer', channelId: 1),
-              ],
-              recipientUid: 'peer',
-              onRecipientChanged: (uid) => chosen = uid,
-              onScopeChanged: (_) {},
-              onSend: (_) async => true,
+        ProviderScope(
+          overrides: [
+            sessionViewProvider.overrideWith(_CompactTextSession.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: Scaffold(
+              body: ChatPane(
+                channelName: 'Lobby',
+                description: 'Channel introduction',
+                messages: const [],
+                scope: ChatScope.direct,
+                canSendChannel: false,
+                busy: false,
+                recipients: const [
+                  ClientView(
+                    id: 2,
+                    nickname: 'Peer',
+                    uid: 'peer',
+                    channelId: 1,
+                  ),
+                ],
+                recipientUid: 'peer',
+                onRecipientChanged: (uid) => chosen = uid,
+                onScopeChanged: (_) {},
+                onSend: (_) async => true,
+              ),
             ),
           ),
         ),
@@ -378,91 +399,149 @@ void main() {
       expect(composerField.decoration?.hintText, contains('Peer'));
       await tester.tap(find.byIcon(Icons.person_rounded));
       await tester.pumpAndSettle();
-      // 用户选项默认收起，点击展开后方可选中对应私聊成员。
-      await tester.tap(find.text(_zh.chatScopeDirect));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListRow, 'Peer'));
+      // 单层拍平列表：不经折叠菜单，直接显示私聊分组标题与成员昵称，且不重复「私聊」副标题。
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ChatScopeList),
+          matching: find.text(_zh.chatScopeDirect),
+        ),
+        findsOneWidget,
+      );
+      final peerRow = find.byKey(const ValueKey('chat-scope-peer-2'));
+      expect(peerRow, findsOneWidget);
+      expect(
+        find.descendant(
+          of: peerRow,
+          matching: find.byType(SessionMemberAvatar),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: peerRow, matching: find.text(_zh.chatDirectTag)),
+        findsNothing,
+      );
+      await tester.tap(peerRow);
       await tester.pumpAndSettle();
       expect(chosen, 'peer');
     },
   );
 
-  testWidgets('scope picker direct recipient list is collapsed by default', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) =>
-            PrismRootScope(brightness: Brightness.light, child: child!),
-        home: Scaffold(
-          body: ChatPane(
-            channelName: 'Lobby',
-            messages: const [],
-            scope: ChatScope.channel,
-            canSendChannel: true,
-            busy: false,
-            recipients: const [
-              ClientView(id: 2, nickname: 'Alice', uid: 'alice', channelId: 1),
-            ],
-            recipientUid: null,
-            onRecipientChanged: (_) {},
-            onScopeChanged: (_) {},
-            onSend: (_) async => true,
+  testWidgets(
+    'compact scope sheet hugs content height without leaving empty bottom space',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionViewProvider.overrideWith(_CompactTextSession.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: Scaffold(
+              body: ChatPane(
+                channelName: 'Lobby',
+                messages: const [],
+                scope: ChatScope.channel,
+                canSendChannel: true,
+                busy: false,
+                recipients: const [
+                  ClientView(
+                    id: 2,
+                    nickname: 'Alice',
+                    uid: 'alice',
+                    channelId: 1,
+                  ),
+                ],
+                recipientUid: null,
+                onRecipientChanged: (_) {},
+                onScopeChanged: (_) {},
+                onSend: (_) async => true,
+              ),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.byIcon(Icons.chat_bubble_rounded));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.byIcon(Icons.chat_bubble_rounded));
+      await tester.pumpAndSettle();
 
-    final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
-    expect(tile.initiallyExpanded, isFalse);
-    expect(find.text('Alice'), findsNothing);
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(find.text('Alice'), findsOneWidget);
+      final sheetRect = tester.getRect(find.byType(BottomSheet));
+      // 仅 2 个范围 + 1 个私聊成员时按内容自适应，远低于 SnapSheetRoute 默认 9/16 (450px)。
+      expect(sheetRect.height, lessThan(320.0));
+    },
+  );
 
-    await tester.tap(find.text(_zh.chatScopeDirect));
-    await tester.pumpAndSettle();
-    expect(find.text('Alice'), findsOneWidget);
-  });
-  testWidgets('unread scopes and peers surface a marker on the scope control', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) =>
-            PrismRootScope(brightness: Brightness.light, child: child!),
-        home: Scaffold(
-          body: ChatPane(
-            channelName: 'Lobby',
-            messages: const [],
-            scope: ChatScope.channel,
-            canSendChannel: true,
-            busy: false,
-            recipients: const [
-              ClientView(id: 2, nickname: 'Alice', uid: 'alice', channelId: 1),
-            ],
-            recipientUid: null,
-            unreadScopes: const {ChatScope.server},
-            unreadPeers: const {'alice'},
-            onRecipientChanged: (_) {},
-            onScopeChanged: (_) {},
-            onSend: (_) async => true,
+  testWidgets(
+    'compact unread scopes and peers surface markers on the scope control and flattened sheet',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionViewProvider.overrideWith(_CompactTextSession.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: Scaffold(
+              body: ChatPane(
+                channelName: 'Lobby',
+                messages: const [],
+                scope: ChatScope.channel,
+                canSendChannel: true,
+                busy: false,
+                recipients: const [
+                  ClientView(
+                    id: 2,
+                    nickname: 'Alice',
+                    uid: 'alice',
+                    channelId: 1,
+                  ),
+                ],
+                recipientUid: null,
+                unreadScopes: const {ChatScope.server},
+                unreadPeers: const {'alice'},
+                onRecipientChanged: (_) {},
+                onScopeChanged: (_) {},
+                onSend: (_) async => true,
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
-    await tester.tap(find.byIcon(Icons.chat_bubble_rounded));
-    await tester.pumpAndSettle();
-    // 服务器行与「私聊」分组各一个圆点；私聊成员行折叠时不构建。
-    expect(find.byIcon(Icons.circle), findsNWidgets(2));
-  });
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+      await tester.tap(find.byIcon(Icons.chat_bubble_rounded));
+      await tester.pumpAndSettle();
+      // 服务器行与私聊成员行各一个未读红点。
+      expect(
+        find.descendant(
+          of: find.byType(ChatScopeList),
+          matching: find.byIcon(Icons.circle),
+        ),
+        findsNWidgets(2),
+      );
+    },
+  );
 
   testWidgets(
     'image send preserves uploaded URL and draft on failure; retry does not upload twice',
@@ -507,7 +586,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+      await _pickImageViaMenu(tester);
       await tester.pump();
       await tester.runAsync(
         () => precacheImage(
@@ -1060,7 +1139,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+      await _pickImageViaMenu(tester);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byIcon(Icons.send_rounded));
@@ -1150,7 +1229,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Image upload displays ProgressRing around Send and tracks determinate progress.
-        await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+        await _pickImageViaMenu(tester);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.send_rounded));
         await tester.pump();
@@ -1274,9 +1353,65 @@ void main() {
   );
 
   testWidgets(
-    'photo button invokes onPickImage directly without opening a popup menu',
+    'desktop composer left button directly invokes onPickImage without opening a popup menu',
     (tester) async {
       var picks = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) =>
+              PrismRootScope(brightness: Brightness.light, child: child!),
+          home: Scaffold(
+            body: ChatPane(
+              channelName: 'Lobby',
+              messages: const [],
+              scope: ChatScope.channel,
+              canSendChannel: true,
+              busy: false,
+              recipients: const [
+                ClientView(
+                  id: 2,
+                  nickname: 'Alice',
+                  uid: 'alice',
+                  channelId: 1,
+                ),
+              ],
+              recipientUid: null,
+              onRecipientChanged: (_) {},
+              onScopeChanged: (_) {},
+              onSend: (_) async => true,
+              onPickImage: () async {
+                picks++;
+                return null;
+              },
+            ),
+          ),
+        ),
+      );
+
+      final attachButton = find.byKey(
+        const ValueKey('chat-composer-attach-image'),
+      );
+      expect(attachButton, findsOneWidget);
+      expect(find.byIcon(Icons.add_photo_alternate_outlined), findsOneWidget);
+      await tester.tap(attachButton);
+      await tester.pumpAndSettle();
+      expect(picks, 1);
+      expect(find.byType(PopupMenu), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'desktop composer keeps unified 48px single-line capsule, even line metrics, and pins buttons on multiline',
+    (tester) async {
+      tester.view.physicalSize = const Size(960, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(
         MaterialApp(
           theme: buildAppTheme(Brightness.light),
@@ -1297,19 +1432,116 @@ void main() {
               onRecipientChanged: (_) {},
               onScopeChanged: (_) {},
               onSend: (_) async => true,
-              onPickImage: () async {
-                picks++;
-                return null;
-              },
+              onPickImage: () async => null,
             ),
           ),
         ),
       );
 
-      await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+      final capsuleFinder = find.byKey(const ValueKey('chat-composer-ai-aura'));
+      final attachButton = find.byKey(
+        const ValueKey('chat-composer-attach-image'),
+      );
+      final sendButton = find.widgetWithIcon(IconButton, Icons.send_rounded);
+      final fieldFinder = find.byKey(const ValueKey('chat-composer-field'));
+
+      final field = tester.widget<TextField>(fieldFinder);
+      expect(field.decoration?.isCollapsed, isTrue);
+      expect(field.minLines, 1);
+      expect(field.maxLines, 6);
+      expect(field.style?.leadingDistribution, TextLeadingDistribution.even);
+
+      final singlePadding = field.decoration!.contentPadding!.resolve(
+        TextDirection.ltr,
+      );
+      expect(singlePadding.top, closeTo(singlePadding.bottom, 0.01));
+      expect(singlePadding.left, closeTo(infoSectionContentGap, 0.01));
+      expect(singlePadding.right, closeTo(infoSectionContentGap, 0.01));
+
+      final singleCapsuleRect = tester.getRect(capsuleFinder);
+      final singleAttachRect = tester.getRect(attachButton);
+      final singleSendRect = tester.getRect(sendButton);
+      final singleFieldRect = tester.getRect(fieldFinder);
+      expect(singleCapsuleRect.height, closeTo(48.0, 0.5));
+      expect(singleAttachRect.size, const Size.square(36));
+      expect(singleSendRect.size, const Size.square(36));
+      expect(
+        singleAttachRect.center.dy,
+        closeTo(singleFieldRect.center.dy, 0.5),
+      );
+      expect(singleSendRect.center.dy, closeTo(singleFieldRect.center.dy, 0.5));
+
+      await tester.enterText(
+        fieldFinder,
+        List.generate(8, (i) => 'line $i').join('\n'),
+      );
       await tester.pumpAndSettle();
-      expect(picks, 1);
-      expect(find.byType(PopupMenu), findsNothing);
+
+      final multiCapsuleRect = tester.getRect(capsuleFinder);
+      final multiAttachRect = tester.getRect(attachButton);
+      final multiSendRect = tester.getRect(sendButton);
+      expect(multiCapsuleRect.height, greaterThan(singleCapsuleRect.height));
+      expect(multiCapsuleRect.height, lessThanOrEqualTo(160.0));
+      expect(
+        multiCapsuleRect.bottom - multiAttachRect.bottom,
+        closeTo(listHeaderGap, 0.5),
+      );
+      expect(
+        multiCapsuleRect.bottom - multiSendRect.bottom,
+        closeTo(listHeaderGap, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'compact composer center capsule stays 48px on single line with collapsed even metrics',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionViewProvider.overrideWith(_CompactTextSession.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: Scaffold(
+              body: ChatPane(
+                channelName: 'Lobby',
+                messages: const [],
+                scope: ChatScope.channel,
+                canSendChannel: true,
+                busy: false,
+                recipients: const [],
+                recipientUid: null,
+                onRecipientChanged: (_) {},
+                onScopeChanged: (_) {},
+                onSend: (_) async => true,
+                onPickImage: () async => null,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final capsuleFinder = find.byKey(const ValueKey('chat-composer-ai-aura'));
+      final fieldFinder = find.byKey(const ValueKey('chat-composer-field'));
+      final field = tester.widget<TextField>(fieldFinder);
+      expect(field.decoration?.isCollapsed, isTrue);
+      expect(field.style?.leadingDistribution, TextLeadingDistribution.even);
+      final padding = field.decoration!.contentPadding!.resolve(
+        TextDirection.ltr,
+      );
+      expect(padding.top, closeTo(padding.bottom, 0.01));
+      expect(tester.getRect(capsuleFinder).height, closeTo(48.0, 0.5));
     },
   );
 

@@ -35,6 +35,7 @@ import '../../widgets/remote_image.dart';
 import '../../widgets/scaffold/scaffold.dart' as app_scaffold;
 import '../../widgets/window_header.dart';
 import 'widgets/chat_pane.dart';
+import 'widgets/chat_scope_picker.dart';
 import 'widgets/channel_files_pane.dart';
 import 'widgets/channel_details_pane.dart';
 import 'widgets/client_actions.dart';

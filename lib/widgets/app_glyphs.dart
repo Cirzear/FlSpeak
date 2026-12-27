@@ -573,6 +573,15 @@ abstract final class AppGlyphs {
     GlyphArc(12, 19.4, 5.6, math.pi, math.pi, role: GlyphRole.line),
   ]);
 
+  static const globe = Glyph([
+    GlyphCircle(12, 12, 8.8),
+    GlyphOval(8, 3.2, 16, 20.8, role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(3.6, 12),
+      GlyphVertex(20.4, 12),
+    ], role: GlyphRole.detail),
+  ]);
+
   static const key = Glyph([
     GlyphCircle(8.5, 12, 3.8),
     GlyphPolyline([

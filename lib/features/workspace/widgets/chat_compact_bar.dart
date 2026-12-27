@@ -190,6 +190,17 @@ class _CompactWorkspaceBottomBarState
   }) {
     final scheme = context.scheme;
     final texts = context.texts;
+    final inputStyle = texts.bodyMedium?.copyWith(
+      color: scheme.onSurface,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    final lineHeight =
+        (inputStyle?.fontSize ?? 14.0) * (inputStyle?.height ?? 1.5);
+    const capsuleVerticalPadding = 4.0;
+    final fieldVerticalPadding = math.max(
+      0.0,
+      (_slotHeight - capsuleVerticalPadding * 2 - lineHeight) / 2,
+    );
     final surface = _buildSlotSurface(
       context,
       floating: floating,
@@ -198,7 +209,10 @@ class _CompactWorkspaceBottomBarState
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _slotHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: listHeaderGap,
+            vertical: capsuleVerticalPadding,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -209,35 +223,40 @@ class _CompactWorkspaceBottomBarState
                   onKeyEvent: widget.onKeyEvent,
                   child: Semantics(
                     label: widget.hintText,
-                    child: TextField(
-                      key: const ValueKey('chat-composer-field'),
-                      controller: widget.input,
-                      focusNode: widget.focusNode,
-                      enabled: widget.canSend,
-                      minLines: 1,
-                      maxLines: 5,
-                      keyboardType: TextInputType.multiline,
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      style: texts.bodyMedium?.copyWith(
-                        color: scheme.onSurface,
+                    child: DefaultTextHeightBehavior(
+                      textHeightBehavior: const TextHeightBehavior(
+                        leadingDistribution: TextLeadingDistribution.even,
                       ),
-                      decoration: InputDecoration(
-                        hintText: widget.hintText,
-                        hintMaxLines: 1,
-                        filled: false,
-                        hoverColor: Colors.transparent,
-                        border: const NoInputBorder(),
-                        enabledBorder: const NoInputBorder(),
-                        focusedBorder: const NoInputBorder(),
-                        disabledBorder: const NoInputBorder(),
-                        errorBorder: const NoInputBorder(),
-                        focusedErrorBorder: const NoInputBorder(),
-                        contentPadding: const EdgeInsets.fromLTRB(
-                          14,
-                          10,
-                          4,
-                          10,
+                      child: TextField(
+                        key: const ValueKey('chat-composer-field'),
+                        controller: widget.input,
+                        focusNode: widget.focusNode,
+                        enabled: widget.canSend,
+                        minLines: 1,
+                        maxLines: 5,
+                        textAlignVertical: TextAlignVertical.center,
+                        keyboardType: TextInputType.multiline,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        style: inputStyle,
+                        decoration: InputDecoration(
+                          hintText: widget.hintText,
+                          hintMaxLines: 1,
+                          isCollapsed: true,
+                          filled: false,
+                          hoverColor: Colors.transparent,
+                          border: const NoInputBorder(),
+                          enabledBorder: const NoInputBorder(),
+                          focusedBorder: const NoInputBorder(),
+                          disabledBorder: const NoInputBorder(),
+                          errorBorder: const NoInputBorder(),
+                          focusedErrorBorder: const NoInputBorder(),
+                          contentPadding: EdgeInsetsDirectional.fromSTEB(
+                            listBadgeTitleGap,
+                            fieldVerticalPadding,
+                            listHeaderGap,
+                            fieldVerticalPadding,
+                          ),
                         ),
                       ),
                     ),
@@ -254,6 +273,12 @@ class _CompactWorkspaceBottomBarState
                 unreadScopes: widget.unreadScopes,
                 unreadPeers: widget.unreadPeers,
                 enabled: !widget.sending && !widget.busy,
+                peerAvatarBuilder: (peer) => SessionMemberAvatar(
+                  uid: peer.uid,
+                  nickname: peer.nickname,
+                  size: ChatScopeList.avatarSize,
+                  aiAura: isTsClawClient(peer),
+                ),
               ),
             ],
           ),
