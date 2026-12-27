@@ -33,7 +33,51 @@ const _searchSettleDuration = Duration(milliseconds: 450);
 final _searchCurve = SpringCurve(_searchSpring, seconds: 0.45);
 const double _searchFieldGap = 12;
 const double _regularSearchWidth = 280;
+const double _minSearchTitleWidth = 120;
 const double _searchBlur = 6;
+
+typedef _BarSearchLayout = ({
+  double start,
+  double end,
+  double actionsStart,
+  double actionsWidth,
+  double fieldStart,
+  double fieldEnd,
+  double top,
+  double height,
+});
+
+_BarSearchLayout _computeBarSearchLayout({
+  required double barWidth,
+  required double barHeight,
+  required double containerHeight,
+  required double paddingStart,
+  required double paddingEnd,
+  required double inset,
+  required double height,
+  required double actionsWidth,
+  required bool fills,
+}) {
+  final start = paddingStart + inset;
+  final end = barWidth - paddingEnd - inset;
+  final actionsRoom = actionsWidth > 0 ? actionsWidth + _searchFieldGap : 0.0;
+  final fieldEnd = fills ? end - height - _searchFieldGap : end;
+  final fieldStart = fills
+      ? start + actionsRoom
+      : math.max(start + actionsRoom, end - _regularSearchWidth);
+  final actionsStart = fieldStart - actionsRoom;
+  final top = containerHeight - (barHeight + height) / 2;
+  return (
+    start: start,
+    end: end,
+    actionsStart: actionsStart,
+    actionsWidth: actionsWidth,
+    fieldStart: fieldStart,
+    fieldEnd: fieldEnd,
+    top: top,
+    height: height,
+  );
+}
 
 double _shownAt(double t) => ((t - 0.5) / 0.4).clamp(0.0, 1.0);
 
@@ -657,30 +701,33 @@ class _BarSearch extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final top = constraints.maxHeight - (barHeight + height) / 2;
-            final start = (rtl ? padding.right : padding.left) + inset;
-            final end = width - (rtl ? padding.left : padding.right) - inset;
-            final actionsRoom = actionsWidth > 0
-                ? actionsWidth + _searchFieldGap
-                : 0.0;
-            final fieldEnd = cancel == null
-                ? end
-                : end - height - _searchFieldGap;
-            final fieldStart = cancel == null
-                ? math.max(start + actionsRoom, end - _regularSearchWidth)
-                : start + actionsRoom;
-            final actionsStart = fieldStart - actionsRoom;
+            final layout = _computeBarSearchLayout(
+              barWidth: width,
+              barHeight: barHeight,
+              containerHeight: constraints.maxHeight,
+              paddingStart: rtl ? padding.right : padding.left,
+              paddingEnd: rtl ? padding.left : padding.right,
+              inset: inset,
+              height: height,
+              actionsWidth: actionsWidth,
+              fills: cancel != null,
+            );
             Rect place(double from, double to) => Rect.fromLTRB(
               rtl ? width - to : from,
-              top,
+              layout.top,
               rtl ? width - from : to,
-              top + height,
+              layout.top + layout.height,
             );
-            final slot = place(fieldStart, math.max(fieldStart, fieldEnd));
+            final slot = place(
+              layout.fieldStart,
+              math.max(layout.fieldStart, layout.fieldEnd),
+            );
             final actionsRect = place(
-              actionsStart,
-              actionsStart + actionsWidth,
+              layout.actionsStart,
+              layout.actionsStart + layout.actionsWidth,
             );
+            final end = layout.end;
+            final fieldEnd = layout.fieldEnd;
             final search = AnimatedBuilder(
               animation: Listenable.merge([motion.listenable, origin]),
               child: OverflowBox(

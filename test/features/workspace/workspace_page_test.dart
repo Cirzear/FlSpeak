@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
         Switch,
         TextButton,
         TextField;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -2005,6 +2006,181 @@ void main() {
         ),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'desktop header uses full available width without early ellipsis and keeps blank drag/zoom area',
+    (tester) async {
+      final calls = <MethodCall>[];
+      const windowChannel = MethodChannel('flspeak/window');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        windowChannel,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          windowChannel,
+          null,
+        ),
+      );
+
+      final container = await _mount(tester, size: const Size(1000, 800));
+      final session = container.read(sessionViewProvider.notifier) as _Session;
+      // Under Flutter's Ahem test font (~16px/char), 30 chars plus pill icons
+      // exceeds the old 50/50 split limit (~360px) yet fits in the full ~720px
+      // title slot at width=1000.
+      const mediumLongName = 'Long Channel Name 0123456789AB';
+      session.publishView(
+        container
+            .read(sessionViewProvider)
+            .copyWith(
+              channels: const [
+                ChannelView(
+                  id: 5,
+                  parentId: 0,
+                  name: mediumLongName,
+                  description: '',
+                  order: 0,
+                ),
+              ],
+            ),
+      );
+      session.selectChatScope(ChatScope.channel);
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: titleFinder,
+        matching: find.byType(PressSurface),
+      );
+      final searchBtnRect = tester.getRect(
+        find.bySemanticsLabel(_zh.chatSearchMessages),
+      );
+      final buttonRect = tester.getRect(buttonFinder);
+      final paragraph = tester.renderObject<RenderParagraph>(titleFinder);
+
+      // Should exceed the old 50/50 split limit and render without ellipsis.
+      expect(buttonRect.width, greaterThan((searchBtnRect.left - 16) / 2));
+      expect(buttonRect.right, lessThanOrEqualTo(searchBtnRect.left - 12));
+      expect(paragraph.didExceedMaxLines, isFalse);
+
+      // Blank region between the title pill and the search button still drags
+      // and double-taps to zoom.
+      final blankPoint = Offset(
+        (buttonRect.right + searchBtnRect.left) / 2,
+        buttonRect.center.dy,
+      );
+      calls.clear();
+      final dragGesture = await tester.startGesture(blankPoint);
+      await dragGesture.moveBy(const Offset(24, 0));
+      await dragGesture.up();
+      await tester.pump();
+      expect(calls.where((call) => call.method == 'startDragging'), isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      calls.clear();
+      await tester.tapAt(blankPoint);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(blankPoint);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(calls.where((call) => call.method == 'toggleZoom'), isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'desktop header search shrinks title clear of previous button and hides when too narrow',
+    (tester) async {
+      final container = await _mount(tester, size: const Size(1000, 800));
+      final session = container.read(sessionViewProvider.notifier) as _Session;
+      const veryLongName =
+          'Very Long Channel Name That Always Exceeds Desktop Header Width '
+          '0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789';
+      session.publishView(
+        container
+            .read(sessionViewProvider)
+            .copyWith(
+              channels: const [
+                ChannelView(
+                  id: 5,
+                  parentId: 0,
+                  name: veryLongName,
+                  description: '',
+                  order: 0,
+                ),
+              ],
+            ),
+      );
+      session.selectChatScope(ChatScope.channel);
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.byKey(const ValueKey('workspace-header-title'));
+      final buttonFinder = find.ancestor(
+        of: titleFinder,
+        matching: find.byType(PressSurface),
+      );
+      final normalRect = tester.getRect(buttonFinder);
+
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.pumpAndSettle();
+
+      final prevButtonRect = tester.getRect(
+        find.bySemanticsLabel(_zh.chatSearchPrevious),
+      );
+      final searchTitleRect = tester.getRect(buttonFinder);
+
+      expect(searchTitleRect.width, lessThan(normalRect.width));
+      expect(
+        prevButtonRect.left - searchTitleRect.right,
+        greaterThanOrEqualTo(12),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(buttonFinder).width,
+        closeTo(normalRect.width, 0.5),
+      );
+
+      // Narrow desktop pane (< 120px remaining for title during search) hides
+      // the title cleanly without overflow.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 500,
+                  height: 800,
+                  child: WorkspacePage(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(titleFinder, findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(titleFinder, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(titleFinder, findsOneWidget);
     },
   );
 

@@ -645,10 +645,16 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       toolbarHeight: Sizes.header,
       bottomBorder: hairlineSide(context),
       backgroundColor: context.pageColor,
-      titleWidget: Row(
-        children: [
-          Flexible(
-            child: WindowDragRegion(
+      titleWidget: SizedBox(
+        width: double.infinity,
+        height: Sizes.header,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            const Positioned.fill(
+              child: WindowDragRegion(child: SizedBox.expand()),
+            ),
+            WindowDragRegion(
               allowDoubleTap: false,
               child: _WorkspaceHeaderTitle(
                 channel: channel,
@@ -656,11 +662,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 detailsTarget: detailsTarget,
               ),
             ),
-          ),
-          const Expanded(
-            child: WindowDragRegion(child: SizedBox(height: Sizes.header)),
-          ),
-        ],
+          ],
+        ),
       ),
       searchState: canSearchChat ? _buildChatSearchState(context, l10n) : null,
       searchActions: canSearchChat ? _buildChatSearchActions(l10n) : const [],
