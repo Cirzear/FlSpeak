@@ -359,7 +359,12 @@ class MemberDetailsPane extends ConsumerWidget {
                                         padding: const EdgeInsets.only(
                                           right: 4,
                                         ),
-                                        child: MetaChip(label: cap),
+                                        child: TonalChip(
+                                          label: cap,
+                                          color: context.raisedSurfaceColor,
+                                          foregroundColor:
+                                              scheme.onSurfaceVariant,
+                                        ),
                                       ),
                                   ],
                                 ],

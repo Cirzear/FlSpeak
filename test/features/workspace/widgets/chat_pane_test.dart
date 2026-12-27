@@ -224,7 +224,7 @@ void main() {
       key.currentState!.replaceMessages(messages);
       await tester.pumpAndSettle();
       final scroll = tester
-          .widget<PrismListView>(find.byType(PrismListView))
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
           .controller!;
       scroll.jumpTo(0);
       await tester.pump();
@@ -247,7 +247,7 @@ void main() {
       ]);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      await tester.drag(find.byType(PrismListView), const Offset(0, 300));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
       await tester.pumpAndSettle();
       expect(scroll.position.extentAfter, greaterThan(72));
 
@@ -395,6 +395,8 @@ void main() {
         locale: const Locale('zh'),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) =>
+            PrismRootScope(brightness: Brightness.light, child: child!),
         home: Scaffold(
           body: ChatPane(
             channelName: 'Lobby',
@@ -432,6 +434,8 @@ void main() {
         locale: const Locale('zh'),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) =>
+            PrismRootScope(brightness: Brightness.light, child: child!),
         home: Scaffold(
           body: ChatPane(
             channelName: 'Lobby',
@@ -954,7 +958,7 @@ void main() {
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
 
       // 点击输入框与发送栏外部区域时仍能正常收起焦点。
-      await tester.tap(find.byType(PrismListView));
+      await tester.tap(find.byType(CustomScrollView));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
     },
@@ -1065,7 +1069,7 @@ void main() {
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
 
       // 上传期间用户主动点到消息列表失焦。
-      await tester.tap(find.byType(PrismListView));
+      await tester.tap(find.byType(CustomScrollView));
       await tester.pump();
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
 
@@ -1239,7 +1243,7 @@ void main() {
 
       await mount(null);
       expect(find.byType(LiquidGlass), findsNothing);
-      final listFinder = find.byType(PrismListView);
+      final listFinder = find.byType(CustomScrollView);
       final scrollable = tester.state<ScrollableState>(
         find
             .descendant(of: listFinder, matching: find.byType(Scrollable))
@@ -2289,11 +2293,11 @@ void main() {
 
       final scrollable = tester.state<ScrollableState>(
         find.descendant(
-          of: find.byType(PrismListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         ),
       );
-      await tester.drag(find.byType(PrismListView), const Offset(0, 600));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
       await tester.pumpAndSettle();
       expect(scrollable.position.extentAfter, greaterThan(160));
       expect(scrollPill, findsOneWidget);
@@ -2399,7 +2403,7 @@ void main() {
 
       final scrollable = tester.state<ScrollableState>(
         find.descendant(
-          of: find.byType(PrismListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         ),
       );

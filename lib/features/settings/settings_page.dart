@@ -147,8 +147,7 @@ class _SettingsPageState extends _SettingsPageStateBase
     AppLocalizations l10n, {
     required bool showHotkeys,
     required bool showDesktopTray,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  }) => SectionColumn(
     children: [
       generateSection(
         title: l10n.settingsSectionCall,
@@ -362,10 +361,6 @@ class _SettingsPageState extends _SettingsPageStateBase
     };
 
     final Color pageColor = context.pageColor;
-    final startsWithSectionHeader = switch (_activeCategory) {
-      SettingsCategory.appearance || SettingsCategory.about => false,
-      _ => true,
-    };
 
     final Widget rightContent = SurfaceScope(
       level: SurfaceLevel.page,
@@ -377,15 +372,12 @@ class _SettingsPageState extends _SettingsPageStateBase
         body: Builder(
           builder: (bodyContext) {
             final safePadding = MediaQuery.paddingOf(bodyContext);
-            final topPadding = startsWithSectionHeader
-                ? bodyContext.sectionsTopPadding
-                : bodyContext.contentTopPadding;
             return Material(
               color: pageColor,
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   (compact ? 16.0 : 32.0) + safePadding.left,
-                  topPadding,
+                  bodyContext.contentTopPadding,
                   (compact ? 16.0 : 32.0) + safePadding.right,
                   40.0 +
                       CompactBottomInsetScope.of(bodyContext) +

@@ -241,7 +241,6 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
     final avatarUid = widget.avatarUid;
     if (_editingAvatar && avatarUid != null) {
       final avatarNickname = _editing && _draft.text.trim().isNotEmpty
@@ -278,7 +277,10 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: ShapeDecoration(
-            color: surfaceColorFor(context.raisedSurfaceLevel, scheme),
+            color: surfaceColorFor(
+              context.raisedSurfaceLevel,
+              context.prismScheme,
+            ),
             shape: AppShape.xl,
           ),
           child: AnimatedSwitcher(
@@ -403,7 +405,6 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _commit(),
               decoration: InputDecoration(
-                isDense: true,
                 hintText: l10n.connectNicknameLabel,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 8,

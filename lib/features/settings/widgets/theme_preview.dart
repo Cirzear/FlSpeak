@@ -9,11 +9,11 @@ import '../../../core/preferences.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/prism.dart';
 
-class _ColorSchemeTween extends Tween<ColorScheme> {
+class _ColorSchemeTween extends Tween<PrismColorScheme> {
   _ColorSchemeTween({super.end});
 
   @override
-  ColorScheme lerp(double t) => ColorScheme.lerp(begin!, end!, t);
+  PrismColorScheme lerp(double t) => PrismColorScheme.lerp(begin!, end!, t);
 }
 
 /// 外观设置页顶部唯一的交互式实时预览卡片，反映明暗、纯黑、主题色、底栏、液态玻璃、
@@ -94,7 +94,7 @@ class _ThemeLivePreviewState extends ConsumerState<ThemeLivePreview>
       AppThemePreference.dark => Brightness.dark,
       AppThemePreference.system => MediaQuery.platformBrightnessOf(context),
     };
-    final previewScheme = buildAppColorScheme(
+    final previewScheme = buildPrismColorScheme(
       brightness: brightness,
       primaryColor: primaryColor,
       colorStyle: colorStyle,
@@ -129,7 +129,7 @@ class _ThemeLivePreviewState extends ConsumerState<ThemeLivePreview>
             ),
             child: ClipRSuperellipse(
               borderRadius: AppRadius.all(corner),
-              child: TweenAnimationBuilder<ColorScheme>(
+              child: TweenAnimationBuilder<PrismColorScheme>(
                 tween: _ColorSchemeTween(end: previewScheme),
                 duration: _duration,
                 builder: (_, animatedScheme, _) => AnimatedSwitcher(
@@ -178,7 +178,7 @@ class MiniScreen extends StatelessWidget {
 
   static const int destinationCount = 3;
 
-  final ColorScheme colorScheme;
+  final PrismColorScheme colorScheme;
   final bool floatingBar;
   final bool liquidGlass;
   final String? fontFamily;
@@ -279,7 +279,7 @@ class _MiniScreenPainter extends CustomPainter {
     required this.progress,
   });
 
-  final ColorScheme colorScheme;
+  final PrismColorScheme colorScheme;
   final bool floatingBar;
   final bool liquidGlass;
   final String? fontFamily;
@@ -362,7 +362,7 @@ class _MiniScreenPainter extends CustomPainter {
     final bar = geometry.bar;
     final unit = geometry.unit;
     final path = AppShape.full.getOuterPath(bar);
-    final style = LiquidGlassStyle.pill(toPrismColorScheme(colorScheme));
+    final style = LiquidGlassStyle.pill(colorScheme);
     canvas
       ..save()
       ..clipPath(
@@ -528,7 +528,7 @@ class _PageSketch {
   static const double _gap = 0.6;
 
   final Canvas canvas;
-  final ColorScheme colorScheme;
+  final PrismColorScheme colorScheme;
   final double unit;
   final Rect content;
   final String? fontFamily;

@@ -508,7 +508,10 @@ class _ViewerTitlePill extends StatelessWidget {
         child: content,
       );
     }
-    final fill = surfaceColorFor(floatingSurfaceLevelFor(scheme), scheme);
+    final fill = surfaceColorFor(
+      floatingSurfaceLevelFor(context.prismScheme),
+      context.prismScheme,
+    );
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: fill,

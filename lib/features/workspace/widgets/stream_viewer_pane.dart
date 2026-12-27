@@ -691,9 +691,11 @@ class _PublisherViewerCountTrigger extends StatelessWidget {
       child: Semantics(
         label: '${l10n.streamViewersTitle}: $label',
         excludeSemantics: true,
-        child: MetaChip(
+        child: TonalChip(
           key: const ValueKey('stream-publisher-viewer-count'),
           label: label,
+          color: context.raisedSurfaceColor,
+          foregroundColor: context.scheme.onSurfaceVariant,
         ),
       ),
     );

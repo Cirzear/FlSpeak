@@ -114,7 +114,10 @@ class _AvatarEditorState extends ConsumerState<AvatarEditor> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: ShapeDecoration(
-            color: surfaceColorFor(context.raisedSurfaceLevel, context.scheme),
+            color: surfaceColorFor(
+              context.raisedSurfaceLevel,
+              context.prismScheme,
+            ),
             shape: AppShape.xl,
           ),
           child: Column(

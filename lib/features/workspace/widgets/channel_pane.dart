@@ -1042,12 +1042,13 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
     );
 
     final useGlass = LiquidGlassScope.of(context);
-    final floatingLevel = floatingSurfaceLevelFor(scheme);
+    final prismScheme = context.prismScheme;
+    final floatingLevel = floatingSurfaceLevelFor(prismScheme);
     final ribbonFill = useGlass
         ? scheme.surfaceContainerLowest.withValues(
             alpha: context.isDark ? 0.42 : 0.45,
           )
-        : surfaceColorFor(floatingLevel.next, scheme);
+        : surfaceColorFor(floatingLevel.next, prismScheme);
 
     final cardBody = ClipRSuperellipse(
       borderRadius: AppRadius.xl,
@@ -1198,7 +1199,7 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
           )
         : DecoratedBox(
             decoration: ShapeDecoration(
-              color: surfaceColorFor(floatingLevel, scheme),
+              color: surfaceColorFor(floatingLevel, prismScheme),
               shape: AppShape.xl,
               shadows: dockShadowsOf(context),
             ),

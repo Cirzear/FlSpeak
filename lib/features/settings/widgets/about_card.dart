@@ -130,7 +130,7 @@ class _AboutCardState extends ConsumerState<AboutCard> {
         ? '$rawVersion-debug'
         : rawVersion;
 
-    final sectionBg = surfaceColorFor(SurfaceLevel.block, scheme);
+    final sectionBg = surfaceColorFor(SurfaceLevel.block, context.prismScheme);
 
     return SurfaceCard(
       clip: true,

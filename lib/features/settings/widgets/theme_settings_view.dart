@@ -420,7 +420,7 @@ class _TextScaleSectionState extends ConsumerState<_TextScaleSection> {
                         vertical: 4,
                       ),
                       decoration: ShapeDecoration(
-                        color: surfaceColorFor(level.next, scheme),
+                        color: surfaceColorFor(level.next, context.prismScheme),
                         shape: AppShape.full,
                       ),
                       child: Text(

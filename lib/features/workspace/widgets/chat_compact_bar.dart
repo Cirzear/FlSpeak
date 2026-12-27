@@ -109,12 +109,14 @@ class _CompactWorkspaceBottomBarState
     Color? color,
     required Widget child,
   }) {
-    final scheme = context.scheme;
     final glass = floating && LiquidGlassScope.of(context);
     final fill =
         color ??
         (floating
-            ? surfaceColorFor(floatingSurfaceLevelFor(scheme), scheme)
+            ? surfaceColorFor(
+                floatingSurfaceLevelFor(context.prismScheme),
+                context.prismScheme,
+              )
             : context.raisedSurfaceColor);
     if (glass && color == null) {
       return LiquidGlass(
@@ -223,12 +225,8 @@ class _CompactWorkspaceBottomBarState
                       decoration: InputDecoration(
                         hintText: widget.hintText,
                         hintMaxLines: 1,
-                        hintStyle: texts.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
                         filled: false,
                         hoverColor: Colors.transparent,
-                        isDense: true,
                         border: const NoInputBorder(),
                         enabledBorder: const NoInputBorder(),
                         focusedBorder: const NoInputBorder(),
@@ -583,7 +581,6 @@ class _CompactWorkspaceBottomBarState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final floating = ref.watch(
       preferencesProvider.select((prefs) => prefs.floatingNavigationBar),
@@ -694,7 +691,10 @@ class _CompactWorkspaceBottomBarState
     }
 
     return Surface(
-      color: surfaceColorFor(floatingSurfaceLevelFor(scheme), scheme),
+      color: surfaceColorFor(
+        floatingSurfaceLevelFor(context.prismScheme),
+        context.prismScheme,
+      ),
       shape: Border(top: BorderSide(color: dividerColorOf(context))),
       child: SafeArea(
         top: false,

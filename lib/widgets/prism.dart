@@ -102,7 +102,6 @@ export 'package:prism_ui/prism_ui.dart'
         Measure,
         MeasureScope,
         MemoBuilder,
-        MetaChip,
         NavigationBar,
         NavigationDestination,
         NavigationDock,
@@ -125,6 +124,7 @@ export 'package:prism_ui/prism_ui.dart'
         PrismScaffold,
         ScaffoldBar,
         ScaffoldSurface,
+        SectionColumn,
         SelectableText,
         SelectionArea,
         SelectionBadge,
@@ -444,10 +444,9 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final level = prism.SurfaceScope.of(context).next;
     final resolvedShape = shape ?? prism.AppShape.xl;
-    final fill = color ?? surfaceColorFor(level, scheme);
+    final fill = color ?? level.colorOf(prism.Theme.of(context).colorScheme);
     final Widget body = prism.SurfaceScope(level: level, child: child);
     return DecoratedBox(
       decoration: ShapeDecoration(color: fill, shape: resolvedShape),
@@ -1106,7 +1105,6 @@ class _SearchFieldState extends State<SearchField> {
                       decoration: prism.InputDecoration(
                         filled: false,
                         hoverColor: Colors.transparent,
-                        isDense: true,
                         hintText: effectiveHint,
                         border: const prism.NoInputBorder(),
                         enabledBorder: const prism.NoInputBorder(),

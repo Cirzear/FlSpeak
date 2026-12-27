@@ -423,7 +423,7 @@ class _CaptureQualityCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: surfaceColorFor(context.raisedSurfaceLevel, scheme),
+        color: surfaceColorFor(context.raisedSurfaceLevel, context.prismScheme),
         shape: AppShape.lg,
       ),
       child: Padding(
@@ -486,7 +486,7 @@ class _AudioShareOptionCard extends StatelessWidget {
     return DecoratedBox(
       key: const ValueKey('screen-share-audio-section'),
       decoration: ShapeDecoration(
-        color: surfaceColorFor(context.raisedSurfaceLevel, scheme),
+        color: surfaceColorFor(context.raisedSurfaceLevel, context.prismScheme),
         shape: AppShape.lg,
       ),
       child: Padding(

@@ -463,7 +463,7 @@ class ScaffoldState extends State<Scaffold>
     final label = useCloseIcon ? localizations.close : localizations.back;
     final glyph = useCloseIcon
         ? Glyphs.close
-        : Glyphs.backFor(Theme.of(context).platform);
+        : Glyphs.backFor(defaultTargetPlatform);
     return AppBarActionButton(
       data: IconButtonData(glyph: glyph, onPressed: onPressed, tooltip: label),
       icon: Semantics(label: label, child: GlyphIcon(glyph)),
@@ -743,6 +743,7 @@ class ScaffoldState extends State<Scaffold>
         ModalRoute.of(context)?.impliesAppBarDismissal == true;
     final compactTitle = isCompact || pushed;
     final titleEndInset = appBarActionInset(
+      context,
       isCompactBar(context, isMobileView),
     );
     // Under a sheet the bar drops its actions, so none reads as the sheet's.

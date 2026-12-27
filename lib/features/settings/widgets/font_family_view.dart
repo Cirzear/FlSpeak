@@ -178,7 +178,6 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
                   key: const ValueKey('font-search-status'),
                   isLoading: _installed == null,
                   isEmpty: !hasAnyResult,
-                  holdsArrival: false,
                   loadingStatus: const NullStatus(
                     illustration: _FontsIllustration(),
                   ),

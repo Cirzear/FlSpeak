@@ -795,8 +795,9 @@ void main() {
 
       for (final brightness in Brightness.values) {
         final theme = buildAppTheme(brightness);
-        final pageColor = surfaceColorFor(SurfaceLevel.page, theme.colorScheme);
-        final cardColor = surfaceColorFor(SurfaceLevel.card, theme.colorScheme);
+        final prismScheme = buildPrismColorScheme(brightness: brightness);
+        final pageColor = surfaceColorFor(SurfaceLevel.page, prismScheme);
+        final cardColor = surfaceColorFor(SurfaceLevel.card, prismScheme);
         expect(cardColor, isNot(pageColor));
 
         await tester.pumpWidget(

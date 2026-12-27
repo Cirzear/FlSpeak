@@ -433,15 +433,9 @@ void main() {
   testWidgets(
     'light mode MembersPane uses SurfaceCard and MemberDetailsPane divider uses dividerColorOf',
     (tester) async {
-      final theme = buildAppTheme(Brightness.light);
-      final expectedCardColor = surfaceColorFor(
-        SurfaceLevel.card,
-        theme.colorScheme,
-      );
-      final expectedPageColor = surfaceColorFor(
-        SurfaceLevel.page,
-        theme.colorScheme,
-      );
+      final prismScheme = buildPrismColorScheme(brightness: Brightness.light);
+      final expectedCardColor = surfaceColorFor(SurfaceLevel.card, prismScheme);
+      final expectedPageColor = surfaceColorFor(SurfaceLevel.page, prismScheme);
       expect(expectedCardColor, isNot(expectedPageColor));
 
       await _mountWorkspace(

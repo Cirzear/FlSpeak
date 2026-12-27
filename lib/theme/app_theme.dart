@@ -30,63 +30,10 @@ extension SurfaceContext on BuildContext {
   prism.SurfaceLevel get surfaceLevel => prism.SurfaceScope.of(this);
   prism.SurfaceLevel get raisedSurfaceLevel => surfaceLevel.next;
   Color get surfaceColor =>
-      surfaceLevel.colorOf(_toPrismColorScheme(Theme.of(this).colorScheme));
-  Color get raisedSurfaceColor => raisedSurfaceLevel.colorOf(
-    _toPrismColorScheme(Theme.of(this).colorScheme),
-  );
+      surfaceLevel.colorOf(prism.Theme.of(this).colorScheme);
+  Color get raisedSurfaceColor =>
+      raisedSurfaceLevel.colorOf(prism.Theme.of(this).colorScheme);
 }
-
-prism.ColorScheme toPrismColorScheme(ColorScheme s) => _toPrismColorScheme(s);
-
-prism.ColorScheme _toPrismColorScheme(ColorScheme s) => prism.ColorScheme(
-  brightness: s.brightness,
-  primary: s.primary,
-  onPrimary: s.onPrimary,
-  primaryContainer: s.primaryContainer,
-  onPrimaryContainer: s.onPrimaryContainer,
-  primaryFixed: s.primaryFixed,
-  primaryFixedDim: s.primaryFixedDim,
-  onPrimaryFixed: s.onPrimaryFixed,
-  onPrimaryFixedVariant: s.onPrimaryFixedVariant,
-  secondary: s.secondary,
-  onSecondary: s.onSecondary,
-  secondaryContainer: s.secondaryContainer,
-  onSecondaryContainer: s.onSecondaryContainer,
-  secondaryFixed: s.secondaryFixed,
-  secondaryFixedDim: s.secondaryFixedDim,
-  onSecondaryFixed: s.onSecondaryFixed,
-  onSecondaryFixedVariant: s.onSecondaryFixedVariant,
-  tertiary: s.tertiary,
-  onTertiary: s.onTertiary,
-  tertiaryContainer: s.tertiaryContainer,
-  onTertiaryContainer: s.onTertiaryContainer,
-  tertiaryFixed: s.tertiaryFixed,
-  tertiaryFixedDim: s.tertiaryFixedDim,
-  onTertiaryFixed: s.onTertiaryFixed,
-  onTertiaryFixedVariant: s.onTertiaryFixedVariant,
-  error: s.error,
-  onError: s.onError,
-  errorContainer: s.errorContainer,
-  onErrorContainer: s.onErrorContainer,
-  surface: s.surface,
-  onSurface: s.onSurface,
-  surfaceDim: s.surfaceDim,
-  surfaceBright: s.surfaceBright,
-  surfaceContainerLowest: s.surfaceContainerLowest,
-  surfaceContainerLow: s.surfaceContainerLow,
-  surfaceContainer: s.surfaceContainer,
-  surfaceContainerHigh: s.surfaceContainerHigh,
-  surfaceContainerHighest: s.surfaceContainerHighest,
-  onSurfaceVariant: s.onSurfaceVariant,
-  outline: s.outline,
-  outlineVariant: s.outlineVariant,
-  shadow: s.shadow,
-  scrim: s.scrim,
-  inverseSurface: s.inverseSurface,
-  onInverseSurface: s.onInverseSurface,
-  inversePrimary: s.inversePrimary,
-  surfaceTint: s.surfaceTint,
-);
 
 ColorScheme _fromPrismColorScheme(prism.ColorScheme s) => ColorScheme(
   brightness: s.brightness,
@@ -95,32 +42,32 @@ ColorScheme _fromPrismColorScheme(prism.ColorScheme s) => ColorScheme(
   primaryContainer: s.primaryContainer,
   onPrimaryContainer: s.onPrimaryContainer,
   primaryFixed: s.primaryFixed,
-  primaryFixedDim: s.primaryFixedDim,
-  onPrimaryFixed: s.onPrimaryFixed,
-  onPrimaryFixedVariant: s.onPrimaryFixedVariant,
+  primaryFixedDim: s.primary,
+  onPrimaryFixed: s.onPrimary,
+  onPrimaryFixedVariant: s.onPrimary,
   secondary: s.secondary,
-  onSecondary: s.onSecondary,
+  onSecondary: s.onSecondaryContainer,
   secondaryContainer: s.secondaryContainer,
   onSecondaryContainer: s.onSecondaryContainer,
-  secondaryFixed: s.secondaryFixed,
-  secondaryFixedDim: s.secondaryFixedDim,
-  onSecondaryFixed: s.onSecondaryFixed,
-  onSecondaryFixedVariant: s.onSecondaryFixedVariant,
+  secondaryFixed: s.secondary,
+  secondaryFixedDim: s.secondary,
+  onSecondaryFixed: s.onSecondaryContainer,
+  onSecondaryFixedVariant: s.onSecondaryContainer,
   tertiary: s.tertiary,
-  onTertiary: s.onTertiary,
+  onTertiary: s.onTertiaryContainer,
   tertiaryContainer: s.tertiaryContainer,
   onTertiaryContainer: s.onTertiaryContainer,
-  tertiaryFixed: s.tertiaryFixed,
-  tertiaryFixedDim: s.tertiaryFixedDim,
-  onTertiaryFixed: s.onTertiaryFixed,
-  onTertiaryFixedVariant: s.onTertiaryFixedVariant,
+  tertiaryFixed: s.tertiary,
+  tertiaryFixedDim: s.tertiary,
+  onTertiaryFixed: s.onTertiaryContainer,
+  onTertiaryFixedVariant: s.onTertiaryContainer,
   error: s.error,
   onError: s.onError,
   errorContainer: s.errorContainer,
   onErrorContainer: s.onErrorContainer,
   surface: s.surface,
   onSurface: s.onSurface,
-  surfaceDim: s.surfaceDim,
+  surfaceDim: s.surface,
   surfaceBright: s.surfaceBright,
   surfaceContainerLowest: s.surfaceContainerLowest,
   surfaceContainerLow: s.surfaceContainerLow,
@@ -174,16 +121,15 @@ extension StatusColorsOf on BuildContext {
 
 extension AppSchemeOf on BuildContext {
   ColorScheme get scheme => Theme.of(this).colorScheme;
+  prism.ColorScheme get prismScheme => prism.Theme.of(this).colorScheme;
   TextTheme get texts => Theme.of(this).textTheme;
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 
   /// 卡片表面按当前上下文或卡片层级取色，依靠明度台阶区分页面。
-  Color get cardColor =>
-      prism.SurfaceLevel.card.colorOf(_toPrismColorScheme(scheme));
+  Color get cardColor => prism.SurfaceLevel.card.colorOf(prismScheme);
 
   /// 主内容底板按页面表面层级取色。
-  Color get pageColor =>
-      prism.SurfaceLevel.page.colorOf(_toPrismColorScheme(scheme));
+  Color get pageColor => prism.SurfaceLevel.page.colorOf(prismScheme);
 
   /// 分隔线颜色取 `onSurface` 14% 不透明度。
   Color get hairline => dividerColorOf(this);
@@ -468,7 +414,7 @@ prism.ColorStyle prismColorStyleOf(AppColorStyle style) => switch (style) {
   AppColorStyle.monochrome => prism.ColorStyle.monochrome,
 };
 
-ColorScheme _ensurePrimaryContrast(ColorScheme scheme) {
+prism.ColorScheme _ensurePrimaryContrast(prism.ColorScheme scheme) {
   if (_contrast(scheme.onPrimary, scheme.primary) >= 4.5) {
     return scheme;
   }
@@ -499,6 +445,7 @@ typedef _ThemeKey = (
   String?,
 );
 
+final Map<_SchemeKey, prism.ColorScheme> _prismColorSchemeCache = {};
 final Map<_SchemeKey, ColorScheme> _colorSchemeCache = {};
 final Map<_ThemeKey, ThemeData> _materialThemeCache = {};
 final Map<_ThemeKey, prism.ThemeData> _prismThemeCache = {};
@@ -517,6 +464,30 @@ T _cachePut<_K, T>(Map<_K, T> cache, _K key, T Function() create) {
   return built;
 }
 
+/// 按亮度、种子色、风格与纯黑开关生成并缓存 `prism_ui` [prism.ColorScheme]。
+prism.ColorScheme buildPrismColorScheme({
+  required Brightness brightness,
+  int primaryColor = defaultPrimaryColor,
+  AppColorStyle colorStyle = AppColorStyle.vivid,
+  bool pureBlack = false,
+}) {
+  final effectivePureBlack = pureBlack && brightness == Brightness.dark;
+  return _cachePut(
+    _prismColorSchemeCache,
+    (brightness, primaryColor, colorStyle, effectivePureBlack),
+    () {
+      final prismSeeded = prism.seededColorScheme(
+        seedColor: Color(primaryColor),
+        brightness: brightness,
+        style: prismColorStyleOf(colorStyle),
+      );
+      final applied = prism.ColorSchemeExtension(prismSeeded)
+          .toPureBlack(effectivePureBlack);
+      return _ensurePrimaryContrast(applied);
+    },
+  );
+}
+
 /// 按亮度、种子色、风格与纯黑开关生成并缓存 Material [ColorScheme]。
 ColorScheme buildAppColorScheme({
   required Brightness brightness,
@@ -528,16 +499,14 @@ ColorScheme buildAppColorScheme({
   return _cachePut(
     _colorSchemeCache,
     (brightness, primaryColor, colorStyle, effectivePureBlack),
-    () {
-      final prismSeeded = prism.seededColorScheme(
-        seedColor: Color(primaryColor),
+    () => _fromPrismColorScheme(
+      buildPrismColorScheme(
         brightness: brightness,
-        style: prismColorStyleOf(colorStyle),
-      );
-      final applied = prism.ColorSchemeExtension(prismSeeded)
-          .toPureBlack(effectivePureBlack);
-      return _ensurePrimaryContrast(_fromPrismColorScheme(applied));
-    },
+        primaryColor: primaryColor,
+        colorStyle: colorStyle,
+        pureBlack: effectivePureBlack,
+      ),
+    ),
   );
 }
 
@@ -547,11 +516,11 @@ const List<String> _cjkFontFallback = [
   'Noto Sans CJK SC',
 ];
 
-Color surfaceColorFor(prism.SurfaceLevel level, ColorScheme scheme) =>
-    level.colorOf(_toPrismColorScheme(scheme));
+Color surfaceColorFor(prism.SurfaceLevel level, prism.ColorScheme scheme) =>
+    level.colorOf(scheme);
 
-prism.SurfaceLevel floatingSurfaceLevelFor(ColorScheme scheme) =>
-    prism.SurfaceLevel.floatingOf(_toPrismColorScheme(scheme));
+prism.SurfaceLevel floatingSurfaceLevelFor(prism.ColorScheme scheme) =>
+    prism.SurfaceLevel.floatingOf(scheme);
 
 /// 按主题参数缓存 `prism_ui` 主题实例，避免非主题重建时触发 `ThemeCrossFade`。
 prism.ThemeData buildPrismTheme(
@@ -573,21 +542,17 @@ prism.ThemeData buildPrismTheme(
     fontFamily,
   );
   return _cachePut(_prismThemeCache, key, () {
-    final materialScheme = buildAppColorScheme(
+    final scheme = buildPrismColorScheme(
       brightness: brightness,
       primaryColor: primaryColor,
       colorStyle: colorStyle,
       pureBlack: effectivePureBlack,
     );
-    final scheme = _toPrismColorScheme(materialScheme);
-    final elevated = _toPrismColorScheme(elevatedColorScheme(materialScheme));
     return prism.ThemeData(
       colorScheme: scheme,
-      platform: effectivePlatform,
       fontFamily: fontFamily,
       fontFamilyFallback: _cjkFontFallback,
       scaffoldBackgroundColor: prism.SurfaceLevel.page.colorOf(scheme),
-      elevatedColorScheme: elevated,
     );
   });
 }
@@ -612,17 +577,18 @@ ThemeData buildAppTheme(
     fontFamily,
   );
   return _cachePut(_materialThemeCache, key, () {
-    final scheme = buildAppColorScheme(
+    final prismScheme = buildPrismColorScheme(
       brightness: brightness,
       primaryColor: primaryColor,
       colorStyle: colorStyle,
       pureBlack: effectivePureBlack,
     );
+    final scheme = _fromPrismColorScheme(prismScheme);
     final dark = brightness == Brightness.dark;
     final text = _textTheme(brightness, fontFamily: fontFamily);
     final floatingSurface = surfaceColorFor(
-      floatingSurfaceLevelFor(scheme),
-      scheme,
+      floatingSurfaceLevelFor(prismScheme),
+      prismScheme,
     );
 
     final status = dark
@@ -657,7 +623,10 @@ ThemeData buildAppTheme(
       brightness: brightness,
       platform: effectivePlatform,
       colorScheme: scheme,
-      scaffoldBackgroundColor: surfaceColorFor(prism.SurfaceLevel.page, scheme),
+      scaffoldBackgroundColor: surfaceColorFor(
+        prism.SurfaceLevel.page,
+        prismScheme,
+      ),
       textTheme: text,
       extensions: [status],
       visualDensity: VisualDensity.standard,
@@ -676,7 +645,7 @@ ThemeData buildAppTheme(
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        color: surfaceColorFor(prism.SurfaceLevel.card, scheme),
+        color: surfaceColorFor(prism.SurfaceLevel.card, prismScheme),
         shape: prism.AppShape.md,
       ),
       listTileTheme: ListTileThemeData(
@@ -798,7 +767,7 @@ ThemeData buildAppTheme(
         contentTextStyle: text.bodyMedium,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: surfaceColorFor(prism.SurfaceLevel.page, scheme),
+        backgroundColor: surfaceColorFor(prism.SurfaceLevel.page, prismScheme),
         surfaceTintColor: Colors.transparent,
         shape: prism.AppShape.top(prism.AppCorner.xxl),
       ),

@@ -291,14 +291,9 @@ void main() {
       addTearDown(container.dispose);
 
       final theme = buildAppTheme(Brightness.light);
-      final expectedPageColor = surfaceColorFor(
-        SurfaceLevel.page,
-        theme.colorScheme,
-      );
-      final expectedCardColor = surfaceColorFor(
-        SurfaceLevel.card,
-        theme.colorScheme,
-      );
+      final prismScheme = buildPrismColorScheme(brightness: Brightness.light);
+      final expectedPageColor = surfaceColorFor(SurfaceLevel.page, prismScheme);
+      final expectedCardColor = surfaceColorFor(SurfaceLevel.card, prismScheme);
       expect(expectedCardColor, isNot(expectedPageColor));
 
       await tester.pumpWidget(

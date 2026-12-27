@@ -21,6 +21,9 @@ import 'package:flspeak/widgets/prism.dart';
 final _zh = lookupAppLocalizations(const Locale('zh'));
 final _en = lookupAppLocalizations(const Locale('en'));
 
+Widget _wrapPrism(BuildContext context, Widget? child) =>
+    PrismRootScope(brightness: Brightness.light, child: child!);
+
 const _fullAccess = ChannelFileAccessView(
   supportsCreateDirectory: true,
   canBrowse: true,
@@ -283,6 +286,7 @@ void main() {
               locale: Locale('zh'),
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
+              builder: _wrapPrism,
               home: Scaffold(body: ChannelFilesPane(channelId: 5)),
             ),
           ),
@@ -366,6 +370,7 @@ void main() {
             locale: Locale('zh'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: _wrapPrism,
             home: Scaffold(body: ChannelFilesPane(channelId: 5)),
           ),
         ),
@@ -418,6 +423,7 @@ void main() {
             locale: Locale('zh'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: _wrapPrism,
             home: Scaffold(body: ChannelFilesPane(channelId: 5)),
           ),
         ),
@@ -468,6 +474,7 @@ void main() {
             locale: Locale('en'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: _wrapPrism,
             home: Scaffold(body: ChannelFilesPane(channelId: 5)),
           ),
         ),
@@ -546,6 +553,7 @@ void main() {
             locale: Locale('en'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: _wrapPrism,
             home: Scaffold(body: ChannelFilesPane(channelId: 5)),
           ),
         ),
@@ -611,6 +619,7 @@ void main() {
             locale: Locale('en'),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: _wrapPrism,
             home: Scaffold(body: ChannelFilesPane(channelId: 5)),
           ),
         ),

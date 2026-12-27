@@ -360,7 +360,7 @@ void main() {
         find.descendant(
           of: find.descendant(
             of: find.byType(ChatPane),
-            matching: find.byType(PrismListView),
+            matching: find.byType(CustomScrollView),
           ),
           matching: find.byType(FadeTransition),
         ),
@@ -838,11 +838,11 @@ void main() {
       // Scroll up to show pill, then append 1 incoming message -> 0 MessageContent rebuilds.
       final scrollable = tester.state<ScrollableState>(
         find.descendant(
-          of: find.byType(PrismListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         ),
       );
-      await tester.drag(find.byType(PrismListView), const Offset(0, 600));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('chat-scroll-pill')), findsOneWidget);
 

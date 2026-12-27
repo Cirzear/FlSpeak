@@ -225,7 +225,7 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                 shadows: menuShadowsOf(context),
                 clip: true,
                 child: SurfaceScope(
-                  level: floatingSurfaceLevelFor(scheme),
+                  level: floatingSurfaceLevelFor(context.prismScheme),
                   child: PrismListView(
                     controller: _autocompleteScroll,
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -431,10 +431,8 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                         decoration: InputDecoration(
                           hintText: hintText,
                           hintMaxLines: 1,
-                          hintStyle: hintStyle,
                           filled: false,
                           hoverColor: Colors.transparent,
-                          isDense: true,
                           border: const NoInputBorder(),
                           enabledBorder: const NoInputBorder(),
                           focusedBorder: const NoInputBorder(),

@@ -1366,220 +1366,244 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                     delegate: _chatSelectionDelegate,
                     child: ValueListenableBuilder<double>(
                       valueListenable: _dockInset,
-                      builder: (context, dockInset, _) => PrismListView(
+                      builder: (context, dockInset, _) => CustomScrollView(
                         controller: _scroll,
-                        listController: _listController,
                         // 拖动消息列表时收起键盘，避免触屏上键盘挡住输入区。
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: EdgeInsets.fromLTRB(
-                          horizontal,
-                          _searchOpen ? 76 : 24,
-                          horizontal,
-                          24 + dockInset,
-                        ),
-                        estimatedItemExtent: 84,
-                        itemCount: displayItems.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: _contentMaxWidth,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (widget.loadingOlderHistory)
-                                      const Padding(
-                                        padding: EdgeInsets.only(bottom: 12),
-                                        child: Center(
-                                          child: ActivityIndicator(size: 18),
-                                        ),
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontal,
+                              _searchOpen ? 76 : 24,
+                              horizontal,
+                              24 + dockInset,
+                            ),
+                            sliver: SliverPrismList(
+                              listController: _listController,
+                              estimatedItemExtent: 84,
+                              itemCount: displayItems.length + 1,
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  return Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: _contentMaxWidth,
                                       ),
-                                    _Welcome(
-                                      title: welcomeTitle,
-                                      body: welcomeBody,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }
-                          final displayItem = displayItems[index - 1];
-                          switch (displayItem) {
-                            case SingleChatDisplayItem(
-                              :final messageIndex,
-                              :final message,
-                              :final collapseStackEntries,
-                            ):
-                              final animateEntry = identical(
-                                message,
-                                _animatedMessage,
-                              );
-                              final isSelected =
-                                  _selecting &&
-                                  _selectedMessages.contains(message);
-                              final rowIsMatch =
-                                  _searchOpen &&
-                                  _searchMatchSet.contains(messageIndex);
-                              final rowHighlightQuery = rowIsMatch
-                                  ? _searchQuery
-                                  : '';
-                              final rowIsActiveMatch =
-                                  rowIsMatch &&
-                                  _searchMatches.isNotEmpty &&
-                                  _searchMatches[_searchCursor] == messageIndex;
-                              final canCollapse =
-                                  collapseStackEntries != null && !_selecting;
-                              return Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: _contentMaxWidth,
-                                  ),
-                                  child: MemoBuilder(
-                                    inputs: [
-                                      message,
-                                      animateEntry,
-                                      context.isCompact,
-                                      _selecting,
-                                      isSelected,
-                                      _canSend,
-                                      rowHighlightQuery,
-                                      rowIsActiveMatch,
-                                      canCollapse,
-                                    ],
-                                    builder: (context) => _MessageRow(
-                                      avatar: widget.avatarBuilder?.call(
-                                        message,
-                                      ),
-                                      message: message,
-                                      highlightQuery: rowHighlightQuery,
-                                      activeHighlight: rowIsActiveMatch,
-                                      onImageTap: (url) => _openImage(
-                                        url,
-                                        channelId: pinnedChannelIdForMessage(
-                                          message,
-                                        ),
-                                        messageIndex: messageIndex,
-                                      ),
-                                      onSaveImage: _saveImage,
-                                      animateEntry: animateEntry,
-                                      selecting: _selecting,
-                                      selected: isSelected,
-                                      selectionDelegate: _chatSelectionDelegate,
-                                      onCopy: () => unawaited(
-                                        _dragSelection.isNotEmpty
-                                            ? _copyText(_dragSelection)
-                                            : _copyMessages([message]),
-                                      ),
-                                      onQuote: _canSend
-                                          ? () => _quoteMessage(message)
-                                          : null,
-                                      onStartSelect: () =>
-                                          _enterSelectionMode(message),
-                                      onToggleSelect: () =>
-                                          _toggleMessageSelection(message),
-                                      collapseStackKey: canCollapse
-                                          ? ValueKey(
-                                              'image-stack-collapse-${collapseStackEntries.first.messageIndex}',
-                                            )
-                                          : null,
-                                      onCollapseStack: canCollapse
-                                          ? () => _collapseImageStack(
-                                              collapseStackEntries,
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            case ImageStackDisplayItem(:final entries):
-                              final activeIndex = displayItem
-                                  .resolveActiveIndex(_pinnedStackCards);
-                              final activeEntry = entries[activeIndex];
-                              final activeMessage = activeEntry.message;
-                              final animateEntry = entries.any(
-                                (entry) =>
-                                    identical(entry.message, _animatedMessage),
-                              );
-                              final rowIsMatch =
-                                  _searchOpen &&
-                                  entries.any(
-                                    (entry) => _searchMatchSet.contains(
-                                      entry.messageIndex,
-                                    ),
-                                  );
-                              final rowHighlightQuery = rowIsMatch
-                                  ? _searchQuery
-                                  : '';
-                              final rowIsActiveMatch =
-                                  rowIsMatch &&
-                                  _searchMatches.isNotEmpty &&
-                                  displayItem.containsMessageIndex(
-                                    _searchMatches[_searchCursor],
-                                  );
-                              final prevUrl = activeIndex > 0
-                                  ? entries[activeIndex - 1].url
-                                  : null;
-                              final nextUrl = activeIndex + 1 < entries.length
-                                  ? entries[activeIndex + 1].url
-                                  : null;
-                              return Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: _contentMaxWidth,
-                                  ),
-                                  child: MemoBuilder(
-                                    inputs: [
-                                      entries.first.message,
-                                      entries.length,
-                                      activeIndex,
-                                      activeMessage,
-                                      prevUrl,
-                                      nextUrl,
-                                      animateEntry,
-                                      context.isCompact,
-                                      _canSend,
-                                      rowHighlightQuery,
-                                      rowIsActiveMatch,
-                                    ],
-                                    builder: (context) => _ImageStackRow(
-                                      avatar: widget.avatarBuilder?.call(
-                                        activeMessage,
-                                      ),
-                                      entries: entries,
-                                      activeIndex: activeIndex,
-                                      onActiveIndexChanged: (next) =>
-                                          _pinStackActiveIndex(
-                                            displayItem,
-                                            next,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (widget.loadingOlderHistory)
+                                            const Padding(
+                                              padding: EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Center(
+                                                child: ActivityIndicator(
+                                                  size: 18,
+                                                ),
+                                              ),
+                                            ),
+                                          _Welcome(
+                                            title: welcomeTitle,
+                                            body: welcomeBody,
                                           ),
-                                      onOpenImage: (entry) => _openImage(
-                                        entry.url,
-                                        channelId: entry.channelId,
-                                        messageIndex: entry.messageIndex,
+                                        ],
                                       ),
-                                      onExpand: () =>
-                                          _expandImageStack(entries),
-                                      onSaveImage: _saveImage,
-                                      onCopy: () => unawaited(
-                                        _copyMessages([activeMessage]),
-                                      ),
-                                      onQuote: _canSend
-                                          ? () => _quoteMessage(activeMessage)
-                                          : null,
-                                      onStartSelect: () =>
-                                          _enterSelectionMode(activeMessage),
-                                      highlightQuery: rowHighlightQuery,
-                                      activeHighlight: rowIsActiveMatch,
-                                      animateEntry: animateEntry,
                                     ),
-                                  ),
-                                ),
-                              );
-                          }
-                        },
+                                  );
+                                }
+                                final displayItem = displayItems[index - 1];
+                                switch (displayItem) {
+                                  case SingleChatDisplayItem(
+                                    :final messageIndex,
+                                    :final message,
+                                    :final collapseStackEntries,
+                                  ):
+                                    final animateEntry = identical(
+                                      message,
+                                      _animatedMessage,
+                                    );
+                                    final isSelected =
+                                        _selecting &&
+                                        _selectedMessages.contains(message);
+                                    final rowIsMatch =
+                                        _searchOpen &&
+                                        _searchMatchSet.contains(messageIndex);
+                                    final rowHighlightQuery = rowIsMatch
+                                        ? _searchQuery
+                                        : '';
+                                    final rowIsActiveMatch =
+                                        rowIsMatch &&
+                                        _searchMatches.isNotEmpty &&
+                                        _searchMatches[_searchCursor] ==
+                                            messageIndex;
+                                    final canCollapse =
+                                        collapseStackEntries != null &&
+                                        !_selecting;
+                                    return Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: _contentMaxWidth,
+                                        ),
+                                        child: MemoBuilder(
+                                          inputs: [
+                                            message,
+                                            animateEntry,
+                                            context.isCompact,
+                                            _selecting,
+                                            isSelected,
+                                            _canSend,
+                                            rowHighlightQuery,
+                                            rowIsActiveMatch,
+                                            canCollapse,
+                                          ],
+                                          builder: (context) => _MessageRow(
+                                            avatar: widget.avatarBuilder?.call(
+                                              message,
+                                            ),
+                                            message: message,
+                                            highlightQuery: rowHighlightQuery,
+                                            activeHighlight: rowIsActiveMatch,
+                                            onImageTap: (url) => _openImage(
+                                              url,
+                                              channelId:
+                                                  pinnedChannelIdForMessage(
+                                                    message,
+                                                  ),
+                                              messageIndex: messageIndex,
+                                            ),
+                                            onSaveImage: _saveImage,
+                                            animateEntry: animateEntry,
+                                            selecting: _selecting,
+                                            selected: isSelected,
+                                            selectionDelegate:
+                                                _chatSelectionDelegate,
+                                            onCopy: () => unawaited(
+                                              _dragSelection.isNotEmpty
+                                                  ? _copyText(_dragSelection)
+                                                  : _copyMessages([message]),
+                                            ),
+                                            onQuote: _canSend
+                                                ? () => _quoteMessage(message)
+                                                : null,
+                                            onStartSelect: () =>
+                                                _enterSelectionMode(message),
+                                            onToggleSelect: () =>
+                                                _toggleMessageSelection(
+                                                  message,
+                                                ),
+                                            collapseStackKey: canCollapse
+                                                ? ValueKey(
+                                                    'image-stack-collapse-${collapseStackEntries.first.messageIndex}',
+                                                  )
+                                                : null,
+                                            onCollapseStack: canCollapse
+                                                ? () => _collapseImageStack(
+                                                    collapseStackEntries,
+                                                  )
+                                                : null,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  case ImageStackDisplayItem(:final entries):
+                                    final activeIndex = displayItem
+                                        .resolveActiveIndex(_pinnedStackCards);
+                                    final activeEntry = entries[activeIndex];
+                                    final activeMessage = activeEntry.message;
+                                    final animateEntry = entries.any(
+                                      (entry) => identical(
+                                        entry.message,
+                                        _animatedMessage,
+                                      ),
+                                    );
+                                    final rowIsMatch =
+                                        _searchOpen &&
+                                        entries.any(
+                                          (entry) => _searchMatchSet.contains(
+                                            entry.messageIndex,
+                                          ),
+                                        );
+                                    final rowHighlightQuery = rowIsMatch
+                                        ? _searchQuery
+                                        : '';
+                                    final rowIsActiveMatch =
+                                        rowIsMatch &&
+                                        _searchMatches.isNotEmpty &&
+                                        displayItem.containsMessageIndex(
+                                          _searchMatches[_searchCursor],
+                                        );
+                                    final prevUrl = activeIndex > 0
+                                        ? entries[activeIndex - 1].url
+                                        : null;
+                                    final nextUrl =
+                                        activeIndex + 1 < entries.length
+                                        ? entries[activeIndex + 1].url
+                                        : null;
+                                    return Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: _contentMaxWidth,
+                                        ),
+                                        child: MemoBuilder(
+                                          inputs: [
+                                            entries.first.message,
+                                            entries.length,
+                                            activeIndex,
+                                            activeMessage,
+                                            prevUrl,
+                                            nextUrl,
+                                            animateEntry,
+                                            context.isCompact,
+                                            _canSend,
+                                            rowHighlightQuery,
+                                            rowIsActiveMatch,
+                                          ],
+                                          builder: (context) => _ImageStackRow(
+                                            avatar: widget.avatarBuilder?.call(
+                                              activeMessage,
+                                            ),
+                                            entries: entries,
+                                            activeIndex: activeIndex,
+                                            onActiveIndexChanged: (next) =>
+                                                _pinStackActiveIndex(
+                                                  displayItem,
+                                                  next,
+                                                ),
+                                            onOpenImage: (entry) => _openImage(
+                                              entry.url,
+                                              channelId: entry.channelId,
+                                              messageIndex: entry.messageIndex,
+                                            ),
+                                            onExpand: () =>
+                                                _expandImageStack(entries),
+                                            onSaveImage: _saveImage,
+                                            onCopy: () => unawaited(
+                                              _copyMessages([activeMessage]),
+                                            ),
+                                            onQuote: _canSend
+                                                ? () => _quoteMessage(
+                                                    activeMessage,
+                                                  )
+                                                : null,
+                                            onStartSelect: () =>
+                                                _enterSelectionMode(
+                                                  activeMessage,
+                                                ),
+                                            highlightQuery: rowHighlightQuery,
+                                            activeHighlight: rowIsActiveMatch,
+                                            animateEntry: animateEntry,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

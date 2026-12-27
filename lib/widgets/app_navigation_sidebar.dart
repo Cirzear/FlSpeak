@@ -915,7 +915,7 @@ class _SidebarOverlay extends StatelessWidget {
                         ).resolve(Directionality.of(context)),
                         shadows: menuShadowsOf(context),
                         child: SurfaceScope(
-                          level: floatingSurfaceLevelFor(scheme),
+                          level: floatingSurfaceLevelFor(context.prismScheme),
                           child: AnimatedBuilder(
                             animation: progress,
                             builder: (_, _) => builder(progress.value),

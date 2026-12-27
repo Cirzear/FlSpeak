@@ -135,10 +135,10 @@ Future<T?> showAppModal<T>(
     );
   }
 
-  final floatingLevel = floatingSurfaceLevelFor(context.scheme);
+  final floatingLevel = floatingSurfaceLevelFor(context.prismScheme);
   return navigator.push<T>(
     FormSheetRoute<T>(
-      backgroundColor: surfaceColorFor(floatingLevel, context.scheme),
+      backgroundColor: surfaceColorFor(floatingLevel, context.prismScheme),
       barrierColor: barrierColor,
       barrierLabel: barrierLabel,
       builder: (context) => capturedThemes.wrap(
