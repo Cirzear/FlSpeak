@@ -616,6 +616,9 @@ class _BarSearch extends StatelessWidget {
     required this.glass,
     required this.color,
     required this.field,
+    this.toolbarHeight,
+    this.fieldHeight,
+    this.actionsSize = TonalButtonSize.bar,
   });
 
   final _SearchMotion motion;
@@ -629,6 +632,9 @@ class _BarSearch extends StatelessWidget {
   final LiquidGlassStyle? glass;
   final Color color;
   final Widget field;
+  final double? toolbarHeight;
+  final double? fieldHeight;
+  final TonalButtonSize actionsSize;
 
   @override
   Widget build(BuildContext context) {
@@ -636,11 +642,12 @@ class _BarSearch extends StatelessWidget {
     final cancel = this.cancel;
     final inset = appBarActionInset(context, cancel != null);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final height = TonalButtonSize.bar.button;
+    final barHeight = toolbarHeight ?? pageToolbarHeight;
+    final height = fieldHeight ?? TonalButtonSize.bar.button;
     final glyph = GlyphIcon(
       Glyphs.search,
       fill: 1,
-      size: TonalButtonSize.bar.icon,
+      size: actionsSize.icon,
       color: context.colorScheme.onSurface,
     );
     return ExcludeFocus(
@@ -650,8 +657,7 @@ class _BarSearch extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final top =
-                constraints.maxHeight - (pageToolbarHeight + height) / 2;
+            final top = constraints.maxHeight - (barHeight + height) / 2;
             final start = (rtl ? padding.right : padding.left) + inset;
             final end = width - (rtl ? padding.left : padding.right) - inset;
             final actionsRoom = actionsWidth > 0
@@ -805,7 +811,11 @@ class _BarSearch extends StatelessWidget {
               child: GooSurface(
                 glass: glass,
                 color: color,
-                child: TonalButtonTheme(glass: glass != null, child: search),
+                child: TonalButtonTheme(
+                  size: actionsSize,
+                  glass: glass != null,
+                  child: search,
+                ),
               ),
             );
           },

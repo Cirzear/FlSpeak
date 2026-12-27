@@ -33,6 +33,7 @@ import 'package:flspeak/features/workspace/widgets/message_content.dart';
 import 'package:flspeak/widgets/ai_aura.dart';
 import 'package:flspeak/widgets/prism.dart';
 import 'package:flspeak/widgets/progress_ring.dart';
+import 'package:flspeak/widgets/scaffold/scaffold.dart' as app_scaffold;
 
 final _zh = lookupAppLocalizations(const Locale('zh'));
 
@@ -2688,6 +2689,12 @@ void main() {
           ),
       ];
 
+      var searchOpen = false;
+      var searchQuery = '';
+      var matches = (current: 0, total: 0);
+      var step = (seq: 0, previous: false);
+      late StateSetter updateState;
+
       await tester.pumpWidget(
         MaterialApp(
           theme: buildAppTheme(Brightness.light),
@@ -2696,21 +2703,94 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               PrismRootScope(brightness: Brightness.light, child: child!),
-          home: Scaffold(
-            body: ChatPane(
-              channelId: 5,
-              channelName: 'Lobby',
-              messages: messages,
-              scope: ChatScope.channel,
-              canSendChannel: true,
-              busy: false,
-              hasMoreHistory: true,
-              recipients: const [],
-              recipientUid: null,
-              onRecipientChanged: (_) {},
-              onScopeChanged: (_) {},
-              onSend: (_) async => true,
-            ),
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateState = setState;
+              return app_scaffold.Scaffold(
+                showBackButton: false,
+                floatingHeader: false,
+                toolbarHeight: Sizes.header,
+                title: 'Lobby',
+                searchState: app_scaffold.AppBarSearchState(
+                  hintText: _zh.chatSearchHint,
+                  semanticLabel: _zh.chatSearchMessages,
+                  textFieldKey: const ValueKey('chat-search-field'),
+                  onOpen: () => updateState(() => searchOpen = true),
+                  onClose: () => updateState(() {
+                    searchOpen = false;
+                    searchQuery = '';
+                    matches = (current: 0, total: 0);
+                  }),
+                  onSearch: (q) => updateState(() {
+                    searchOpen = true;
+                    searchQuery = q;
+                  }),
+                  onSubmitted: () => updateState(() {
+                    step = (
+                      seq: step.seq + 1,
+                      previous: HardwareKeyboard.instance.isShiftPressed,
+                    );
+                  }),
+                  trailing: searchQuery.trim().isEmpty
+                      ? null
+                      : Text(
+                          _zh.chatSearchMatchCount(
+                            matches.total == 0 ? 0 : matches.current,
+                            matches.total,
+                          ),
+                          key: const ValueKey('chat-search-match-count'),
+                        ),
+                ),
+                searchActions: [
+                  app_scaffold.barActionData(
+                    glyph: AppGlyphs.chevronUp,
+                    semanticLabel: _zh.chatSearchPrevious,
+                    onPressed: matches.total == 0
+                        ? null
+                        : () => updateState(() {
+                            step = (seq: step.seq + 1, previous: true);
+                          }),
+                  ),
+                  app_scaffold.barActionData(
+                    glyph: Glyphs.chevronDown,
+                    semanticLabel: _zh.chatSearchNext,
+                    onPressed: matches.total == 0
+                        ? null
+                        : () => updateState(() {
+                            step = (seq: step.seq + 1, previous: false);
+                          }),
+                  ),
+                ],
+                body: Builder(
+                  builder: (context) => Padding(
+                    padding: EdgeInsets.only(top: context.appBarInset),
+                    child: ChatPane(
+                      channelId: 5,
+                      channelName: 'Lobby',
+                      messages: messages,
+                      scope: ChatScope.channel,
+                      canSendChannel: true,
+                      busy: false,
+                      hasMoreHistory: true,
+                      onLoadOlderHistory: () {},
+                      searchOpen: searchOpen,
+                      searchQuery: searchQuery,
+                      searchStep: step,
+                      onSearchMatchStateChanged: (next) {
+                        if (matches != next) {
+                          updateState(() => matches = next);
+                        }
+                      },
+                      recipients: const [],
+                      recipientUid: null,
+                      onRecipientChanged: (_) {},
+                      onScopeChanged: (_) {},
+                      onSend: (_) async => true,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       );
@@ -2731,7 +2811,6 @@ void main() {
 
       final searchField = find.byKey(const ValueKey('chat-search-field'));
       expect(searchField, findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-load-older')), findsOneWidget);
 
       await tester.enterText(searchField, 'alpha');
       await tester.pumpAndSettle();
@@ -2740,19 +2819,26 @@ void main() {
       expect(firstMatchText, allOf(contains('1'), contains('2')));
 
       // Jump to second match (index 25 -> message 2) and wrap back to first (index 2).
-      await tester.tap(find.byKey(const ValueKey('chat-search-next')));
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchNext));
       await tester.pumpAndSettle();
       final secondMatchText = tester.widget<Text>(matchCount).data!;
       expect(secondMatchText, isNot(firstMatchText));
       expect(secondMatchText, contains('2'));
       expect(find.textContaining('Second alpha match here'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('chat-search-previous')));
+      await tester.tap(find.bySemanticsLabel(_zh.chatSearchPrevious));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(matchCount).data, firstMatchText);
       expect(find.textContaining('docs'), findsOneWidget);
 
+      // Scroll to top of message list to confirm inline load-older button appears during active search.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-load-older')), findsOneWidget);
+
       // Escape closes search bar.
+      await tester.tap(searchField);
+      await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(searchField, findsNothing);

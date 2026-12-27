@@ -98,7 +98,10 @@ class ChatPane extends StatefulWidget {
     this.loadingOlderHistory = false,
     this.onLoadOlderHistory,
     this.searchOpen = false,
+    this.searchQuery = '',
+    this.searchStep,
     this.onSearchOpenChanged,
+    this.onSearchMatchStateChanged,
     super.key,
   });
 
@@ -141,7 +144,10 @@ class ChatPane extends StatefulWidget {
   final bool loadingOlderHistory;
   final VoidCallback? onLoadOlderHistory;
   final bool searchOpen;
+  final String searchQuery;
+  final ({int seq, bool previous})? searchStep;
   final ValueChanged<bool>? onSearchOpenChanged;
+  final ValueChanged<({int current, int total})>? onSearchMatchStateChanged;
 
   @override
   State<ChatPane> createState() => _ChatPaneState();
@@ -166,8 +172,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     AiComposerAuraMode.off,
   );
   final _autocompleteScroll = ScrollController();
-  final _searchController = TextEditingController();
-  final _searchFocus = FocusNode();
   bool _searchOpen = false;
   String _searchQuery = '';
   List<int> _searchMatches = const <int>[];
@@ -175,6 +179,9 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
   int _searchCursor = 0;
   List<ChatMessage>? _searchCachedMessages;
   String _searchCachedQuery = '';
+  bool _lastReportedSearchActive = false;
+  int _lastReportedSearchCurrent = 0;
+  int _lastReportedSearchTotal = 0;
   bool _loadOlderDispatched = false;
   String? _lastAutocompleteToken;
   final _chatSelectionDelegate = _ChatSelectionDelegate();
@@ -287,6 +294,12 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _focus.addListener(_syncComposerAuraMode);
     _recipientName = _selectedRecipient?.nickname;
     _searchOpen = widget.searchOpen;
+    _searchQuery = widget.searchQuery;
+    if (_searchOpen && _searchQuery.isNotEmpty) {
+      _recomputeSearchMatches();
+      _syncSearchMatchStackCard();
+      _scheduleReportSearchMatchState();
+    }
     _syncComposerAuraMode();
     if (widget.messages.isEmpty &&
         widget.hasMoreHistory &&
@@ -529,6 +542,14 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
         widget.searchOpen != _searchOpen) {
       _setSearchOpen(widget.searchOpen, notifyParent: false);
     }
+    if (widget.searchQuery != oldWidget.searchQuery &&
+        widget.searchQuery != _searchQuery) {
+      _handleSearchChanged(widget.searchQuery);
+    }
+    if (widget.searchStep != null &&
+        widget.searchStep?.seq != oldWidget.searchStep?.seq) {
+      _stepSearch(previous: widget.searchStep!.previous);
+    }
     if (widget.loadingOlderHistory != oldWidget.loadingOlderHistory &&
         !widget.loadingOlderHistory) {
       _loadOlderDispatched = false;
@@ -679,8 +700,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _dismissedAutocompleteToken.dispose();
     _composerAuraMode.dispose();
     _autocompleteScroll.dispose();
-    _searchController.dispose();
-    _searchFocus.dispose();
     _chatSelectionDelegate.dispose();
     super.dispose();
   }
@@ -769,6 +788,28 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
             : keyboard.isControlPressed && !keyboard.isMetaPressed);
   }
 
+  void _scheduleReportSearchMatchState() {
+    final callback = widget.onSearchMatchStateChanged;
+    if (callback == null) {
+      return;
+    }
+    final total = _searchMatches.length;
+    final current = total == 0 ? 0 : _searchCursor + 1;
+    if (_lastReportedSearchActive == _searchOpen &&
+        _lastReportedSearchCurrent == current &&
+        _lastReportedSearchTotal == total) {
+      return;
+    }
+    _lastReportedSearchActive = _searchOpen;
+    _lastReportedSearchCurrent = current;
+    _lastReportedSearchTotal = total;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        callback((current: current, total: total));
+      }
+    });
+  }
+
   void _setSearchOpen(bool open, {bool notifyParent = true}) {
     if (_searchOpen == open && !open && _searchQuery.isEmpty) {
       return;
@@ -776,7 +817,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     setState(() {
       _searchOpen = open;
       if (!open) {
-        _searchController.clear();
         _searchQuery = '';
         _searchMatches = const <int>[];
         _searchMatchSet = const <int>{};
@@ -785,16 +825,11 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
         _searchCachedQuery = '';
       }
     });
+    _scheduleReportSearchMatchState();
     if (notifyParent) {
       widget.onSearchOpenChanged?.call(open);
     }
-    if (open) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _searchOpen) {
-          _searchFocus.requestFocus();
-        }
-      });
-    } else if (_canSend) {
+    if (!open && _canSend) {
       _focus.requestFocus();
     }
   }
@@ -828,6 +863,7 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     _searchCursor = matches.isEmpty
         ? 0
         : nextCursor.clamp(0, matches.length - 1);
+    _scheduleReportSearchMatchState();
   }
 
   ChatDisplayProjection _ensureDisplayProjection() {
@@ -956,22 +992,9 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     });
   }
 
-  KeyEventResult _handleSearchFieldKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      _setSearchOpen(false);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   KeyEventResult _handleSelectionKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) {
       return KeyEventResult.ignored;
-    }
-    if (_isPrimaryShortcut(event, LogicalKeyboardKey.keyF)) {
-      _setSearchOpen(true);
-      return KeyEventResult.handled;
     }
     if (!_selecting) {
       return KeyEventResult.ignored;
@@ -1173,12 +1196,6 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_isPrimaryShortcut(event, LogicalKeyboardKey.keyF)) {
-      if (event is KeyDownEvent) {
-        _setSearchOpen(true);
-      }
-      return KeyEventResult.handled;
-    }
     final keyboard = HardwareKeyboard.instance;
     final isPasteShortcut =
         widget.onPasteImage != null &&
@@ -1377,7 +1394,7 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(
                               horizontal,
-                              _searchOpen ? 76 : 24,
+                              24,
                               horizontal,
                               24 + dockInset,
                             ),
@@ -1404,6 +1421,28 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                                               child: Center(
                                                 child: ActivityIndicator(
                                                   size: 18,
+                                                ),
+                                              ),
+                                            )
+                                          else if (_searchOpen &&
+                                              widget.hasMoreHistory &&
+                                              widget.onLoadOlderHistory != null)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Align(
+                                                alignment:
+                                                    AlignmentDirectional.center,
+                                                child: TextButton(
+                                                  key: const ValueKey(
+                                                    'chat-load-older',
+                                                  ),
+                                                  onPressed:
+                                                      widget.onLoadOlderHistory,
+                                                  child: Text(
+                                                    l10n.chatLoadOlder,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -1613,131 +1652,6 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
               ),
             ),
           ),
-          if (_searchOpen)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
-                  child: _buildFloatingContainer(
-                    context,
-                    glassStyle: glassPillStyleOf(context),
-                    fallbackColor: context.scheme.surfaceContainerHigh,
-                    shadows: menuShadowsOf(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Focus(
-                              canRequestFocus: false,
-                              skipTraversal: true,
-                              onKeyEvent: _handleSearchFieldKeyEvent,
-                              child: SearchField(
-                                key: const ValueKey('chat-search-field'),
-                                controller: _searchController,
-                                focusNode: _searchFocus,
-                                hintText: l10n.chatSearchHint,
-                                height: 36,
-                                fill: Colors.transparent,
-                                onChanged: _handleSearchChanged,
-                                onSubmitted: () => _stepSearch(
-                                  previous:
-                                      HardwareKeyboard.instance.isShiftPressed,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (_searchQuery.trim().isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: Text(
-                                l10n.chatSearchMatchCount(
-                                  _searchMatches.isEmpty
-                                      ? 0
-                                      : _searchCursor + 1,
-                                  _searchMatches.length,
-                                ),
-                                key: const ValueKey('chat-search-match-count'),
-                                style: context.texts.labelSmall?.copyWith(
-                                  color: context.scheme.onSurfaceVariant,
-                                  fontFeatures: tabularFigures,
-                                ),
-                              ),
-                            ),
-                          if (widget.hasMoreHistory &&
-                              !widget.loadingOlderHistory)
-                            TextButton(
-                              key: const ValueKey('chat-load-older'),
-                              onPressed: widget.onLoadOlderHistory,
-                              child: Text(l10n.chatLoadOlder),
-                            ),
-                          const SizedBox(width: 4),
-                          SurfaceScope(
-                            level: SurfaceLevel.block,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TonalButtonGroup(
-                                  size: TonalButtonSize.compact,
-                                  children: [
-                                    IconButton(
-                                      key: const ValueKey(
-                                        'chat-search-previous',
-                                      ),
-                                      onPressed: _searchMatches.isEmpty
-                                          ? null
-                                          : () => _stepSearch(previous: true),
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_up_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.chatSearchPrevious,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      key: const ValueKey('chat-search-next'),
-                                      onPressed: _searchMatches.isEmpty
-                                          ? null
-                                          : () => _stepSearch(previous: false),
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.chatSearchNext,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(width: 6),
-                                TonalButtonTheme(
-                                  size: TonalButtonSize.compact,
-                                  child: ElasticPress(
-                                    child: IconButton(
-                                      key: const ValueKey('chat-search-close'),
-                                      onPressed: () => _setSearchOpen(false),
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        size: IconSizes.toolbar,
-                                        semanticLabel: l10n.commonCancel,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           if (!_selecting)
             Align(
               alignment: Alignment.bottomRight,

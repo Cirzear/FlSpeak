@@ -244,6 +244,7 @@ void main() {
       required List<ChatMessage> messages,
       ProviderContainer? container,
       bool searchOpen = false,
+      String searchQuery = '',
       ValueChanged<bool>? onSearchOpenChanged,
     }) async {
       final child = MaterialApp(
@@ -269,6 +270,7 @@ void main() {
             onScopeChanged: (_) {},
             onSend: (_) async => true,
             searchOpen: searchOpen,
+            searchQuery: searchQuery,
             onSearchOpenChanged: onSearchOpenChanged,
           ),
         ),
@@ -481,18 +483,11 @@ void main() {
           ),
         ];
 
-        await pumpChat(tester, messages: messages, searchOpen: true);
-
-        expect(
-          tester
-              .widget<Text>(find.byKey(const ValueKey('image-stack-counter-0')))
-              .data,
-          '3 / 3',
-        );
-
-        await tester.enterText(
-          find.byKey(const ValueKey('chat-search-field')),
-          'alpha-cat',
+        await pumpChat(
+          tester,
+          messages: messages,
+          searchOpen: true,
+          searchQuery: 'alpha-cat',
         );
         await tester.pump();
 

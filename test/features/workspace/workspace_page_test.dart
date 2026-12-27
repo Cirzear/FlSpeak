@@ -1745,16 +1745,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
+      await tester.enterText(find.byType(SearchField), 'no-match');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SearchField),
+          matching: find.byKey(const ValueKey('chat-search-match-count')),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsNothing);
 
-      // Compact layout also exposes search action.
+      // Compact layout also exposes search action inside the top bar.
       await _mount(tester, size: const Size(390, 844));
       expect(find.bySemanticsLabel(_zh.chatSearchMessages), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(_zh.chatSearchMessages));
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
     },
   );
 

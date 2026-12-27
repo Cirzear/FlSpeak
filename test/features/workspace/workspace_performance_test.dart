@@ -31,6 +31,7 @@ import 'package:flspeak/localization.dart';
 import 'package:flspeak/theme/app_theme.dart';
 import 'package:flspeak/widgets/channel_icon.dart';
 import 'package:flspeak/widgets/prism.dart';
+import 'package:flspeak/widgets/scaffold/scaffold.dart' as app_scaffold;
 
 class _FakeCore extends Fake implements CoreSession {
   final _events = StreamController<CoreEvent>.broadcast();
@@ -790,6 +791,13 @@ void main() {
       ];
 
       final initial = makeMessages(50, 500);
+      var searchOpen = false;
+      var searchQuery = '';
+      var matches = (current: 0, total: 0);
+      var step = (seq: 0, previous: false);
+      late StateSetter updateSearch;
+      final zh = lookupAppLocalizations(const Locale('zh'));
+
       Widget buildPane(List<ChatMessage> msgs) => MaterialApp(
         theme: buildAppTheme(Brightness.dark),
         locale: const Locale('zh'),
@@ -797,21 +805,86 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
             PrismRootScope(brightness: Brightness.dark, child: child!),
-        home: Scaffold(
-          body: ChatPane(
-            channelId: 1,
-            channelName: 'Perf Channel',
-            messages: msgs,
-            scope: ChatScope.channel,
-            canSendChannel: true,
-            busy: false,
-            hasMoreHistory: true,
-            recipients: recipients,
-            recipientUid: null,
-            onRecipientChanged: (_) {},
-            onScopeChanged: (_) {},
-            onSend: (_) async => true,
-          ),
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateSearch = setState;
+            return app_scaffold.Scaffold(
+              showBackButton: false,
+              floatingHeader: false,
+              toolbarHeight: Sizes.header,
+              title: 'Perf Channel',
+              searchState: app_scaffold.AppBarSearchState(
+                semanticLabel: zh.chatSearchMessages,
+                textFieldKey: const ValueKey('chat-search-field'),
+                onOpen: () => updateSearch(() => searchOpen = true),
+                onClose: () => updateSearch(() {
+                  searchOpen = false;
+                  searchQuery = '';
+                  matches = (current: 0, total: 0);
+                }),
+                onSearch: (q) => updateSearch(() {
+                  searchOpen = true;
+                  searchQuery = q;
+                }),
+                trailing: searchQuery.trim().isEmpty
+                    ? null
+                    : Text(
+                        zh.chatSearchMatchCount(
+                          matches.total == 0 ? 0 : matches.current,
+                          matches.total,
+                        ),
+                        key: const ValueKey('chat-search-match-count'),
+                      ),
+              ),
+              searchActions: [
+                app_scaffold.barActionData(
+                  glyph: AppGlyphs.chevronUp,
+                  semanticLabel: zh.chatSearchPrevious,
+                  onPressed: matches.total == 0
+                      ? null
+                      : () => updateSearch(() {
+                          step = (seq: step.seq + 1, previous: true);
+                        }),
+                ),
+                app_scaffold.barActionData(
+                  glyph: Glyphs.chevronDown,
+                  semanticLabel: zh.chatSearchNext,
+                  onPressed: matches.total == 0
+                      ? null
+                      : () => updateSearch(() {
+                          step = (seq: step.seq + 1, previous: false);
+                        }),
+                ),
+              ],
+              body: Builder(
+                builder: (context) => Padding(
+                  padding: EdgeInsets.only(top: context.appBarInset),
+                  child: ChatPane(
+                    channelId: 1,
+                    channelName: 'Perf Channel',
+                    messages: msgs,
+                    scope: ChatScope.channel,
+                    canSendChannel: true,
+                    busy: false,
+                    hasMoreHistory: true,
+                    searchOpen: searchOpen,
+                    searchQuery: searchQuery,
+                    searchStep: step,
+                    onSearchMatchStateChanged: (next) {
+                      if (matches != next) {
+                        updateSearch(() => matches = next);
+                      }
+                    },
+                    recipients: recipients,
+                    recipientUid: null,
+                    onRecipientChanged: (_) {},
+                    onScopeChanged: (_) {},
+                    onSend: (_) async => true,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       );
 
@@ -896,9 +969,10 @@ void main() {
       final firstMatchText = matchCount.data;
 
       final stepRebuilds = await countMessageRebuilds(() async {
-        await tester.tap(find.byKey(const ValueKey('chat-search-next')));
+        await tester.tap(find.bySemanticsLabel(zh.chatSearchNext));
         await tester.pump();
       });
+      await tester.pump();
       expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('chat-search-match-count')))

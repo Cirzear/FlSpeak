@@ -51,7 +51,18 @@ Widget _presentAction(Widget action, {required bool gap}) =>
 
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled: !data.isLoading && data.onPressed != null,
-  child: AppBarActionButton(data: data, icon: icon),
+  child: AppBarActionButton(
+    data: IconButtonData(
+      glyph: data.glyph,
+      isSelected: data.isSelected,
+      isLoading: data.isLoading,
+      onPressed: data.onPressed,
+      menuItems: data.menuItems,
+    ),
+    icon: data.tooltip == null
+        ? icon
+        : Semantics(label: data.tooltip, child: icon ?? GlyphIcon(data.glyph)),
+  ),
 );
 
 /// [Scaffold.selectionActions] as the bar shows them, searching or not.
