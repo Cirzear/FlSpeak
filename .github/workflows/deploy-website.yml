@@ -61,18 +61,6 @@ jobs:
       - name: Check Markdown wrap
         run: bun run --cwd website verify-md-wrap
 
-      - name: Install Chromium
-        if: github.event_name != 'pull_request'
-        run: bun run --bun --cwd website playwright install --with-deps chromium
-
-      - name: Install ffmpeg
-        if: github.event_name != 'pull_request'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-
-      - name: Capture preview GIFs
-        if: github.event_name != 'pull_request'
-        run: bun run --cwd website capture-preview
-
       - name: Build website
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

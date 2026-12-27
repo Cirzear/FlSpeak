@@ -25,9 +25,9 @@ _又一个多平台，开放的 teamspeak 客户端._
   </a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://dr1mh4x.github.io/FlSpeak/readme-preview-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="https://dr1mh4x.github.io/FlSpeak/readme-preview-light.gif">
-  <img alt="FlSpeak 应用预览" src="https://dr1mh4x.github.io/FlSpeak/readme-preview-light.gif" width="90%">
+  <source media="(prefers-color-scheme: dark)" srcset="website/public/readme-preview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="website/public/readme-preview-light.png">
+  <img alt="FlSpeak 应用预览" src="website/public/readme-preview-light.png" width="90%">
 </picture>
 
 由 [tsclient-rs](https://github.com/Dr1mH4X/tsclient-rs) 驱动 · 界面基于 [prism_ui](https://github.com/chen08209/prism_ui) · 已接入 [OpenProtocol](https://github.com/Dr1mH4X/tsclient-rs/blob/master/docs/open-protocol.md)
