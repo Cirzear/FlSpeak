@@ -1,5 +1,11 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/icon/app_icon_dark_256.png">
+  <source media="(prefers-color-scheme: light)" srcset="website/public/icon.png">
+  <img alt="FlSpeak" src="website/public/icon.png" width="128">
+</picture>
+
 # FlSpeak
 
 [English](README.md) | [中文](README.zh.md)
