@@ -2388,4 +2388,79 @@ void main() {
       }
     },
   );
+
+  for (final size in [const Size(380, 600), const Size(360, 700)]) {
+    testWidgets(
+      'settings overview and detail categories render without overflow at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final container = ProviderContainer(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_Core()),
+            appVersionProvider.overrideWithValue('0.1.0'),
+            storePathProvider.overrideWithValue('/tmp/flspeak-min/prefs.json'),
+            cacheDirProvider.overrideWithValue('/tmp/flspeak-min/cache'),
+            sessionViewProvider.overrideWith(_Session.new),
+            preferencesStoreProvider.overrideWithValue(
+              PreferencesStore.inMemory(
+                preferences: const SessionPreferences(
+                  nickname: 'Test',
+                  locale: 'zh',
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: Brightness.light, child: child!),
+              home: const SettingsPage(key: ValueKey('min-overview')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final category in SettingsCategory.values) {
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: buildAppTheme(Brightness.light),
+                locale: const Locale('zh'),
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                builder: (context, child) =>
+                    PrismRootScope(brightness: Brightness.light, child: child!),
+                home: SettingsPage(
+                  key: ValueKey('min-detail-${category.name}'),
+                  initialCategory: category,
+                  asDetail: true,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow in settings category ${category.name} at $size',
+          );
+        }
+      },
+    );
+  }
 }

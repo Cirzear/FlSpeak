@@ -5,6 +5,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 
@@ -379,6 +380,36 @@ void FlutterWindow::HandleWindowCall(
   } else if (method == "focus") {
     ShowFromTray();
     result->Success(flutter::EncodableValue(true));
+  } else if (method == "setMinimumSize") {
+    auto read_number = [](const flutter::EncodableMap& map,
+                          const char* key) -> std::optional<double> {
+      const auto it = map.find(flutter::EncodableValue(key));
+      if (it == map.end()) {
+        return std::nullopt;
+      }
+      if (const auto* d = std::get_if<double>(&it->second)) {
+        return *d;
+      }
+      if (const auto* i32 = std::get_if<int32_t>(&it->second)) {
+        return static_cast<double>(*i32);
+      }
+      if (const auto* i64 = std::get_if<int64_t>(&it->second)) {
+        return static_cast<double>(*i64);
+      }
+      return std::nullopt;
+    };
+    if (const auto* map =
+            std::get_if<flutter::EncodableMap>(call.arguments())) {
+      const auto width = read_number(*map, "width");
+      const auto height = read_number(*map, "height");
+      if (width.has_value() && height.has_value() && std::isfinite(*width) &&
+          std::isfinite(*height) && *width >= 0 && *height >= 0) {
+        window_controller_.SetMinimumSize(*width, *height);
+        result->Success(flutter::EncodableValue(true));
+        return;
+      }
+    }
+    result->Error("bad_args", "setMinimumSize: width/height");
   } else {
     result->NotImplemented();
   }

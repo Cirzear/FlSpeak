@@ -101,7 +101,7 @@ class WindowController {
   WindowState last_state_ = WindowState::kNormal;
   bool has_shown_once_ = false;
   bool is_prevent_close_ = false;
-  POINT minimum_size_{0, 0};
+  POINT minimum_size_{380, 600};
 
   bool is_fullscreen_ = false;
   FullScreenSavedState fullscreen_saved_{};

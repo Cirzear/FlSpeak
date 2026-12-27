@@ -104,6 +104,7 @@ class WindowHeader extends StatelessWidget {
         isWindows ? WindowChrome.toggleMaximize() : WindowChrome.toggleZoom(),
       ),
       title: title,
+      titleHorizontalInset: isWindows ? 0 : macOSTrafficLightsArea.width,
       actions: isWindows ? const WindowHeaderActions() : null,
     );
   }
@@ -116,6 +117,7 @@ class WindowHeaderBar extends StatelessWidget {
     required this.onDragStart,
     required this.onDoubleTap,
     this.title,
+    this.titleHorizontalInset = 0,
     this.actions,
   });
 
@@ -123,6 +125,7 @@ class WindowHeaderBar extends StatelessWidget {
   final VoidCallback onDragStart;
   final VoidCallback onDoubleTap;
   final Widget? title;
+  final double titleHorizontalInset;
   final Widget? actions;
 
   @override
@@ -145,7 +148,14 @@ class WindowHeaderBar extends StatelessWidget {
             ),
             if (title != null)
               Positioned.fill(
-                child: IgnorePointer(child: Center(child: title)),
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: titleHorizontalInset,
+                    ),
+                    child: Center(child: title),
+                  ),
+                ),
               ),
             if (actions != null)
               Positioned(top: 0, bottom: 0, right: 0, child: actions!),

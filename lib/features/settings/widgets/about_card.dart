@@ -445,12 +445,14 @@ class _InfoSection extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: context.texts.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: scheme.onSurface,
+              Flexible(
+                child: Text(
+                  title,
+                  style: context.texts.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -484,7 +486,7 @@ class _BulletLinkRow extends StatelessWidget {
     final scheme = context.scheme;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '•  ',
@@ -492,13 +494,25 @@ class _BulletLinkRow extends StatelessWidget {
             color: scheme.onSurfaceVariant,
           ),
         ),
-        Text(
-          label,
-          style: context.texts.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                label,
+                style: context.texts.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              _InteractiveLink(
+                key: linkKey,
+                text: linkText,
+                url: url,
+                onTap: onTap,
+              ),
+            ],
           ),
         ),
-        _InteractiveLink(key: linkKey, text: linkText, url: url, onTap: onTap),
       ],
     );
   }

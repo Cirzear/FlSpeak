@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -2005,6 +2006,40 @@ static void window_destroy_cb(GtkWidget*, gpointer user_data) {
   sync_linux_window_visibility(self);
 }
 
+static constexpr gint kDefaultMinWindowWidth = 380;
+static constexpr gint kDefaultMinWindowHeight = 600;
+
+static void apply_linux_window_min_size(GtkWindow* window,
+                                        gint min_width,
+                                        gint min_height) {
+  if (window == nullptr) {
+    return;
+  }
+  GdkGeometry geometry{};
+  geometry.min_width = min_width;
+  geometry.min_height = min_height;
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
+}
+
+static gboolean read_linux_number_field(FlValue* map,
+                                        const gchar* key,
+                                        double* out) {
+  FlValue* value = fl_value_lookup_string(map, key);
+  if (value == nullptr) {
+    return FALSE;
+  }
+  switch (fl_value_get_type(value)) {
+    case FL_VALUE_TYPE_FLOAT:
+      *out = fl_value_get_float(value);
+      return std::isfinite(*out);
+    case FL_VALUE_TYPE_INT:
+      *out = static_cast<double>(fl_value_get_int(value));
+      return TRUE;
+    default:
+      return FALSE;
+  }
+}
+
 static void respond_window_bool(FlMethodCall* call, gboolean value) {
   g_autoptr(FlValue) result = fl_value_new_bool(value);
   g_autoptr(FlMethodResponse) response =
@@ -2069,6 +2104,27 @@ static void window_method_call_cb(FlMethodChannel*, FlMethodCall* call,
   }
   if (strcmp(name, "focus") == 0) {
     show_linux_window_from_tray(self);
+    respond_window_bool(call, TRUE);
+    return;
+  }
+  if (strcmp(name, "setMinimumSize") == 0) {
+    FlValue* args = fl_method_call_get_args(call);
+    double width = 0;
+    double height = 0;
+    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP ||
+        !read_linux_number_field(args, "width", &width) ||
+        !read_linux_number_field(args, "height", &height) || width < 0 ||
+        height < 0) {
+      g_autoptr(FlMethodResponse) response =
+          FL_METHOD_RESPONSE(fl_method_error_response_new(
+              "bad_args", "setMinimumSize: width/height", nullptr));
+      if (!fl_method_call_respond(call, response, nullptr)) {
+        g_warning("flspeak/window: failed to respond to method call");
+      }
+      return;
+    }
+    apply_linux_window_min_size(self->main_window, static_cast<gint>(width),
+                                static_cast<gint>(height));
     respond_window_bool(call, TRUE);
     return;
   }
@@ -2446,6 +2502,8 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+  apply_linux_window_min_size(window, kDefaultMinWindowWidth,
+                              kDefaultMinWindowHeight);
 
   self->main_window = window;
   g_signal_connect(window, "delete-event", G_CALLBACK(window_delete_event_cb),

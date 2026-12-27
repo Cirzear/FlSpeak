@@ -386,11 +386,26 @@ std::optional<LRESULT> WindowController::HandleWindowMessage(
     return 0;
   } else if (message == WM_GETMINMAXINFO) {
     auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
-    const double scale = DpiScale();
+    const double scale =
+        hwnd != nullptr
+            ? ::GetDpiForWindow(hwnd) / static_cast<double>(USER_DEFAULT_SCREEN_DPI)
+            : DpiScale();
     if (minimum_size_.x != 0)
       info->ptMinTrackSize.x = static_cast<LONG>(minimum_size_.x * scale);
     if (minimum_size_.y != 0)
       info->ptMinTrackSize.y = static_cast<LONG>(minimum_size_.y * scale);
+    if (hwnd != nullptr && style_ != nullptr &&
+        style_->title_bar_style == TitleBarStyle::kHidden && !is_fullscreen_) {
+      RECT frame{};
+      ::AdjustWindowRectExForDpi(
+          &frame, static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_STYLE)),
+          FALSE, static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_EXSTYLE)),
+          ::GetDpiForWindow(hwnd));
+      if (minimum_size_.x != 0)
+        info->ptMinTrackSize.x += frame.right - frame.left;
+      if (minimum_size_.y != 0)
+        info->ptMinTrackSize.y += frame.bottom + (IsWindows11OrGreater() ? 1 : 0);
+    }
     return 0;
   } else if (message == WM_NCACTIVATE) {
     emit_event_(wparam != 0 ? "focus" : "blur");

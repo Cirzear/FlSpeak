@@ -1319,6 +1319,40 @@ void main() {
       await verifyForSize(const Size(900, 800), wide: true);
     },
   );
+
+  for (final size in [const Size(380, 600), const Size(360, 700)]) {
+    testWidgets(
+      'connect page renders without overflow at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              coreSessionProvider.overrideWithValue(_FakeCore()),
+              sessionViewProvider.overrideWith(
+                _TwoServersSessionController.new,
+              ),
+            ],
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: Brightness.light, child: child!),
+              home: const ConnectPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }
 
 class _TwoServersSessionController extends SessionController {

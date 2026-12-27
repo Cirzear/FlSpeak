@@ -1172,11 +1172,13 @@ class OptionsValueButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _optionsValueMaxWidth),
-          child: prism.PopupValueText(
-            label,
-            alignment: AlignmentDirectional.centerEnd,
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _optionsValueMaxWidth),
+            child: prism.PopupValueText(
+              label,
+              alignment: AlignmentDirectional.centerEnd,
+            ),
           ),
         ),
         GlyphIcon(
