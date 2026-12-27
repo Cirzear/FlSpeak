@@ -49,5 +49,6 @@ flutter:
   generate: true
   assets:
     - macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png
+    - assets/icon/app_icon_dark_256.png
     - assets/sounds/
     - assets/THIRD_PARTY_NOTICES.txt

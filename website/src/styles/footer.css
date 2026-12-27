@@ -40,16 +40,12 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
-  background: var(--m3-surface-variant);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
 }
 
 .footer-brand-icon-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 

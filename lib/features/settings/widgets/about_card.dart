@@ -143,7 +143,9 @@ class _AboutCardState extends ConsumerState<AboutCard> {
             // 1. 应用图标
             Center(
               child: Image.asset(
-                'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png',
+                Theme.of(context).brightness == Brightness.dark
+                    ? 'assets/icon/app_icon_dark_256.png'
+                    : 'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png',
                 width: 80,
                 height: 80,
                 filterQuality: FilterQuality.high,

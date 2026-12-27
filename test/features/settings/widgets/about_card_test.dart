@@ -25,6 +25,7 @@ class _FixedUpdateController extends UpdateController {
 void main() {
   Widget buildTestWidget({
     Locale locale = const Locale('zh'),
+    Brightness brightness = Brightness.light,
     String? version,
     bool isDebug = false,
     Future<bool> Function(String url)? onOpenUrl,
@@ -40,12 +41,12 @@ void main() {
           updateCheckClientProvider.overrideWithValue(checkClient),
       ],
       child: MaterialApp(
-        theme: buildAppTheme(Brightness.light),
+        theme: buildAppTheme(brightness),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
         builder: (context, child) =>
-            PrismRootScope(brightness: Brightness.light, child: child!),
+            PrismRootScope(brightness: brightness, child: child!),
         home: Scaffold(
           body: SingleChildScrollView(
             child: AboutCard(
@@ -64,6 +65,17 @@ void main() {
     expect(await openExternalUrl('file:///tmp/flspeak'), isFalse);
     expect(await openExternalUrl('ftp://example.com/file'), isFalse);
     expect(await openExternalUrl('not a url'), isFalse);
+  });
+
+  testWidgets('switches app icon asset with dark brightness', (tester) async {
+    await tester.pumpWidget(buildTestWidget(brightness: Brightness.dark));
+    await tester.pumpAndSettle();
+
+    final iconImage = tester.widget<Image>(find.byType(Image));
+    expect(
+      (iconImage.image as AssetImage).assetName,
+      'assets/icon/app_icon_dark_256.png',
+    );
   });
 
   testWidgets('renders about card elements correctly in Chinese and English', (
