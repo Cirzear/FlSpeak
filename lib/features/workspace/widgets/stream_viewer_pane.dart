@@ -683,19 +683,25 @@ class _PublisherViewerCountTrigger extends StatelessWidget {
   Widget _buildChip(BuildContext context, VoidCallback onTap) {
     final l10n = AppLocalizations.of(context);
     final label = l10n.streamViewerCount(viewerCount);
-    return PressSurface(
-      fill: Colors.transparent,
-      shape: AppShape.full,
-      look: PressLook.tint,
-      onPressed: onTap,
-      child: Semantics(
-        label: '${l10n.streamViewersTitle}: $label',
-        excludeSemantics: true,
-        child: TonalChip(
-          key: const ValueKey('stream-publisher-viewer-count'),
-          label: label,
-          color: context.raisedSurfaceColor,
-          foregroundColor: context.scheme.onSurfaceVariant,
+    final buttonSize = TonalButtonSize.compact.button;
+    return ElasticPress(
+      child: PressSurface(
+        key: const ValueKey('stream-publisher-viewer-count'),
+        fill: context.raisedSurfaceColor,
+        shape: AppShape.full,
+        look: PressLook.tint,
+        foreground: context.scheme.onSurface,
+        textStyle: context.texts.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimum: BoxConstraints(minWidth: buttonSize, minHeight: buttonSize),
+        onPressed: onTap,
+        child: Semantics(
+          label: '${l10n.streamViewersTitle}: $label',
+          excludeSemantics: true,
+          child: Text('$viewerCount', maxLines: 1),
         ),
       ),
     );
