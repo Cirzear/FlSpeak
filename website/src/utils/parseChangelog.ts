@@ -14,10 +14,47 @@ const CATEGORY_ORDER: ChangelogCategory[] = [
   'other',
 ];
 
+const ZH_HEADING_PATTERN =
+  /^#{2,4}\s+(?:新增|新功能|修复|优化|性能|其他|升级注意|破坏性变更|回滚|撤销|贡献者|提交)\s*$/;
+const FULL_CHANGELOG_PATTERN = /^\*\*Full Changelog\*\*:/;
+
+export function selectChangelogLanguageBlock(
+  markdown: string,
+  preferChinese: boolean
+): string {
+  const normalized = markdown.replace(/\r\n/g, '\n');
+  const blocks: string[] = [];
+  const current: string[] = [];
+
+  for (const line of normalized.split('\n')) {
+    if (line.trim() === '---') {
+      const chunk = current.join('\n').trim();
+      if (chunk) blocks.push(chunk);
+      current.length = 0;
+      continue;
+    }
+    current.push(line);
+  }
+  const tail = current.join('\n').trim();
+  if (tail) blocks.push(tail);
+
+  if (blocks.length < 2) return normalized;
+
+  const zhIdx = blocks.findIndex((block) =>
+    block.split('\n').some((line) => ZH_HEADING_PATTERN.test(line.trim()))
+  );
+
+  if (preferChinese) {
+    return zhIdx >= 0 ? blocks[zhIdx] : blocks[blocks.length - 1];
+  }
+  return zhIdx === 0 ? blocks[1] : blocks[0];
+}
+
 function mapHeadingToCategory(heading: string): ChangelogCategory | null {
   const lower = heading.toLowerCase();
   if (
     lower.includes('breaking') ||
+    lower.includes('upgrade notes') ||
     lower.includes('破坏性') ||
     lower.includes('升级注意')
   ) {
@@ -26,6 +63,7 @@ function mapHeadingToCategory(heading: string): ChangelogCategory | null {
   if (
     lower.includes('feature') ||
     lower.includes('feat') ||
+    lower === 'added' ||
     lower.includes('新增') ||
     lower.includes('新功能')
   ) {
@@ -37,6 +75,7 @@ function mapHeadingToCategory(heading: string): ChangelogCategory | null {
   if (
     lower.includes('perf') ||
     lower.includes('optim') ||
+    lower.includes('improv') ||
     lower.includes('refactor') ||
     lower.includes('优化') ||
     lower.includes('性能')
@@ -136,11 +175,13 @@ export function parseBulletLine(
 
 export function parseChangelogMarkdown(
   markdown: string,
-  repoSlug = 'Dr1mH4X/FlSpeak'
+  repoSlug = 'Dr1mH4X/FlSpeak',
+  preferChinese = false
 ): ChangelogVersion[] {
   if (!markdown || !markdown.trim()) return [];
 
-  const lines = markdown.split(/\r?\n/);
+  const selected = selectChangelogLanguageBlock(markdown, preferChinese);
+  const lines = selected.split(/\r?\n/);
   const versions: ChangelogVersion[] = [];
 
   let currentVersion: ChangelogVersion | null = null;
@@ -225,7 +266,7 @@ export function parseChangelogMarkdown(
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line) continue;
+    if (!line || FULL_CHANGELOG_PATTERN.test(line)) continue;
 
     // Match version header:
     // ## [0.2.0](https://...) (2026-10-25)
