@@ -176,7 +176,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "df3-weights"
-version = "0.1.25"
+version = "0.2.0"
 
 [[package]]
 name = "digest"
@@ -1013,7 +1013,7 @@ checksum = "8ce81f49ae8a0482e4c55ea62ebbd7e5a686af544c00b9d090bba3ff9be97b3d"
 
 [[package]]
 name = "flspeak_ffi"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "audio",
  "flutter_rust_bridge",
@@ -2687,7 +2687,7 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "hickory-resolver 0.24.4",
@@ -3297,7 +3297,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -3305,7 +3305,7 @@ dependencies = [
 
 [[package]]
 name = "session"
-version = "0.1.25"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "audio",
