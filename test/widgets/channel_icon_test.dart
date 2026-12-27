@@ -78,6 +78,10 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
       expect(find.byType(ClipRSuperellipse), findsOneWidget);
       expect(find.byType(ExpressiveFrame), findsNothing);
+      final outerSize = tester.getSize(find.byType(ChannelIcon));
+      final imageSize = tester.getSize(find.byType(Image));
+      expect(outerSize, const Size.square(28));
+      expect(imageSize, const Size.square(20));
       await tester.pump(const Duration(seconds: 2));
       expect(tester.binding.hasScheduledFrame, isFalse);
     },

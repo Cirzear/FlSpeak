@@ -468,10 +468,25 @@ class _SidebarPane extends StatelessWidget {
     final labelOpacity = ((progress - 0.4) / 0.6).clamp(0.0, 1.0);
 
     final compactWidth = math.max(_compactWidth, windowControls.width);
-    final sideInset = math.min(_maxSideInset, (compactWidth - _itemSize) / 2);
-    final itemWidth = compactWidth - sideInset * 2;
-    final iconInset = (itemWidth - _iconSize) / 2;
-    final rowWidth = _expandedWidth - sideInset * 2;
+    final compactSideInset = (compactWidth - _itemSize) / 2;
+    final expandedSideInset = math.min(_maxSideInset, compactSideInset);
+    final sideInset = lerpDouble(
+      compactSideInset,
+      expandedSideInset,
+      progress,
+    )!;
+    final iconShift = compactSideInset - expandedSideInset;
+    final iconInset = lerpDouble(
+      (_itemSize - _iconSize) / 2,
+      (_itemSize - _iconSize) / 2 + iconShift,
+      progress,
+    )!;
+    final iconSlotWidth = lerpDouble(
+      _itemSize,
+      _itemSize + iconShift * 2,
+      progress,
+    )!;
+    final rowWidth = _expandedWidth - expandedSideInset * 2;
     final currentWidth = lerpDouble(compactWidth, _expandedWidth, progress)!;
 
     return SizedBox(
@@ -501,7 +516,7 @@ class _SidebarPane extends StatelessWidget {
                   : l10n.sidebarExpand,
               onTap: onToggle,
               child: SizedBox(
-                width: itemWidth,
+                width: iconSlotWidth,
                 child: Center(child: GlyphIcon(Glyphs.sidebar(progress))),
               ),
             ),
@@ -565,7 +580,7 @@ class _SidebarPane extends StatelessWidget {
                           isConnected,
                           isLoading,
                           busy,
-                          itemWidth,
+                          iconSlotWidth,
                           rowWidth,
                           iconInset,
                           sideInset,
@@ -581,7 +596,7 @@ class _SidebarPane extends StatelessWidget {
                           selected: isSelected,
                           connected: isConnected,
                           loading: isLoading,
-                          itemWidth: itemWidth,
+                          itemWidth: iconSlotWidth,
                           rowWidth: rowWidth,
                           iconInset: iconInset,
                           sideInset: sideInset,

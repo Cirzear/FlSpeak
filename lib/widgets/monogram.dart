@@ -139,28 +139,32 @@ class ServerIconGlyph extends StatelessWidget {
     );
     final bytes = choice.isAuto ? serverIconBytes : null;
     if (bytes == null) return cloverFallback;
-    final cacheExtent = (size * MediaQuery.devicePixelRatioOf(context))
+    // 圆形填充面积大于同尺寸四叶花，按 0.88 缩放保持与相邻四叶花一致的视觉外径。
+    final imageSize = size * 0.88;
+    final cacheExtent = (imageSize * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(1, 256);
     return SizedBox.square(
       dimension: size,
-      child: ClipOval(
-        child: Image.memory(
-          bytes,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          opacity: clampedOpacity < 1.0
-              ? AlwaysStoppedAnimation<double>(clampedOpacity)
-              : null,
-          cacheWidth: cacheExtent,
-          cacheHeight: cacheExtent,
-          excludeFromSemantics: true,
-          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            if (wasSynchronouslyLoaded || frame != null) return child;
-            return cloverFallback;
-          },
-          errorBuilder: (context, error, stackTrace) => cloverFallback,
+      child: Center(
+        child: ClipOval(
+          child: Image.memory(
+            bytes,
+            width: imageSize,
+            height: imageSize,
+            fit: BoxFit.cover,
+            opacity: clampedOpacity < 1.0
+                ? AlwaysStoppedAnimation<double>(clampedOpacity)
+                : null,
+            cacheWidth: cacheExtent,
+            cacheHeight: cacheExtent,
+            excludeFromSemantics: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return cloverFallback;
+            },
+            errorBuilder: (context, error, stackTrace) => cloverFallback,
+          ),
         ),
       ),
     );

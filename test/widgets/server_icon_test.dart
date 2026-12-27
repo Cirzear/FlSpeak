@@ -257,6 +257,20 @@ void main() {
       expect(find.text(zh.serverIconAuto), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
+      // 5 列 × 3 行（第 1 行第 1 项与第 6 项上下对齐）。
+      final firstRect = tester.getRect(
+        find.byKey(const ValueKey('server-icon-auto')),
+      );
+      final fifthRect = tester.getRect(
+        find.byKey(ValueKey('server-icon-${ServerIcon.values[3].id}')),
+      );
+      final sixthRect = tester.getRect(
+        find.byKey(ValueKey('server-icon-${ServerIcon.values[4].id}')),
+      );
+      expect(fifthRect.top, closeTo(firstRect.top, 0.01));
+      expect(sixthRect.left, closeTo(firstRect.left, 0.01));
+      expect(sixthRect.top, greaterThan(firstRect.bottom));
+
       await tester.tap(find.byKey(const ValueKey('server-icon-auto')));
       expect(picked, ServerIconChoice.auto);
     },

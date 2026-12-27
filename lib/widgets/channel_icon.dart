@@ -100,8 +100,8 @@ class _IconImageState extends State<_IconImage> {
         ? null
         : Image.memory(
             bytes,
-            width: 28,
-            height: 28,
+            width: 20,
+            height: 20,
             fit: BoxFit.contain,
             cacheWidth: 64,
             cacheHeight: 64,
@@ -120,9 +120,11 @@ class _IconImageState extends State<_IconImage> {
     final visual = hasDecodedImage
         ? SizedBox.square(
             dimension: 28,
-            child: ClipRSuperellipse(
-              borderRadius: AppRadius.xs,
-              child: imageWidget,
+            child: Center(
+              child: ClipRSuperellipse(
+                borderRadius: AppRadius.xs,
+                child: imageWidget,
+              ),
             ),
           )
         : ExpressiveFrame(

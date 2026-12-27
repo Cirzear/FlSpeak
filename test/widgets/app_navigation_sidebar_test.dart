@@ -132,6 +132,23 @@ void main() {
       );
       expect(sidebarBox.size.width, 78.0);
 
+      // 收起态按钮锁定 40×40 正圆，并在 78px 侧栏内水平居中。
+      for (final keyName in [
+        'sidebar-toggle',
+        'sidebar-home',
+        'sidebar-add-server',
+        'sidebar-settings',
+      ]) {
+        final surface = find.descendant(
+          of: find.byKey(ValueKey(keyName)),
+          matching: find.byType(PressSurface),
+        );
+        final rect = tester.getRect(surface);
+        expect(rect.width, 40.0, reason: keyName);
+        expect(rect.height, 40.0, reason: keyName);
+        expect(rect.center.dx, closeTo(39.0, 0.01), reason: keyName);
+      }
+
       // 桌面端点击折叠按钮就地展开至 220px
       final toggle = find.byKey(const ValueKey('sidebar-toggle'));
       if (toggle.evaluate().isNotEmpty) {
@@ -139,6 +156,15 @@ void main() {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(sidebarBox.size.width, 220.0);
+
+        final homeRect = tester.getRect(
+          find.descendant(
+            of: find.byKey(const ValueKey('sidebar-home')),
+            matching: find.byType(PressSurface),
+          ),
+        );
+        expect(homeRect.width, 196.0);
+        expect(homeRect.height, 40.0);
 
         expect(find.bySemanticsLabel(_en.sidebarCollapse), findsOneWidget);
         await tester.tap(toggle);
