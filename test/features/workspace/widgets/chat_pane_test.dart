@@ -3021,6 +3021,154 @@ void main() {
       expect(currentAuraMode(), AiComposerAuraMode.off);
     },
   );
+
+  testWidgets(
+    'autocomplete panel keeps concentric inset and scroll padding under ultra LiquidGlass in light and dark themes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const commands = [
+        BotCommandView(name: 'play', args: '<歌曲>', desc: '点歌并立即播放'),
+        BotCommandView(name: 'add', args: '<歌曲>', desc: '添加到队列'),
+        BotCommandView(name: 'search', args: '<关键词>', desc: '搜索歌曲'),
+        BotCommandView(name: 'pause', args: '', desc: '暂停播放'),
+        BotCommandView(name: 'resume', args: '', desc: '恢复播放'),
+        BotCommandView(name: 'skip', args: '', desc: '跳过当前歌曲'),
+        BotCommandView(name: 'stop', args: '', desc: '停止播放'),
+      ];
+
+      Future<void> mount({
+        required Brightness brightness,
+        required List<BotCommandView> botCommands,
+      }) async {
+        final bot = ClientView(
+          id: 9,
+          nickname: 'MusicBot',
+          uid: 'bot-uid',
+          channelId: 5,
+          clientType: ClientType.bot,
+          capabilities: const ['chat:slash_commands'],
+          botCommandPrefix: '!',
+          botCommandsLoaded: true,
+          botCommands: botCommands,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey((brightness, botCommands.length)),
+            theme: buildAppTheme(brightness),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => PrismRootScope(
+              brightness: brightness,
+              liquidGlass: LiquidGlassQuality.ultra,
+              child: child!,
+            ),
+            home: Scaffold(
+              body: ChatPane(
+                channelId: 5,
+                channelName: 'Lobby',
+                messages: const [],
+                scope: ChatScope.direct,
+                canSendChannel: true,
+                busy: false,
+                selfClientId: 1,
+                selfChannelId: 5,
+                recipients: [bot],
+                recipientUid: 'bot-uid',
+                recipientId: 9,
+                onRecipientChanged: (_) {},
+                onScopeChanged: (_) {},
+                onSend: (_) async => true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      for (final brightness in const [Brightness.light, Brightness.dark]) {
+        await mount(
+          brightness: brightness,
+          botCommands: commands.take(5).toList(),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.enterText(find.byType(TextField), '!');
+        await tester.pumpAndSettle();
+
+        final panelGlassFinder = find.ancestor(
+          of: find.text('!play'),
+          matching: find.byType(LiquidGlass),
+        );
+        expect(panelGlassFinder, findsOneWidget);
+        final panelGlass = tester.widget<LiquidGlass>(panelGlassFinder);
+        expect(panelGlass.borderRadius, AppRadius.xl);
+
+        final panelRect = tester.getRect(panelGlassFinder);
+        final firstRowBoxFinder = find
+            .ancestor(
+              of: find.text('!play'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first;
+        final firstRowInkFinder = find
+            .ancestor(
+              of: find.text('!play'),
+              matching: find.byType(AnimatedInkWell),
+            )
+            .first;
+        final lastRowBoxFinder = find
+            .ancestor(
+              of: find.text('!resume'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first;
+
+        final firstRowDecoration =
+            tester.widget<DecoratedBox>(firstRowBoxFinder).decoration
+                as ShapeDecoration;
+        expect(firstRowDecoration.shape, AppShape.md);
+        expect(
+          tester.widget<AnimatedInkWell>(firstRowInkFinder).selected,
+          isTrue,
+        );
+
+        final firstRect = tester.getRect(firstRowBoxFinder);
+        final lastRect = tester.getRect(lastRowBoxFinder);
+        // 24 (AppCorner.xl) - 8 (infoSectionContentGap) = 16 (AppCorner.md).
+        expect(firstRect.top - panelRect.top, infoSectionContentGap);
+        expect(firstRect.left - panelRect.left, infoSectionContentGap);
+        expect(panelRect.right - firstRect.right, infoSectionContentGap);
+        expect(panelRect.bottom - lastRect.bottom, infoSectionContentGap);
+      }
+
+      // Overflowing list: wrapping to the last item preserves the bottom inset.
+      await mount(brightness: Brightness.dark, botCommands: commands);
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), '!');
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+
+      final panelRect = tester.getRect(
+        find.ancestor(
+          of: find.text('!stop'),
+          matching: find.byType(LiquidGlass),
+        ),
+      );
+      final activeLastRowFinder = find
+          .ancestor(of: find.text('!stop'), matching: find.byType(DecoratedBox))
+          .first;
+      final activeLastRect = tester.getRect(activeLastRowFinder);
+      expect(panelRect.bottom - activeLastRect.bottom, infoSectionContentGap);
+      expect(activeLastRect.left - panelRect.left, infoSectionContentGap);
+      expect(panelRect.right - activeLastRect.right, infoSectionContentGap);
+    },
+  );
 }
 
 class _CompactPttSession extends SessionController {

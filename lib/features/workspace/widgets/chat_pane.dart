@@ -508,14 +508,17 @@ abstract class _ChatPaneStateBase extends State<ChatPane> {
     if (!_autocompleteScroll.hasClients) {
       return;
     }
-    const rowHeight = 44.0;
-    final top = index * rowHeight;
-    final bottom = top + rowHeight;
+    const rowHeight = _ChatComposerMixin._autocompleteRowHeight;
+    const inset = _ChatComposerMixin._autocompleteInset;
+    final visibleTop = index * rowHeight;
+    final visibleBottom = visibleTop + rowHeight + inset * 2;
     final position = _autocompleteScroll.position;
-    if (top < position.pixels) {
-      _autocompleteScroll.jumpTo(top.clamp(0.0, position.maxScrollExtent));
-    } else if (bottom > position.pixels + position.viewportDimension) {
-      final target = bottom - position.viewportDimension;
+    if (visibleTop < position.pixels) {
+      _autocompleteScroll.jumpTo(
+        visibleTop.clamp(0.0, position.maxScrollExtent),
+      );
+    } else if (visibleBottom > position.pixels + position.viewportDimension) {
+      final target = visibleBottom - position.viewportDimension;
       _autocompleteScroll.jumpTo(target.clamp(0.0, position.maxScrollExtent));
     }
   }

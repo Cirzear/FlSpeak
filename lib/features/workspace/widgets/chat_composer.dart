@@ -204,6 +204,11 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
     );
   }
 
+  static const double _autocompleteRowHeight = 44.0;
+  static const int _autocompleteMaxVisibleItems = 5;
+  static const double _autocompleteInset = infoSectionContentGap;
+  static const double _autocompleteRowHorizontalPadding = 12.0;
+
   Widget _buildAutocompletePanel(BuildContext context, TextEditingValue value) {
     final ac = _currentAutocomplete(value);
     if (ac == null || ac.items.isEmpty) {
@@ -211,8 +216,16 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
     }
 
     final scheme = context.scheme;
+    final prismScheme = context.prismScheme;
+    final floatingLevel = floatingSurfaceLevelFor(prismScheme);
     final horizontal = context.isCompact ? 16.0 : 32.0;
-    final maxHeight = math.min(220.0, ac.items.length * 44.0 + 8.0);
+    const maxVisibleHeight =
+        _autocompleteMaxVisibleItems * _autocompleteRowHeight +
+        _autocompleteInset * 2;
+    final maxHeight = math.min(
+      maxVisibleHeight,
+      ac.items.length * _autocompleteRowHeight + _autocompleteInset * 2,
+    );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontal),
       child: Center(
@@ -227,15 +240,18 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
               child: _buildFloatingContainer(
                 context,
                 glassStyle: glassMenuStyleOf(context),
-                fallbackColor: scheme.surfaceContainerHighest,
+                fallbackColor: surfaceColorFor(floatingLevel, prismScheme),
                 shadows: menuShadowsOf(context),
                 clip: true,
+                omitOutline: true,
                 child: SurfaceScope(
-                  level: floatingSurfaceLevelFor(context.prismScheme),
+                  level: floatingLevel,
                   child: PrismListView(
                     controller: _autocompleteScroll,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemExtent: 44,
+                    // 24 (AppCorner.xl) - 8 (infoSectionContentGap) = 16 (AppCorner.md)，
+                    // 与外层玻璃浮层保持严格同心。
+                    padding: const EdgeInsets.all(_autocompleteInset),
+                    itemExtent: _autocompleteRowHeight,
                     itemCount: ac.items.length,
                     itemBuilder: (context, index) {
                       final item = ac.items[index];
@@ -260,11 +276,12 @@ mixin _ChatComposerMixin on _ChatPaneStateBase {
                             ),
                             child: AnimatedInkWell(
                               customBorder: AppShape.md,
+                              selected: active,
                               onTap: () =>
                                   _applyAutocompleteSelection(ac, index),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
+                                  horizontal: _autocompleteRowHorizontalPadding,
                                 ),
                                 child: Row(
                                   children: [
