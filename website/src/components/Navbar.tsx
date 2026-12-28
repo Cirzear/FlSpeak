@@ -8,7 +8,7 @@ import React, {
 import { FaGithub, FaStar } from 'react-icons/fa6';
 import { LuGlobe, LuMoon, LuSun } from 'react-icons/lu';
 import type { Locale, TranslationKey } from '../i18n/translations';
-import type { ThemeMode } from '../hooks/useTheme';
+import { getBrandIconSrc, type ThemeMode } from '../hooks/useTheme';
 import type { SiteView } from '../hooks/useUrlState';
 
 interface NavbarProps {
@@ -207,11 +207,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         <a href="#/" className="brand-link" aria-label={t('appTitle')}>
           <span className="brand-glyph" aria-hidden="true">
             <img
-              src={`${import.meta.env.BASE_URL}icon.png`}
+              src={getBrandIconSrc(theme)}
               alt=""
               className="brand-icon-img"
+              onLoad={(e) => {
+                (e.currentTarget as HTMLElement).style.display = '';
+              }}
               onError={(e) => {
-                // If icon.png fails to load, gracefully fall back to placeholder styling
+                // If the icon fails to load, gracefully fall back to placeholder styling
                 (e.currentTarget as HTMLElement).style.display = 'none';
               }}
             />
