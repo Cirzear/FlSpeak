@@ -16,6 +16,8 @@ jobs:
   rust:
     name: Rust
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     defaults:
       run:
         working-directory: plugins/flspeak_ffi/rust
@@ -26,8 +28,8 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: plugins/flspeak_ffi/rust
-          cache-directories: .dart_tool/hooks_runner
+          key: rust-v2
+          workspaces: .
           save-if: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Install audio build dependencies
@@ -73,6 +75,8 @@ jobs:
   bindings:
     name: Bindings & plugin
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -80,9 +84,8 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: bindings
-          workspaces: plugins/flspeak_ffi/rust
-          cache-directories: .dart_tool/hooks_runner
+          key: bindings-v2
+          workspaces: .
           save-if: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Install audio build dependencies

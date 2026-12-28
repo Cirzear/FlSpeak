@@ -19,9 +19,11 @@ void main() {
       expect(setup.parseSetupArgs(['linux'], hostArch: 'amd64').targets, [
         'tar.gz',
       ]);
-      expect(setup.parseSetupArgs(['android'], hostArch: 'amd64').targets, [
-        'apk',
-      ]);
+      final androidParsed = setup.parseSetupArgs([
+        'android',
+      ], hostArch: 'amd64');
+      expect(androidParsed.arch, 'all');
+      expect(androidParsed.targets, ['apk']);
     });
 
     test('parses explicit arch, --version, and --targets', () {
@@ -37,10 +39,20 @@ void main() {
       expect(parsed.arch, 'amd64');
       expect(parsed.version, '0.2.0+3');
       expect(parsed.targets, ['exe']);
+
+      for (final abi in const ['all', 'armeabi-v7a', 'arm64-v8a', 'x86_64']) {
+        final android = setup.parseSetupArgs(['android', abi]);
+        expect(android.platform, 'android');
+        expect(android.arch, abi);
+      }
     });
 
-    test('rejects unknown platform or unsupported targets', () {
+    test('rejects unknown platform, android arch, or unsupported targets', () {
       expect(() => setup.parseSetupArgs(['ios']), throwsFormatException);
+      expect(
+        () => setup.parseSetupArgs(['android', 'arm64']),
+        throwsFormatException,
+      );
       expect(
         () => setup.parseSetupArgs(['macos', '--targets', 'exe']),
         throwsFormatException,
@@ -137,10 +149,10 @@ void main() {
   });
 
   group('buildFlutterReleaseArgs', () {
-    test('includes icon tree-shaking and split debug info for android', () {
+    test('includes icon tree-shaking and split debug info for android all', () {
       final args = setup.buildFlutterReleaseArgs(
         platform: 'android',
-        arch: 'arm64',
+        arch: 'all',
         buildName: '0.2.0',
         buildNumber: '3',
       );
@@ -151,13 +163,109 @@ void main() {
         '--release',
         '--split-per-abi',
         '--tree-shake-icons',
-        '--split-debug-info=build/symbols/android-arm64',
+        '--split-debug-info=build/symbols/android-all',
         '--build-name',
         '0.2.0',
         '--build-number',
         '3',
       ]);
+      expect(args, isNot(contains('--target-platform')));
       expect(args, isNot(contains('--obfuscate')));
+    });
+
+    test('passes --target-platform alongside --split-per-abi for single android ABI', () {
+      for (final (abi, targetPlatform) in const [
+        ('armeabi-v7a', 'android-arm'),
+        ('arm64-v8a', 'android-arm64'),
+        ('x86_64', 'android-x64'),
+      ]) {
+        final args = setup.buildFlutterReleaseArgs(
+          platform: 'android',
+          arch: abi,
+          buildName: '0.2.0',
+          buildNumber: '2000110',
+        );
+
+        expect(args, [
+          'build',
+          'apk',
+          '--release',
+          '--split-per-abi',
+          '--target-platform',
+          targetPlatform,
+          '--tree-shake-icons',
+          '--split-debug-info=build/symbols/android-$abi',
+          '--build-name',
+          '0.2.0',
+          '--build-number',
+          '2000110',
+        ]);
+      }
+
+      expect(
+        () => setup.buildFlutterReleaseArgs(
+          platform: 'android',
+          arch: 'mips',
+          buildName: '0.2.0',
+          buildNumber: '3',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('collectAndroidApkOutputs filters by requested ABI', () {
+      final tempDir = Directory.systemTemp.createTempSync('flspeak_apk_test_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final apkDir = Directory(p.join(tempDir.path, 'apks'))..createSync();
+      final distAll = Directory(p.join(tempDir.path, 'dist_all'))..createSync();
+      final distSingle = Directory(p.join(tempDir.path, 'dist_single'))
+        ..createSync();
+
+      for (final abi in const ['armeabi-v7a', 'arm64-v8a', 'x86_64']) {
+        File(p.join(apkDir.path, 'app-$abi-release.apk'))
+            .writeAsStringSync(abi);
+      }
+
+      final allOutputs = setup.collectAndroidApkOutputs(
+        apkDir: apkDir,
+        distDir: distAll,
+        version: '0.2.0',
+        arch: 'all',
+      );
+      expect(allOutputs.map(p.basename).toList(), [
+        'flspeak-0.2.0-android-arm64-v8a.apk',
+        'flspeak-0.2.0-android-armeabi-v7a.apk',
+        'flspeak-0.2.0-android-x86_64.apk',
+      ]);
+
+      final singleOutputs = setup.collectAndroidApkOutputs(
+        apkDir: apkDir,
+        distDir: distSingle,
+        version: '0.2.0',
+        arch: 'arm64-v8a',
+      );
+      expect(singleOutputs.map(p.basename).toList(), [
+        'flspeak-0.2.0-android-arm64-v8a.apk',
+      ]);
+      expect(File(singleOutputs.single).readAsStringSync(), 'arm64-v8a');
+
+      // Missing target ABI must fail empty rather than falling back to universal APK.
+      final missingDir = Directory(p.join(tempDir.path, 'missing_abi'))
+        ..createSync();
+      File(p.join(missingDir.path, 'app-release.apk'))
+          .writeAsStringSync('universal');
+      final distMissing = Directory(p.join(tempDir.path, 'dist_missing'))
+        ..createSync();
+      expect(
+        setup.collectAndroidApkOutputs(
+          apkDir: missingDir,
+          distDir: distMissing,
+          version: '0.2.0',
+          arch: 'x86_64',
+        ),
+        isEmpty,
+      );
     });
 
     test('omits --split-per-abi and keeps readable stacks on desktop', () {

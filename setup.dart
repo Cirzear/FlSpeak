@@ -1,5 +1,6 @@
-// 打包入口：`dart setup.dart <android|macos|linux|windows> [amd64|arm64] [--version x.y.z] [--targets ...]`。
+// 打包入口：`dart setup.dart <android|macos|linux|windows> [arch] [--version x.y.z] [--targets ...]`。
 // 把 `flutter build <platform> --release` 的产物按平台归拢或打包进 `dist/`。
+// Android 默认 `all`（全量 `--split-per-abi`），也支持指定单 ABI：`armeabi-v7a`、`arm64-v8a`、`x86_64`。
 
 import 'dart:convert';
 import 'dart:io';
@@ -10,6 +11,12 @@ import 'package:path/path.dart' as p;
 import 'tool/bump_version.dart';
 
 const _platforms = {'android', 'macos', 'linux', 'windows'};
+
+const _androidAbiToTargetPlatform = <String, String>{
+  'armeabi-v7a': 'android-arm',
+  'arm64-v8a': 'android-arm64',
+  'x86_64': 'android-x64',
+};
 
 const _defaultTargets = <String, List<String>>{
   'android': ['apk'],
@@ -86,7 +93,8 @@ SetupArgs parseSetupArgs(List<String> args, {String? hostArch}) {
 
   if (positional.isEmpty || !_platforms.contains(positional.first)) {
     throw FormatException(
-      'Usage: dart setup.dart <${_platforms.join('|')}> [amd64|arm64] '
+      'Usage: dart setup.dart <${_platforms.join('|')}> '
+      '[amd64|arm64|all|armeabi-v7a|arm64-v8a|x86_64] '
       '[--version x.y.z] [--targets ...]',
     );
   }
@@ -94,7 +102,10 @@ SetupArgs parseSetupArgs(List<String> args, {String? hostArch}) {
   final platform = positional.first;
   final arch = positional.length > 1
       ? positional[1]
-      : (hostArch ?? _hostArch());
+      : (platform == 'android' ? 'all' : (hostArch ?? _hostArch()));
+  if (platform == 'android') {
+    resolveAndroidTargetPlatform(arch);
+  }
   final targets = resolvePackageTargets(platform, rawTargets);
 
   return SetupArgs(
@@ -271,10 +282,30 @@ String resolveReleaseBuildNumber({
   return parsedBuildNumber;
 }
 
+/// 将 Android 架构参数映射为 `flutter build apk --target-platform` 值。
+///
+/// 传入 `all` 返回 `null`（构建全部 ABI）；传入单个 ABI 时返回对应的 Flutter 目标平台名；
+/// 传入不支持的架构时抛出 [FormatException]。
+String? resolveAndroidTargetPlatform(String arch) {
+  if (arch == 'all') {
+    return null;
+  }
+  final targetPlatform = _androidAbiToTargetPlatform[arch];
+  if (targetPlatform == null) {
+    throw FormatException(
+      'unsupported android arch "$arch"; supported: '
+      'all, ${_androidAbiToTargetPlatform.keys.join(', ')}',
+    );
+  }
+  return targetPlatform;
+}
+
 /// 组装 `flutter build <platform> --release` 命令参数。
 ///
 /// 统一开启图标树摇与 AOT 调试符号剥离（符号输出到 `build/symbols/<platform>-<arch>`，
 /// 仅留在 `build/` 下不打入 `dist/` 发布归档），不开启 `--obfuscate` 以保留可读 Dart 堆栈。
+/// Android 始终启用 `--split-per-abi` 以维持跨版本一致的 ABI `versionCode` 偏移；
+/// 指定单个 ABI 时附加 `--target-platform` 仅构建该架构。
 List<String> buildFlutterReleaseArgs({
   required String platform,
   required String arch,
@@ -282,11 +313,18 @@ List<String> buildFlutterReleaseArgs({
   required String buildNumber,
 }) {
   final subcommand = platform == 'android' ? 'apk' : platform;
+  final androidTargetPlatform = platform == 'android'
+      ? resolveAndroidTargetPlatform(arch)
+      : null;
   return [
     'build',
     subcommand,
     '--release',
     if (platform == 'android') '--split-per-abi',
+    if (androidTargetPlatform != null) ...[
+      '--target-platform',
+      androidTargetPlatform,
+    ],
     '--tree-shake-icons',
     '--split-debug-info=build/symbols/$platform-$arch',
     '--build-name',
@@ -395,6 +433,50 @@ String _pubspecVersion() {
   return match.group(1)!;
 }
 
+/// 归拢 Android release APK 产物到 `distDir`。
+///
+/// `arch == 'all'` 时收集全部分包 APK（若未启用分包则回退 `app-release.apk`）；
+/// 指定单 ABI 时仅收集对应的 `app-<arch>-release.apk`，避免混入本地残留的旧 ABI 产物。
+List<String> collectAndroidApkOutputs({
+  required Directory apkDir,
+  required Directory distDir,
+  required String version,
+  required String arch,
+}) {
+  if (!apkDir.existsSync()) {
+    return const [];
+  }
+  resolveAndroidTargetPlatform(arch);
+  final collected = <String>[];
+  final splitRegex = RegExp(r'^app-(.+)-release\.apk$');
+  final files = apkDir.listSync().whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  for (final file in files) {
+    final match = splitRegex.firstMatch(p.basename(file.path));
+    if (match != null) {
+      final abi = match.group(1)!;
+      if (arch != 'all' && abi != arch) {
+        continue;
+      }
+      collected.add(
+        _copy(file, p.join(distDir.path, 'flspeak-$version-android-$abi.apk')),
+      );
+    }
+  }
+  if (collected.isNotEmpty) {
+    return collected;
+  }
+  if (arch == 'all') {
+    final apk = File(p.join(apkDir.path, 'app-release.apk'));
+    if (apk.existsSync()) {
+      return [
+        _copy(apk, p.join(distDir.path, 'flspeak-$version-android-$arch.apk')),
+      ];
+    }
+  }
+  return const [];
+}
+
 Future<List<String>> _collect(
   String platform,
   String version,
@@ -406,31 +488,12 @@ Future<List<String>> _collect(
 
   switch (platform) {
     case 'android':
-      final dir = Directory('build/app/outputs/flutter-apk');
-      if (!dir.existsSync()) {
-        return const [];
-      }
-      final collected = <String>[];
-      final splitRegex = RegExp(r'^app-(.+)-release\.apk$');
-      final files = dir.listSync().whereType<File>().toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-      for (final file in files) {
-        final match = splitRegex.firstMatch(p.basename(file.path));
-        if (match != null) {
-          final abi = match.group(1)!;
-          collected.add(
-            _copy(file, p.join(dist.path, 'flspeak-$version-android-$abi.apk')),
-          );
-        }
-      }
-      if (collected.isNotEmpty) {
-        return collected;
-      }
-      final apk = File(p.join(dir.path, 'app-release.apk'));
-      if (apk.existsSync()) {
-        return [_copy(apk, p.join(dist.path, '$stem.apk'))];
-      }
-      return const [];
+      return collectAndroidApkOutputs(
+        apkDir: Directory('build/app/outputs/flutter-apk'),
+        distDir: dist,
+        version: version,
+        arch: arch,
+      );
     case 'macos':
       final releaseDir = Directory('build/macos/Build/Products/Release');
       final preferredApp = Directory(p.join(releaseDir.path, 'FlSpeak.app'));

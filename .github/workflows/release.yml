@@ -81,15 +81,25 @@ jobs:
     uses: ./.github/workflows/tests.yml
 
   build:
-    name: ${{ matrix.platform }} ${{ matrix.arch || 'all' }}
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
     needs: [ meta ]
     runs-on: ${{ matrix.os }}
+    env:
+      # 与 nightly.yml 保持一致，将 Native Assets Hook 的 Cargo 构建目录固定在短路径仓库根 target/。
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: android
             os: ubuntu-latest
+            arch: armeabi-v7a
+          - platform: android
+            os: ubuntu-latest
+            arch: arm64-v8a
+          - platform: android
+            os: ubuntu-latest
+            arch: x86_64
           - platform: windows
             os: windows-latest
             arch: amd64
@@ -188,7 +198,7 @@ jobs:
         if: matrix.platform != 'android'
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch || 'all' }} --version "${{ needs.meta.outputs.version }}"
+        run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch }} --version "${{ needs.meta.outputs.version }}"
 
       # 签名 secret 只进 Android 作业的环境，不带给其他平台的 runner。
       - name: Package Android
@@ -201,12 +211,12 @@ jobs:
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: 'true'
-        run: dart setup.dart android all --version "${{ needs.meta.outputs.version }}"
+        run: dart setup.dart android ${{ matrix.arch }} --version "${{ needs.meta.outputs.version }}"
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
+          name: artifact-${{ matrix.platform }}-${{ matrix.arch }}
           path: ./dist
           overwrite: true
 
