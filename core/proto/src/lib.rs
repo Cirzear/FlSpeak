@@ -2,23 +2,29 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, OnceLock};
+#[cfg(any(target_os = "android", test))]
 use std::time::Duration;
 
-use hickory_resolver::TokioResolver;
-use hickory_resolver::config::ResolverOpts;
 #[cfg(any(target_os = "android", test))]
-use hickory_resolver::config::{ConnectionConfig, NameServerConfig, ResolveHosts, ResolverConfig};
+use hickory_resolver::TokioResolver;
+#[cfg(any(target_os = "android", test))]
+use hickory_resolver::config::{
+    ConnectionConfig, NameServerConfig, ResolveHosts, ResolverConfig, ResolverOpts,
+};
+#[cfg(any(target_os = "android", test))]
 use hickory_resolver::lookup::Lookup;
 #[cfg(any(target_os = "android", test))]
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
+#[cfg(any(target_os = "android", test))]
 use hickory_resolver::proto::rr::RData;
 #[cfg(target_os = "android")]
 use parking_lot::Mutex;
 use parking_lot::RwLock;
 use server::{AddressError, ServerProfile, ServerTarget, normalize_host};
+#[cfg(any(target_os = "android", test))]
+use tsclient_rs::{AbortSignal, Error as ProtocolError, SrvRecord};
 use tsclient_rs::{
-    AbortSignal, Client, ClientOptions, Error as ProtocolError, Identity, Logger, Resolver,
-    ResolverOptions, SrvLookupFn, SrvRecord,
+    Client, ClientOptions, Identity, Logger, Resolver, ResolverOptions, SrvLookupFn,
 };
 
 /// Android 在系统 DNS 列表为空或查询异常时使用的备用公共上游。
@@ -29,22 +35,6 @@ pub const ANDROID_FALLBACK_DNS: &[IpAddr] = &[
 
 #[cfg(target_os = "android")]
 const ANDROID_DNS_TIMEOUT: Duration = Duration::from_secs(2);
-
-#[cfg(not(target_os = "android"))]
-const DESKTOP_DNS_TIMEOUT: Duration = Duration::from_secs(2);
-
-#[cfg(not(target_os = "android"))]
-const DESKTOP_DNS_MAX_ATTEMPTS: usize = 2;
-
-#[cfg(not(target_os = "android"))]
-fn bound_desktop_resolver_opts(opts: &mut ResolverOpts) {
-    if opts.timeout > DESKTOP_DNS_TIMEOUT {
-        opts.timeout = DESKTOP_DNS_TIMEOUT;
-    }
-    if opts.attempts > DESKTOP_DNS_MAX_ATTEMPTS {
-        opts.attempts = DESKTOP_DNS_MAX_ATTEMPTS;
-    }
-}
 
 static ANDROID_DNS_SERVERS: OnceLock<RwLock<Vec<IpAddr>>> = OnceLock::new();
 
@@ -117,17 +107,14 @@ pub enum ConnectError {
     Protocol(String),
 }
 
-/// 显式指定端口时跳过 `_ts3._udp` 游戏服 SRV，但放行 `_tsdns._tcp` 以保留 TSDNS `:$PORT`。
-fn should_skip_srv(name: &str, explicit_port: bool) -> bool {
-    explicit_port && name.to_ascii_lowercase().starts_with("_ts3._udp.")
-}
-
+#[cfg(any(target_os = "android", test))]
 enum SrvQueryError {
     NoRecords,
     Aborted(String),
     Failed(String),
 }
 
+#[cfg(any(target_os = "android", test))]
 fn map_srv_records(lookup: Lookup) -> Vec<SrvRecord> {
     lookup
         .answers()
@@ -154,6 +141,7 @@ fn map_srv_records(lookup: Lookup) -> Vec<SrvRecord> {
         .collect()
 }
 
+#[cfg(any(target_os = "android", test))]
 async fn query_srv_with_abort(
     resolver: &TokioResolver,
     name: &str,
@@ -301,63 +289,25 @@ async fn lookup_android_srv(
     query_srv_with_fallback(primary.as_ref(), fallback, name, signal).await
 }
 
-#[cfg(not(target_os = "android"))]
-async fn lookup_desktop_srv(
-    name: &str,
-    signal: Option<&AbortSignal>,
-) -> Result<Vec<SrvRecord>, ProtocolError> {
-    let Ok(mut builder) = TokioResolver::builder_tokio() else {
-        return Ok(Vec::new());
-    };
-    bound_desktop_resolver_opts(builder.options_mut());
-    let Ok(resolver) = builder.build() else {
-        return Ok(Vec::new());
-    };
-    match query_srv_with_abort(&resolver, name, signal).await {
-        Ok(records) => Ok(records),
-        Err(SrvQueryError::NoRecords) => Ok(Vec::new()),
-        Err(SrvQueryError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
-        Err(SrvQueryError::Failed(err)) => {
-            tracing::warn!(
-                target: "proto",
-                query = %name,
-                error = %err,
-                "desktop SRV lookup failed"
-            );
-            Ok(Vec::new())
-        }
-    }
-}
-
-fn wrap_srv_filter(explicit_port: bool, inner: SrvLookupFn) -> SrvLookupFn {
-    Arc::new(move |name, signal| {
-        let inner = Arc::clone(&inner);
-        Box::pin(async move {
-            if should_skip_srv(&name, explicit_port) {
-                return Ok(Vec::new());
-            }
-            inner(name, signal).await
-        })
-    })
-}
-
+/// 构造 SRV 解析回调：
+/// - 显式端口（全平台）：返回空结果跳过全部 SRV，保留 `tsclient-rs` 的直连 41144 TSDNS 与直连 `host:port`。
+/// - 非显式端口（Android）：经 `ConnectivityManager` 注入的系统 DNS 查询，失败时回退内置公共 DNS。
+/// - 非显式端口（桌面三端）：返回 `None`，完全交由 `tsclient-rs` 默认系统 SRV 解析处理。
 fn build_srv_lookup(explicit_port: bool) -> Option<SrvLookupFn> {
+    if explicit_port {
+        return Some(Arc::new(|_name, _signal| {
+            Box::pin(async { Ok(Vec::new()) })
+        }));
+    }
     #[cfg(target_os = "android")]
     {
-        let inner: SrvLookupFn = Arc::new(|name, signal| {
+        Some(Arc::new(|name, signal| {
             Box::pin(async move { lookup_android_srv(&name, signal.as_ref()).await })
-        });
-        Some(wrap_srv_filter(explicit_port, inner))
+        }))
     }
     #[cfg(not(target_os = "android"))]
     {
-        if !explicit_port {
-            return None;
-        }
-        let inner: SrvLookupFn = Arc::new(|name, signal| {
-            Box::pin(async move { lookup_desktop_srv(&name, signal.as_ref()).await })
-        });
-        Some(wrap_srv_filter(true, inner))
+        None
     }
 }
 
@@ -439,7 +389,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, UdpSocket};
-    use tsclient_rs::AddrResolver;
+    use tsclient_rs::{AddrResolver, ResolveSource};
 
     fn profile(address: &str) -> ServerProfile {
         ServerRegistry::new()
@@ -678,83 +628,46 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn explicit_port_skips_ts3_srv_while_allowing_tsdns_srv_port_substitution() {
-        let tsdns_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let tsdns_addr = tsdns_listener.local_addr().unwrap();
-        let tsdns_task = tokio::spawn(async move {
-            let (mut stream, _) = tsdns_listener.accept().await.unwrap();
-            let mut buf = [0u8; 256];
-            let n = stream.read(&mut buf).await.unwrap();
-            assert_eq!(String::from_utf8_lossy(&buf[..n]), "ts.example.com\n");
-            stream
-                .write_all(b"voice.example.com:$PORT\n")
+    async fn explicit_port_skips_all_srv_lookups_and_resolves_direct_host_port() {
+        let explicit_custom = profile("ts.example.com:10005");
+        assert!(explicit_custom.has_explicit_port());
+        let explicit_default = profile("ts.example.com:9987");
+        assert!(explicit_default.has_explicit_port());
+
+        let lookup = build_srv_lookup(true).expect("explicit port must install empty SRV lookup");
+        for query in [
+            "_ts3._udp.ts.example.com",
+            "_tsdns._tcp.ts.example.com",
+            "_tsdns._tcp.example.com",
+        ] {
+            let records = lookup(query.to_string(), None).await.unwrap();
+            assert!(records.is_empty(), "expected no SRV records for {query}");
+        }
+
+        for addr in ["localhost:10005", "localhost:9987"] {
+            let prof = profile(addr);
+            assert!(prof.has_explicit_port());
+            let resolver = build_resolver(&prof, None).unwrap();
+            let resolved = resolver
+                .resolve(&prof.target().unwrap().authority(), None)
                 .await
                 .unwrap();
-        });
+            assert_eq!(resolved.len(), 1);
+            assert_eq!(resolved[0].addr, addr);
+            assert_eq!(resolved[0].source, ResolveSource::Direct.as_str());
+        }
+    }
 
-        let ts3_calls = Arc::new(AtomicUsize::new(0));
-        let tsdns_calls = Arc::new(AtomicUsize::new(0));
-        let inner: SrvLookupFn = Arc::new({
-            let ts3_calls = Arc::clone(&ts3_calls);
-            let tsdns_calls = Arc::clone(&tsdns_calls);
-            move |name, _signal| {
-                let ts3_calls = Arc::clone(&ts3_calls);
-                let tsdns_calls = Arc::clone(&tsdns_calls);
-                Box::pin(async move {
-                    if name.starts_with("_ts3._udp.") {
-                        ts3_calls.fetch_add(1, Ordering::SeqCst);
-                        return Ok(vec![SrvRecord {
-                            name: "srv-target.example.com".into(),
-                            port: 19999,
-                            priority: 0,
-                            weight: 10,
-                        }]);
-                    }
-                    if name == "_tsdns._tcp.ts.example.com" {
-                        tsdns_calls.fetch_add(1, Ordering::SeqCst);
-                        return Ok(vec![SrvRecord {
-                            name: tsdns_addr.ip().to_string(),
-                            port: tsdns_addr.port(),
-                            priority: 0,
-                            weight: 10,
-                        }]);
-                    }
-                    Ok(Vec::new())
-                })
-            }
-        });
-
-        let explicit = profile("ts.example.com:10005");
-        assert!(explicit.has_explicit_port());
-        let resolver_explicit = Resolver::with_options(ResolverOptions {
-            nickname_lookup: true,
-            resolve_srv: Some(wrap_srv_filter(true, Arc::clone(&inner))),
-            ..ResolverOptions::default()
-        })
-        .unwrap();
-        let resolved = resolver_explicit
-            .resolve(&explicit.target().unwrap().authority(), None)
-            .await
-            .unwrap();
-        assert_eq!(resolved[0].addr, "voice.example.com:10005");
-        assert_eq!(ts3_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(tsdns_calls.load(Ordering::SeqCst), 1);
-        tsdns_task.await.unwrap();
-
+    #[test]
+    fn implicit_port_uses_platform_srv_strategy() {
         let implicit = profile("ts.example.com");
         assert!(!implicit.has_explicit_port());
-        let resolver_implicit = Resolver::with_options(ResolverOptions {
-            nickname_lookup: true,
-            resolve_srv: Some(wrap_srv_filter(false, inner)),
-            ..ResolverOptions::default()
-        })
-        .unwrap();
-        let via_srv = resolver_implicit
-            .resolve(&implicit.target().unwrap().authority(), None)
-            .await
-            .unwrap();
-        assert_eq!(via_srv[0].addr, "srv-target.example.com:19999");
-        assert_eq!(ts3_calls.load(Ordering::SeqCst), 1);
+
+        #[cfg(not(target_os = "android"))]
+        assert!(build_srv_lookup(implicit.has_explicit_port()).is_none());
+
+        #[cfg(target_os = "android")]
+        assert!(build_srv_lookup(implicit.has_explicit_port()).is_some());
     }
 
     #[tokio::test]
@@ -858,28 +771,5 @@ mod tests {
         primary_nx_task.abort();
         primary_drop_task.abort();
         fallback_task.abort();
-    }
-
-    #[cfg(not(target_os = "android"))]
-    #[test]
-    fn bound_desktop_resolver_opts_clamps_timeout_and_attempts_without_changing_strategy() {
-        use hickory_resolver::config::LookupIpStrategy;
-
-        let mut defaults = ResolverOpts::default();
-        defaults.timeout = Duration::from_secs(10);
-        defaults.attempts = 4;
-        defaults.ip_strategy = LookupIpStrategy::Ipv4thenIpv6;
-
-        bound_desktop_resolver_opts(&mut defaults);
-        assert_eq!(defaults.timeout, DESKTOP_DNS_TIMEOUT);
-        assert_eq!(defaults.attempts, DESKTOP_DNS_MAX_ATTEMPTS);
-        assert_eq!(defaults.ip_strategy, LookupIpStrategy::Ipv4thenIpv6);
-
-        let mut tighter = ResolverOpts::default();
-        tighter.timeout = Duration::from_secs(1);
-        tighter.attempts = 1;
-        bound_desktop_resolver_opts(&mut tighter);
-        assert_eq!(tighter.timeout, Duration::from_secs(1));
-        assert_eq!(tighter.attempts, 1);
     }
 }

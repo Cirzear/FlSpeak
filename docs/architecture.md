@@ -29,7 +29,7 @@ Dart 只负责 UI、纯 UI 偏好、OS 文件/剪贴板/热键/托盘桥接与 W
 
 ## 与 tsclient-rs 的关系
 
-地址发现（Nickname、`_ts3._udp` SRV、`_tsdns._tcp` + TCP 41144 TSDNS）与双栈建连直接复用上游 `tsclient-rs`；`core/proto` 仅封装显式端口 SRV 过滤、Android 动态 DNS 注入、代理 HTTP 客户端装配与传输主机校验；中性增量改进回馈上游。上游会为每个处理器、每个包 spawn 任务，因此每类事件只注册一个处理器。本地联调上游见 [开发流程](development.md#本地改上游-tsclient-rs)。
+地址发现（Nickname、`_ts3._udp` SRV、`_tsdns._tcp` + TCP 41144 TSDNS）与双栈建连直接复用上游 `tsclient-rs`；`core/proto` 仅封装显式端口跳过 SRV、Android 动态 DNS 注入、代理 HTTP 客户端装配与传输主机校验；中性增量改进回馈上游。上游会为每个处理器、每个包 spawn 任务，因此每类事件只注册一个处理器。本地联调上游见 [开发流程](development.md#本地改上游-tsclient-rs)。
 
 ## 尚未接线
 
