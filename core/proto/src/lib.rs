@@ -9,7 +9,8 @@ use std::time::Duration;
 use hickory_resolver::TokioResolver;
 #[cfg(any(target_os = "android", test))]
 use hickory_resolver::config::{
-    ConnectionConfig, NameServerConfig, ResolveHosts, ResolverConfig, ResolverOpts,
+    ConnectionConfig, LookupIpStrategy, NameServerConfig, ResolveHosts, ResolverConfig,
+    ResolverOpts,
 };
 #[cfg(any(target_os = "android", test))]
 use hickory_resolver::lookup::Lookup;
@@ -22,7 +23,7 @@ use parking_lot::Mutex;
 use parking_lot::RwLock;
 use server::{AddressError, ServerProfile, ServerTarget, normalize_host};
 #[cfg(any(target_os = "android", test))]
-use tsclient_rs::{AbortSignal, Error as ProtocolError, SrvRecord};
+use tsclient_rs::{AbortSignal, AddrResolver, Error as ProtocolError, ResolvedAddr, SrvRecord};
 use tsclient_rs::{
     Client, ClientOptions, Identity, Logger, Resolver, ResolverOptions, SrvLookupFn,
 };
@@ -108,10 +109,30 @@ pub enum ConnectError {
 }
 
 #[cfg(any(target_os = "android", test))]
-enum SrvQueryError {
+enum DnsQueryError {
     NoRecords,
     Aborted(String),
     Failed(String),
+}
+
+#[cfg(any(target_os = "android", test))]
+enum DnsFallbackError {
+    Aborted(String),
+    Failed(String),
+}
+
+/// Android Bionic `getaddrinfo()` 按 RFC 952/1123 拒绝含下划线 `_` 的域名
+/// （如 Cloudflare Proxy 生成的 `_dc-srv.<hash>._ts3._udp.<domain>`），需在 Android 侧预先解析为 IP。
+#[cfg(any(target_os = "android", test))]
+fn needs_android_ip_resolution(host: &str) -> bool {
+    host.contains('_') && host.parse::<IpAddr>().is_err()
+}
+
+#[cfg(any(target_os = "android", test))]
+fn abort_reason(signal: Option<&AbortSignal>) -> Option<String> {
+    let sig = signal?;
+    sig.is_aborted()
+        .then(|| sig.reason().unwrap_or_else(|| "aborted".to_string()))
 }
 
 #[cfg(any(target_os = "android", test))]
@@ -146,13 +167,9 @@ async fn query_srv_with_abort(
     resolver: &TokioResolver,
     name: &str,
     signal: Option<&AbortSignal>,
-) -> Result<Vec<SrvRecord>, SrvQueryError> {
-    if let Some(sig) = signal
-        && sig.is_aborted()
-    {
-        return Err(SrvQueryError::Aborted(
-            sig.reason().unwrap_or_else(|| "aborted".to_string()),
-        ));
+) -> Result<Vec<SrvRecord>, DnsQueryError> {
+    if let Some(reason) = abort_reason(signal) {
+        return Err(DnsQueryError::Aborted(reason));
     }
 
     let fut = resolver.srv_lookup(name.to_string());
@@ -161,7 +178,7 @@ async fn query_srv_with_abort(
             tokio::select! {
                 biased;
                 _ = sig.wait_for_abort() => {
-                    return Err(SrvQueryError::Aborted(
+                    return Err(DnsQueryError::Aborted(
                         sig.reason().unwrap_or_else(|| "aborted".to_string()),
                     ));
                 }
@@ -173,8 +190,41 @@ async fn query_srv_with_abort(
 
     match outcome {
         Ok(lookup) => Ok(map_srv_records(lookup)),
-        Err(err) if err.is_no_records_found() => Err(SrvQueryError::NoRecords),
-        Err(err) => Err(SrvQueryError::Failed(err.to_string())),
+        Err(err) if err.is_no_records_found() => Err(DnsQueryError::NoRecords),
+        Err(err) => Err(DnsQueryError::Failed(err.to_string())),
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn query_ip_with_abort(
+    resolver: &TokioResolver,
+    host: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<IpAddr>, DnsQueryError> {
+    if let Some(reason) = abort_reason(signal) {
+        return Err(DnsQueryError::Aborted(reason));
+    }
+
+    let fut = resolver.lookup_ip(host);
+    let outcome = match signal {
+        Some(sig) => {
+            tokio::select! {
+                biased;
+                _ = sig.wait_for_abort() => {
+                    return Err(DnsQueryError::Aborted(
+                        sig.reason().unwrap_or_else(|| "aborted".to_string()),
+                    ));
+                }
+                res = fut => res,
+            }
+        }
+        None => fut.await,
+    };
+
+    match outcome {
+        Ok(lookup) => Ok(lookup.iter().collect()),
+        Err(err) if err.is_no_records_found() => Err(DnsQueryError::NoRecords),
+        Err(err) => Err(DnsQueryError::Failed(err.to_string())),
     }
 }
 
@@ -205,6 +255,7 @@ fn build_upstream_resolver(
     opts.attempts = 1;
     opts.try_tcp_on_error = use_tcp;
     opts.use_hosts_file = ResolveHosts::Never;
+    opts.ip_strategy = LookupIpStrategy::Ipv4AndIpv6;
     TokioResolver::builder_with_config(config, TokioRuntimeProvider::default())
         .with_options(opts)
         .build()
@@ -221,9 +272,9 @@ async fn query_srv_with_fallback(
     if let Some(resolver) = primary {
         match query_srv_with_abort(resolver, name, signal).await {
             Ok(records) => return Ok(records),
-            Err(SrvQueryError::NoRecords) => return Ok(Vec::new()),
-            Err(SrvQueryError::Aborted(reason)) => return Err(ProtocolError::Teamspeak(reason)),
-            Err(SrvQueryError::Failed(err)) => {
+            Err(DnsQueryError::NoRecords) => return Ok(Vec::new()),
+            Err(DnsQueryError::Aborted(reason)) => return Err(ProtocolError::Teamspeak(reason)),
+            Err(DnsQueryError::Failed(err)) => {
                 tracing::warn!(
                     target: "proto",
                     query = %name,
@@ -236,10 +287,104 @@ async fn query_srv_with_fallback(
 
     match query_srv_with_abort(fallback, name, signal).await {
         Ok(records) => Ok(records),
-        Err(SrvQueryError::NoRecords) => Ok(Vec::new()),
-        Err(SrvQueryError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
-        Err(SrvQueryError::Failed(err)) => Err(ProtocolError::Teamspeak(err)),
+        Err(DnsQueryError::NoRecords) => Ok(Vec::new()),
+        Err(DnsQueryError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
+        Err(DnsQueryError::Failed(err)) => Err(ProtocolError::Teamspeak(err)),
     }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn query_ip_with_fallback(
+    primary: Option<&TokioResolver>,
+    fallback: &TokioResolver,
+    host: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<IpAddr>, DnsFallbackError> {
+    if let Some(resolver) = primary {
+        match query_ip_with_abort(resolver, host, signal).await {
+            Ok(ips) => return Ok(ips),
+            Err(DnsQueryError::NoRecords) => return Ok(Vec::new()),
+            Err(DnsQueryError::Aborted(reason)) => return Err(DnsFallbackError::Aborted(reason)),
+            Err(DnsQueryError::Failed(err)) => {
+                tracing::warn!(
+                    target: "proto",
+                    host = %host,
+                    error = %err,
+                    "system DNS A/AAAA lookup failed for underscore host; retrying fallback upstreams"
+                );
+            }
+        }
+    }
+
+    match query_ip_with_abort(fallback, host, signal).await {
+        Ok(ips) => Ok(ips),
+        Err(DnsQueryError::NoRecords) => Ok(Vec::new()),
+        Err(DnsQueryError::Aborted(reason)) => Err(DnsFallbackError::Aborted(reason)),
+        Err(DnsQueryError::Failed(err)) => Err(DnsFallbackError::Failed(err)),
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn resolve_android_target_ip(
+    primary: Option<&TokioResolver>,
+    fallback: &TokioResolver,
+    host: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Option<IpAddr>, ProtocolError> {
+    match query_ip_with_fallback(primary, fallback, host, signal).await {
+        Ok(ips) => Ok(ips.into_iter().next()),
+        Err(DnsFallbackError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
+        Err(DnsFallbackError::Failed(err)) => {
+            tracing::warn!(
+                target: "proto",
+                host = %host,
+                error = %err,
+                "fallback DNS A/AAAA lookup failed for underscore host"
+            );
+            Ok(None)
+        }
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn resolve_android_srv_targets(
+    primary: Option<&TokioResolver>,
+    fallback: &TokioResolver,
+    mut records: Vec<SrvRecord>,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<SrvRecord>, ProtocolError> {
+    for record in &mut records {
+        if !needs_android_ip_resolution(&record.name) {
+            continue;
+        }
+        if let Some(ip) = resolve_android_target_ip(primary, fallback, &record.name, signal).await?
+        {
+            record.name = ip.to_string();
+        }
+    }
+    Ok(records)
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn rewrite_underscore_resolved_addrs(
+    primary: Option<&TokioResolver>,
+    fallback: &TokioResolver,
+    mut addrs: Vec<ResolvedAddr>,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<ResolvedAddr>, ProtocolError> {
+    for entry in &mut addrs {
+        let Ok(target) = server::parse_address(&entry.addr) else {
+            continue;
+        };
+        if !needs_android_ip_resolution(&target.host) {
+            continue;
+        }
+        if let Some(ip) = resolve_android_target_ip(primary, fallback, &target.host, signal).await?
+        {
+            entry.addr = server::join_host_port(&ip.to_string(), target.port);
+        }
+    }
+    Ok(addrs)
 }
 
 #[cfg(target_os = "android")]
@@ -286,7 +431,35 @@ async fn lookup_android_srv(
 ) -> Result<Vec<SrvRecord>, ProtocolError> {
     let primary = android_system_resolver();
     let fallback = android_fallback_resolver().map_err(ProtocolError::Teamspeak)?;
-    query_srv_with_fallback(primary.as_ref(), fallback, name, signal).await
+    let records = query_srv_with_fallback(primary.as_ref(), fallback, name, signal).await?;
+    resolve_android_srv_targets(primary.as_ref(), fallback, records, signal).await
+}
+
+#[cfg(target_os = "android")]
+struct AndroidResolver {
+    inner: Resolver,
+}
+
+#[cfg(target_os = "android")]
+#[async_trait::async_trait]
+impl AddrResolver for AndroidResolver {
+    async fn resolve(
+        &self,
+        addr: &str,
+        signal: Option<&AbortSignal>,
+    ) -> Result<Vec<ResolvedAddr>, ProtocolError> {
+        let addrs = self.inner.resolve(addr, signal).await?;
+        let needs_rewrite = addrs.iter().any(|entry| {
+            server::parse_address(&entry.addr)
+                .is_ok_and(|target| needs_android_ip_resolution(&target.host))
+        });
+        if !needs_rewrite {
+            return Ok(addrs);
+        }
+        let primary = android_system_resolver();
+        let fallback = android_fallback_resolver().map_err(ProtocolError::Teamspeak)?;
+        rewrite_underscore_resolved_addrs(primary.as_ref(), fallback, addrs, signal).await
+    }
 }
 
 /// 构造 SRV 解析回调：
@@ -331,6 +504,8 @@ pub fn client_options(
     http_client: Option<reqwest::Client>,
 ) -> Result<ClientOptions, ConnectError> {
     let resolver = build_resolver(profile, http_client)?;
+    #[cfg(target_os = "android")]
+    let resolver = AndroidResolver { inner: resolver };
     Ok(ClientOptions {
         logger,
         resolver: Some(Box::new(resolver)),
@@ -385,11 +560,12 @@ pub fn check_transfer_host(target: &ServerTarget, host: &str) -> Result<(), Conn
 mod tests {
     use super::*;
     use server::ServerRegistry;
-    use std::net::SocketAddr;
+    use std::net::{Ipv6Addr, SocketAddr};
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, UdpSocket};
-    use tsclient_rs::{AddrResolver, ResolveSource};
+    use tsclient_rs::ResolveSource;
 
     fn profile(address: &str) -> ServerProfile {
         ServerRegistry::new()
@@ -413,6 +589,10 @@ mod tests {
             weight: u16,
             port: u16,
             target: String,
+        },
+        HostIps {
+            a: Option<Ipv4Addr>,
+            aaaa: Option<Ipv6Addr>,
         },
         NxDomain,
         Drop,
@@ -440,6 +620,7 @@ mod tests {
                 if question_end > len {
                     continue;
                 }
+                let qtype = u16::from_be_bytes([buf[pos + 1], buf[pos + 2]]);
                 match &answer {
                     MockDnsAnswer::Drop => continue,
                     MockDnsAnswer::NxDomain => {
@@ -449,6 +630,39 @@ mod tests {
                         resp.extend_from_slice(&[0x81, 0x83]);
                         resp.extend_from_slice(&[0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
                         resp.extend_from_slice(&buf[12..question_end]);
+                        let _ = socket.send_to(&resp, peer).await;
+                    }
+                    MockDnsAnswer::HostIps { a, aaaa } => {
+                        let mut resp = Vec::with_capacity(question_end + 32);
+                        resp.extend_from_slice(&buf[..2]);
+                        resp.extend_from_slice(&[0x81, 0x80]);
+                        match (qtype, a, aaaa) {
+                            (1, Some(v4), _) => {
+                                resp.extend_from_slice(&[
+                                    0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+                                ]);
+                                resp.extend_from_slice(&buf[12..question_end]);
+                                resp.extend_from_slice(&[0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01]);
+                                resp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00, 0x00, 0x04]);
+                                resp.extend_from_slice(&v4.octets());
+                            }
+                            (28, _, Some(v6)) => {
+                                resp.extend_from_slice(&[
+                                    0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+                                ]);
+                                resp.extend_from_slice(&buf[12..question_end]);
+                                resp.extend_from_slice(&[0xC0, 0x0C, 0x00, 0x1C, 0x00, 0x01]);
+                                resp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00, 0x00, 0x10]);
+                                resp.extend_from_slice(&v6.octets());
+                            }
+                            _ => {
+                                // NOERROR with 0 answers (NODATA).
+                                resp.extend_from_slice(&[
+                                    0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                ]);
+                                resp.extend_from_slice(&buf[12..question_end]);
+                            }
+                        }
                         let _ = socket.send_to(&resp, peer).await;
                     }
                     MockDnsAnswer::Srv {
@@ -771,5 +985,224 @@ mod tests {
         primary_nx_task.abort();
         primary_drop_task.abort();
         fallback_task.abort();
+    }
+
+    #[tokio::test]
+    async fn android_srv_resolves_underscore_target_to_ip_and_preserves_normal_host() {
+        let (dual_addr, dual_calls, dual_task) = spawn_mock_srv_dns(MockDnsAnswer::HostIps {
+            a: Some(Ipv4Addr::new(203, 0, 113, 42)),
+            aaaa: Some("2001:db8::42".parse().unwrap()),
+        })
+        .await;
+        let (v6_addr, _, v6_task) = spawn_mock_srv_dns(MockDnsAnswer::HostIps {
+            a: None,
+            aaaa: Some("2001:db8::99".parse().unwrap()),
+        })
+        .await;
+        let (drop_addr, _, drop_task) = spawn_mock_srv_dns(MockDnsAnswer::Drop).await;
+        let (nx_addr, _, nx_task) = spawn_mock_srv_dns(MockDnsAnswer::NxDomain).await;
+        let (fb_addr, fb_calls, fb_task) = spawn_mock_srv_dns(MockDnsAnswer::HostIps {
+            a: Some(Ipv4Addr::new(198, 51, 100, 7)),
+            aaaa: None,
+        })
+        .await;
+
+        let dual = build_upstream_resolver(
+            &[(dual_addr.ip(), dual_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let v6_only = build_upstream_resolver(
+            &[(v6_addr.ip(), v6_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let drop_primary = build_upstream_resolver(
+            &[(drop_addr.ip(), drop_addr.port())],
+            Duration::from_millis(150),
+            false,
+        )
+        .unwrap();
+        let nx_primary = build_upstream_resolver(
+            &[(nx_addr.ip(), nx_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let fallback = build_upstream_resolver(
+            &[(fb_addr.ip(), fb_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+
+        // 1. Normal host without underscore is untouched and triggers zero extra queries.
+        let normal = resolve_android_srv_targets(
+            Some(&dual),
+            &fallback,
+            vec![SrvRecord {
+                name: "voice.example.test".into(),
+                port: 9987,
+                priority: 10,
+                weight: 5,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(normal[0].name, "voice.example.test");
+        assert_eq!(dual_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(fb_calls.load(Ordering::SeqCst), 0);
+
+        // 2. Cloudflare-style underscore SRV target resolves IPv4-first on dual-stack.
+        let cf = resolve_android_srv_targets(
+            Some(&dual),
+            &fallback,
+            vec![SrvRecord {
+                name: "_dc-srv.099068f77b5f._ts3._udp.ts.example.test".into(),
+                port: 9987,
+                priority: 10,
+                weight: 0,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(cf[0].name, "203.0.113.42");
+        assert_eq!(cf[0].port, 9987);
+        assert_eq!(cf[0].priority, 10);
+        assert_eq!(fb_calls.load(Ordering::SeqCst), 0);
+
+        // 3. IPv6-only underscore SRV target resolves to IPv6 literal.
+        let ipv6 = resolve_android_srv_targets(
+            Some(&v6_only),
+            &fallback,
+            vec![SrvRecord {
+                name: "_v6._ts3._udp.ts.example.test".into(),
+                port: 10005,
+                priority: 5,
+                weight: 0,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(ipv6[0].name, "2001:db8::99");
+        assert_eq!(ipv6[0].port, 10005);
+
+        // 4. Primary timeout retries fallback upstream.
+        let retried = resolve_android_srv_targets(
+            Some(&drop_primary),
+            &fallback,
+            vec![SrvRecord {
+                name: "_dc-srv.retry._ts3._udp.ts.example.test".into(),
+                port: 9987,
+                priority: 10,
+                weight: 0,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(retried[0].name, "198.51.100.7");
+        assert!(fb_calls.load(Ordering::SeqCst) >= 1);
+
+        // 5. Authoritative NXDOMAIN keeps original name without touching fallback.
+        let fb_before_nx = fb_calls.load(Ordering::SeqCst);
+        let missing = resolve_android_srv_targets(
+            Some(&nx_primary),
+            &fallback,
+            vec![SrvRecord {
+                name: "_missing._ts3._udp.ts.example.test".into(),
+                port: 9987,
+                priority: 10,
+                weight: 0,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(missing[0].name, "_missing._ts3._udp.ts.example.test");
+        assert_eq!(fb_calls.load(Ordering::SeqCst), fb_before_nx);
+
+        dual_task.abort();
+        v6_task.abort();
+        drop_task.abort();
+        nx_task.abort();
+        fb_task.abort();
+    }
+
+    #[tokio::test]
+    async fn android_resolver_rewrites_underscore_resolved_addrs_for_ipv4_and_ipv6() {
+        let (v4_addr, _, v4_task) = spawn_mock_srv_dns(MockDnsAnswer::HostIps {
+            a: Some(Ipv4Addr::new(203, 0, 113, 42)),
+            aaaa: None,
+        })
+        .await;
+        let (v6_addr, _, v6_task) = spawn_mock_srv_dns(MockDnsAnswer::HostIps {
+            a: None,
+            aaaa: Some("2001:db8::99".parse().unwrap()),
+        })
+        .await;
+        let v4_resolver = build_upstream_resolver(
+            &[(v4_addr.ip(), v4_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let v6_resolver = build_upstream_resolver(
+            &[(v6_addr.ip(), v6_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+
+        let now = Instant::now();
+        let rewritten_v4 = rewrite_underscore_resolved_addrs(
+            Some(&v4_resolver),
+            &v4_resolver,
+            vec![
+                ResolvedAddr {
+                    addr: "_dc-srv.abc._ts3._udp.ts.example.test:10005".into(),
+                    source: ResolveSource::SRV.as_str().into(),
+                    expiry: now,
+                },
+                ResolvedAddr {
+                    addr: "voice.example.test:9987".into(),
+                    source: ResolveSource::Direct.as_str().into(),
+                    expiry: now,
+                },
+                ResolvedAddr {
+                    addr: "[2001:db8::1]:9987".into(),
+                    source: ResolveSource::Direct.as_str().into(),
+                    expiry: now,
+                },
+            ],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(rewritten_v4[0].addr, "203.0.113.42:10005");
+        assert_eq!(rewritten_v4[1].addr, "voice.example.test:9987");
+        assert_eq!(rewritten_v4[2].addr, "[2001:db8::1]:9987");
+
+        let rewritten_v6 = rewrite_underscore_resolved_addrs(
+            Some(&v6_resolver),
+            &v6_resolver,
+            vec![ResolvedAddr {
+                addr: "_v6.example.test:10006".into(),
+                source: ResolveSource::TSDNSSRV.as_str().into(),
+                expiry: now,
+            }],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(rewritten_v6[0].addr, "[2001:db8::99]:10006");
+
+        v4_task.abort();
+        v6_task.abort();
     }
 }
