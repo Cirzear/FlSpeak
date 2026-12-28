@@ -21,6 +21,7 @@ import 'package:flspeak/features/connect/widgets/connect_greeting.dart';
 import 'package:flspeak/features/connect/widgets/identity_card.dart';
 import 'package:flspeak/features/connect/widgets/server_row.dart';
 import 'package:flspeak/widgets/app_navigation_sidebar.dart';
+import 'package:flspeak/widgets/compact_navigation_shell.dart';
 import 'package:flspeak/widgets/expressive_frame.dart';
 import 'package:flspeak/widgets/monogram.dart';
 import 'package:flspeak/widgets/prism.dart';
@@ -1296,7 +1297,7 @@ void main() {
 
         final barTitle = find.descendant(
           of: barFinder,
-          matching: find.text(wide ? _zh.homeTitle : _zh.appName),
+          matching: find.text(_zh.homeTitle),
         );
         expect(tester.getTopLeft(barTitle).dy, greaterThanOrEqualTo(40.0));
 
@@ -1317,6 +1318,50 @@ void main() {
 
       await verifyForSize(const Size(390, 844), wide: false);
       await verifyForSize(const Size(900, 800), wide: true);
+    },
+  );
+
+  testWidgets(
+    'compact home tab omits the top bar title while clearing status bar and cutouts',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_FakeCore()),
+            sessionViewProvider.overrideWith(_TestSessionController.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(padding: const EdgeInsets.fromLTRB(24, 48, 12, 24)),
+              child: PrismRootScope(
+                brightness: Brightness.light,
+                child: child!,
+              ),
+            ),
+            home: const CompactRootTabScope(active: true, child: ConnectPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScaffoldBar), findsNothing);
+      expect(find.text(_zh.appName), findsNothing);
+      expect(find.byType(FloatingHeader), findsOneWidget);
+
+      final greetingRect = tester.getRect(find.byType(ConnectGreeting));
+      expect(greetingRect.top, 48.0 + 24.0);
+      expect(greetingRect.left, 20.0 + 24.0);
+      expect(390.0 - greetingRect.right, 20.0 + 12.0);
     },
   );
 

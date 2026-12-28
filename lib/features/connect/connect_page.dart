@@ -293,13 +293,16 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
 
     final bottomDockInset = CompactBottomInsetScope.of(context);
     final inCompactTabs = CompactRootTabScope.maybeOf(context)?.active ?? false;
+    final showAppBar = desktop || !inCompactTabs;
     final body = Builder(
       builder: (context) {
         final safePadding = MediaQuery.paddingOf(context);
-        return SingleChildScrollView(
+        final scrollView = SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             horizontal + safePadding.left,
-            context.appBarInset + (wide ? 24.0 : 16.0),
+            showAppBar
+                ? context.appBarInset + (wide ? 24.0 : 16.0)
+                : safePadding.top + 24.0,
             horizontal + safePadding.right,
             32.0 + bottomDockInset + safePadding.bottom,
           ),
@@ -345,39 +348,68 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
             ),
           ),
         );
+        if (showAppBar) {
+          return scrollView;
+        }
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              right: 0,
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+              child: scrollView,
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: RepaintBoundary(
+                child: FloatingHeader(
+                  backgroundColor: context.pageColor,
+                  fadeStart: 1.0,
+                  overhang: 16.0,
+                  child: SizedBox(height: safePadding.top),
+                ),
+              ),
+            ),
+          ],
+        );
       },
     );
 
     final pageScaffold = SurfaceScope(
       level: SurfaceLevel.page,
-      child: Scaffold(
-        backgroundColor: context.pageColor,
-        title: desktop ? l10n.homeTitle : l10n.appName,
-        actions: [
-          if (connected && (desktop || !inCompactTabs))
-            ElasticPress(
-              child: AppBarActionButton(
-                data: IconButtonData(
-                  glyph: Glyphs.chevronForward,
-                  onPressed: () => context.go(AppRoutes.workspace),
-                ),
-                icon: Semantics(
-                  label: l10n.workspaceReturn,
-                  child: const GlyphIcon(Glyphs.chevronForward),
-                ),
-              ),
-            ),
-          if (!desktop && !inCompactTabs)
-            IconButton(
-              onPressed: () => context.push(AppRoutes.settings),
-              icon: Icon(
-                Icons.settings_outlined,
-                semanticLabel: l10n.settingsTitle,
-              ),
-            ),
-        ],
-        body: body,
-      ),
+      child: showAppBar
+          ? Scaffold(
+              backgroundColor: context.pageColor,
+              title: l10n.homeTitle,
+              actions: [
+                if (connected)
+                  ElasticPress(
+                    child: AppBarActionButton(
+                      data: IconButtonData(
+                        glyph: Glyphs.chevronForward,
+                        onPressed: () => context.go(AppRoutes.workspace),
+                      ),
+                      icon: Semantics(
+                        label: l10n.workspaceReturn,
+                        child: const GlyphIcon(Glyphs.chevronForward),
+                      ),
+                    ),
+                  ),
+                if (!desktop)
+                  IconButton(
+                    onPressed: () => context.push(AppRoutes.settings),
+                    icon: Icon(
+                      Icons.settings_outlined,
+                      semanticLabel: l10n.settingsTitle,
+                    ),
+                  ),
+              ],
+              body: body,
+            )
+          : body,
     );
 
     final tabScope = CompactRootTabScope.maybeOf(context);
