@@ -741,3 +741,112 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
         "NewName"
     );
 }
+
+#[tokio::test]
+async fn fill_empty_server_label_persists_emits_and_preserves_custom_labels() {
+    let _guard = crate::settings::manager::TEST_SETTINGS_LOCK.lock().await;
+    let root = std::env::temp_dir().join(format!("flspeak-fill-label-{:x}", rand::random::<u64>()));
+    let path = root.join("preferences.json");
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    SettingsManager::init(path.clone()).unwrap();
+
+    let mut actor = audio_actor();
+    actor.store_path = path.clone();
+    let empty_profile = actor
+        .register(
+            "".into(),
+            "empty.example.com".into(),
+            server::ServerProfileOptions::default(),
+        )
+        .await
+        .unwrap();
+    let custom_profile = actor
+        .register(
+            "Custom Remark".into(),
+            "custom.example.com".into(),
+            server::ServerProfileOptions::default(),
+        )
+        .await
+        .unwrap();
+    let mut events = actor.events.subscribe();
+
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "   "));
+    assert!(events.try_recv().is_err());
+
+    assert!(actor.fill_empty_server_label(&empty_profile.id, "  Virtual Hall  "));
+    assert_eq!(
+        actor.registry.require(&empty_profile.id).unwrap().label,
+        "Virtual Hall"
+    );
+    let emitted = match events.try_recv().expect("Servers event should be emitted") {
+        SessionEvent::Servers(profiles) => profiles,
+        other => panic!("expected SessionEvent::Servers, got {other:?}"),
+    };
+    assert_eq!(
+        emitted
+            .iter()
+            .find(|p| p.id == empty_profile.id)
+            .unwrap()
+            .label,
+        "Virtual Hall"
+    );
+
+    let persisted = SettingsManager::with(|s| s.network.servers.clone()).unwrap();
+    assert_eq!(
+        persisted
+            .iter()
+            .find(|p| p.id == empty_profile.id)
+            .unwrap()
+            .label,
+        "Virtual Hall"
+    );
+    let raw_on_disk = tokio::fs::read_to_string(&path).await.unwrap();
+    assert!(raw_on_disk.contains("Virtual Hall"));
+
+    // Already filled or custom labels must never be overwritten.
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "Second Name"));
+    assert!(!actor.fill_empty_server_label(&custom_profile.id, "Override"));
+    assert_eq!(
+        actor.registry.require(&empty_profile.id).unwrap().label,
+        "Virtual Hall"
+    );
+    assert_eq!(
+        actor.registry.require(&custom_profile.id).unwrap().label,
+        "Custom Remark"
+    );
+    assert!(events.try_recv().is_err());
+
+    tokio::fs::remove_dir_all(&root).await.unwrap();
+}
+
+#[tokio::test]
+async fn fill_empty_server_label_preserves_memory_when_persistence_fails() {
+    let _guard = crate::settings::manager::TEST_SETTINGS_LOCK.lock().await;
+    let root = std::env::temp_dir().join(format!(
+        "flspeak-fill-label-fail-{:x}",
+        rand::random::<u64>()
+    ));
+    let path = root.join("preferences.json");
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    SettingsManager::init(path.clone()).unwrap();
+    tokio::fs::remove_file(&path).await.unwrap();
+    tokio::fs::create_dir_all(&path).await.unwrap();
+
+    let mut actor = audio_actor();
+    actor.store_path = path;
+    let empty_profile = actor.registry.register("", "readonly.example.com").unwrap();
+    let mut events = actor.events.subscribe();
+
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "Virtual Hall"));
+    assert!(
+        actor
+            .registry
+            .require(&empty_profile.id)
+            .unwrap()
+            .label
+            .is_empty()
+    );
+    assert!(events.try_recv().is_err());
+
+    tokio::fs::remove_dir_all(&root).await.unwrap();
+}

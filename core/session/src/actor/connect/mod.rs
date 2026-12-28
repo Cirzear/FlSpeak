@@ -440,7 +440,7 @@ impl Actor {
             return Err(self.finish_aborted_connect(id, reconnecting, None).await);
         }
 
-        let profile = match self.registry.require(id) {
+        let mut profile = match self.registry.require(id) {
             Ok(profile) => profile.clone(),
             Err(err) => {
                 self.reconnect.on_connect_prepare_failed();
@@ -665,13 +665,29 @@ impl Actor {
                 let mut welcome_message = None;
                 if let Some(client) = self.client.clone() {
                     let mut info = client.server_info();
-                    let need_fetch = info
-                        .as_ref()
-                        .is_none_or(|i| i.icon_id.is_none() || i.welcome_message.is_empty());
-                    if need_fetch && let Ok(fetched) = client.get_server_info().await {
-                        info = Some(fetched);
+                    let need_fetch = info.as_ref().is_none_or(|i| {
+                        i.name.trim().is_empty()
+                            || i.icon_id.is_none()
+                            || i.welcome_message.is_empty()
+                    });
+                    if need_fetch {
+                        if let Ok(fetched) = client.get_server_info().await {
+                            info = Some(fetched);
+                        } else if info.as_ref().is_none_or(|i| i.name.trim().is_empty())
+                            && let Ok(fetched) = client.get_server_variables().await
+                        {
+                            info = Some(fetched);
+                        }
+                    }
+                    if connect_guard.is_aborted() {
+                        return Err(self.finish_aborted_connect(id, reconnecting, None).await);
                     }
                     if let Some(info) = info.as_ref() {
+                        if self.fill_empty_server_label(&profile.id, &info.name)
+                            && let Ok(updated) = self.registry.require(&profile.id)
+                        {
+                            profile = updated.clone();
+                        }
                         if !reconnecting {
                             welcome_message = Self::build_welcome_message(
                                 &profile,

@@ -31,6 +31,7 @@ class _AuthController extends SessionController {
   final SessionView _initial;
   final connectCalls = <ConnectAuthOptionsView?>[];
   final addCalls = <ServerProfileOptionsView?>[];
+  final addedLabels = <String>[];
   final updateCalls = <ServerProfileOptionsView?>[];
   int resetCalls = 0;
   final List<CoreError?> scriptedConnectErrors = [];
@@ -62,6 +63,7 @@ class _AuthController extends SessionController {
     ServerProfileOptionsView? options,
   }) async {
     addCalls.add(options);
+    addedLabels.add(label);
     return ServerProfileView(
       id: 'added-1',
       label: label,
@@ -440,6 +442,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.addCalls, hasLength(1));
+      expect(controller.addedLabels, ['']);
       expect(
         controller.addCalls.single!.privilegeKey,
         const SecretUpdateView.unchanged(),

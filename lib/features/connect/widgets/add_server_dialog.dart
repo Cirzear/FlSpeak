@@ -249,13 +249,13 @@ class _AddServerFormState extends ConsumerState<_AddServerForm> {
       final controller = ref.read(sessionViewProvider.notifier);
       profile = widget.server == null
           ? await controller.addServer(
-              label: label.isEmpty ? _hostOf(address) : label,
+              label: label,
               address: address,
               options: options,
             )
           : await controller.updateServer(
               id: widget.server!.id,
-              label: label.isEmpty ? _hostOf(address) : label,
+              label: label,
               address: address,
               options: options,
             );
@@ -635,18 +635,6 @@ class _SecretInputSection extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 没填备注名时用地址的主机名兜底，列表里不会出现一长串 `host:port`。
-String _hostOf(String address) {
-  if (address.startsWith('[')) {
-    return address.substring(1, address.indexOf(']'));
-  }
-  final withoutScheme = address.contains('://')
-      ? address.split('://').last
-      : address;
-  final host = withoutScheme.split(':').first;
-  return host.isEmpty ? address : host;
 }
 
 /// 校验地址格式：允许 IPv4、方括号 IPv6、域名、`localhost` 与服务器裸昵称，拒绝协议前缀或非法字符。

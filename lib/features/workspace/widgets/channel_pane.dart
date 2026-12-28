@@ -117,7 +117,11 @@ class _ChannelHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final serverLabel = ref.watch(
-      sessionViewProvider.select((view) => view.activeServer?.label),
+      sessionViewProvider.select(
+        (view) => view.activeServer == null
+            ? null
+            : serverDisplayName(view.activeServer!),
+      ),
     );
     return SafeArea(
       bottom: false,
@@ -1044,24 +1048,25 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
                     Expanded(
                       child: Consumer(
                         builder: (context, ref, _) {
-                          final (
-                            :isConnected,
-                            :network,
-                            :channelLabel,
-                          ) = ref.watch(
-                            sessionViewProvider.select((view) {
-                              final channel = view.selfChannelId == null
-                                  ? null
-                                  : view.channelById(view.selfChannelId!);
-                              return (
-                                isConnected: view.connected,
-                                network: view.network,
-                                channelLabel: channel == null
-                                    ? (view.activeServer?.label ?? l10n.appName)
-                                    : channelDisplayName(channel),
+                          final (:isConnected, :network, :channelLabel) = ref
+                              .watch(
+                                sessionViewProvider.select((view) {
+                                  final channel = view.selfChannelId == null
+                                      ? null
+                                      : view.channelById(view.selfChannelId!);
+                                  return (
+                                    isConnected: view.connected,
+                                    network: view.network,
+                                    channelLabel: channel == null
+                                        ? (view.activeServer == null
+                                              ? l10n.appName
+                                              : serverDisplayName(
+                                                  view.activeServer!,
+                                                ))
+                                        : channelDisplayName(channel),
+                                  );
+                                }),
                               );
-                            }),
-                          );
                           return NetworkStatus(
                             connected: isConnected,
                             network: network,

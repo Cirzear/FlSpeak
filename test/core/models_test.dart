@@ -138,4 +138,43 @@ void main() {
     expect(formatBanDuration(7200000, en), contains('2'));
     expect(formatBanDuration(172800000, en), contains('2'));
   });
+
+  test(
+    'serverDisplayName prefers trimmed label and falls back to host or id',
+    () {
+      expect(
+        serverDisplayName(
+          const ServerProfileView(
+            id: 'ts.example.com:9987',
+            label: '  Photo Club  ',
+            host: 'ts.example.com',
+            port: 9987,
+          ),
+        ),
+        'Photo Club',
+      );
+      expect(
+        serverDisplayName(
+          const ServerProfileView(
+            id: 'ts.example.com:9987',
+            label: '   ',
+            host: 'ts.example.com',
+            port: 9987,
+          ),
+        ),
+        'ts.example.com',
+      );
+      expect(
+        serverDisplayName(
+          const ServerProfileView(
+            id: '[::1]:9987',
+            label: '',
+            host: '',
+            port: 9987,
+          ),
+        ),
+        '[::1]:9987',
+      );
+    },
+  );
 }

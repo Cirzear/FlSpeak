@@ -351,6 +351,22 @@ impl ServerRegistry {
         Ok(profile.clone())
     }
 
+    /// 档案备注为空时回填给定名称（去首尾空白）；已有非空备注、传入为空或档案不存在时返回 `false`。
+    pub fn fill_label_if_empty(&mut self, id: &str, label: &str) -> bool {
+        let trimmed = label.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        let Some(profile) = self.profile_mut(id) else {
+            return false;
+        };
+        if !profile.label.trim().is_empty() {
+            return false;
+        }
+        profile.label = trimmed.to_string();
+        true
+    }
+
     pub fn remove(&mut self, id: &str) -> bool {
         let before = self.profiles.len();
         self.profiles.retain(|profile| profile.id != id);
@@ -685,5 +701,27 @@ mod tests {
         );
         assert_eq!(updated.default_channel_password, None);
         assert_eq!(updated.privilege_key.as_deref(), Some("NEW-KEY"));
+    }
+
+    #[test]
+    fn fill_label_if_empty_populates_only_blank_labels_and_trims_input() {
+        let mut registry = ServerRegistry::new();
+        let blank = registry.register("   ", "ts.example.com").unwrap();
+        let labeled = registry.register("Custom", "guild.example.com").unwrap();
+        assert!(blank.label.is_empty());
+
+        assert!(!registry.fill_label_if_empty(&blank.id, "   "));
+        assert!(registry.require(&blank.id).unwrap().label.is_empty());
+
+        assert!(registry.fill_label_if_empty(&blank.id, "  Virtual Hall  "));
+        assert_eq!(registry.require(&blank.id).unwrap().label, "Virtual Hall");
+
+        assert!(!registry.fill_label_if_empty(&blank.id, "Another Name"));
+        assert_eq!(registry.require(&blank.id).unwrap().label, "Virtual Hall");
+
+        assert!(!registry.fill_label_if_empty(&labeled.id, "Override"));
+        assert_eq!(registry.require(&labeled.id).unwrap().label, "Custom");
+
+        assert!(!registry.fill_label_if_empty("missing:9987", "Ghost"));
     }
 }

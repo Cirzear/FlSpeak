@@ -75,6 +75,16 @@ class ChatMessage {
   );
 }
 
+/// 服务器展示名：优先用户备注（或建连后自动回填的虚拟服务器名），为空时回退主机名。
+String serverDisplayName(ServerProfileView server) {
+  final label = server.label.trim();
+  if (label.isNotEmpty) {
+    return label;
+  }
+  final host = server.host.trim();
+  return host.isNotEmpty ? host : server.id;
+}
+
 /// 统一频道成员排序：`talkPower` 降序 → `nickname` 不区分大小写升序 → `id` 升序。
 int compareClients(ClientView a, ClientView b) {
   final byPower = b.talkPower.compareTo(a.talkPower);
