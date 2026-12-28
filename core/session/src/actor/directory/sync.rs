@@ -335,6 +335,7 @@ impl Actor {
         let Some(client) = self.client.clone() else {
             return Ok(());
         };
+        let epoch = self.connection_epoch;
         let mut failures = Vec::new();
 
         let raw_channels = match self
@@ -356,6 +357,9 @@ impl Actor {
             }
         };
 
+        if self.connection_epoch != epoch {
+            return Ok(());
+        }
         if failures.len() == 2 {
             return Err(SessionError::Protocol(failures.join("; ")));
         }
@@ -366,44 +370,73 @@ impl Actor {
             });
         }
 
-        let (mut self_codec, mut self_codec_quality) = client
-            .channel(self.self_channel_id)
-            .map(|c| (c.codec, c.codec_quality))
-            .unwrap_or((None, None));
-        if (self_codec.is_none() || self_codec_quality.is_none())
-            && let Some(ref list) = raw_channels
-            && let Some(ch) = list.iter().find(|c| c.id == self.self_channel_id)
-        {
-            self_codec = self_codec.or(ch.codec);
-            self_codec_quality = self_codec_quality.or(ch.codec_quality);
-        }
+        // 先保留原始频道的编码信息，待合并成员快照确认目标频道后再按目标频道读取，
+        // 避免建连初 self_channel_id=0 或刚切频道时误用旧频道编码。
+        let raw_channel_codecs: Vec<(u64, Option<i32>, Option<i32>)> = raw_channels
+            .as_ref()
+            .map(|list| {
+                list.iter()
+                    .map(|ch| (ch.id, ch.codec, ch.codec_quality))
+                    .collect()
+            })
+            .unwrap_or_default();
         let incoming_channels = raw_channels.map(order_channel_views);
         let (channels, clients) = self.prepare_merged_snapshot(incoming_channels, incoming_clients);
 
-        if self_codec.is_none() && self.self_channel_id != 0 {
-            match fetch_channel_info(&client, self.self_channel_id).await {
-                Ok(found) => {
-                    self_codec = found.codec;
-                    self_codec_quality = self_codec_quality.or(found.codec_quality);
-                }
-                Err(err) => self.emit(SessionEvent::Log {
-                    level: "warn".into(),
-                    message: format!("failed to read the current channel codec: {err}"),
-                }),
-            }
-        }
-
-        if let Some(self_id) = self.self_client_id
-            && let Some(me) = clients.iter().find(|client| client.id == self_id)
-        {
+        let me_channel_id = self.self_client_id.and_then(|self_id| {
+            clients
+                .iter()
+                .find(|client| client.id == self_id)
+                .map(|me| me.channel_id)
+        });
+        if let Some(me_channel_id) = me_channel_id {
             // cid=0 的行说明这路数据没带频道，不能拿它重置自己的真实频道。
-            if me.channel_id != 0 && me.channel_id != self.self_channel_id {
-                self.apply_self_channel(me.channel_id, self_codec, self_codec_quality);
-                if self.open_protocol.self_channel_id() == 0 {
-                    self.open_protocol_self_moved(me.channel_id);
-                }
+            let target_channel_id = if me_channel_id != 0 {
+                me_channel_id
             } else {
-                self.apply_channel_codec(self_codec, self_codec_quality);
+                self.self_channel_id
+            };
+            if target_channel_id != 0 {
+                let (mut self_codec, mut self_codec_quality) = client
+                    .channel(target_channel_id)
+                    .map(|c| (c.codec, c.codec_quality))
+                    .unwrap_or((None, None));
+                if (self_codec.is_none() || self_codec_quality.is_none())
+                    && let Some(&(_, codec, codec_quality)) = raw_channel_codecs
+                        .iter()
+                        .find(|&&(id, _, _)| id == target_channel_id)
+                {
+                    self_codec = self_codec.or(codec);
+                    self_codec_quality = self_codec_quality.or(codec_quality);
+                }
+                if self_codec.is_none() {
+                    match self.lookup_channel_info(&client, target_channel_id).await {
+                        Ok(found) => {
+                            if self.connection_epoch != epoch {
+                                return Ok(());
+                            }
+                            self_codec = found.codec;
+                            self_codec_quality = self_codec_quality.or(found.codec_quality);
+                        }
+                        Err(err) => {
+                            if self.connection_epoch != epoch {
+                                return Ok(());
+                            }
+                            self.emit(SessionEvent::Log {
+                                level: "warn".into(),
+                                message: format!("failed to read the current channel codec: {err}"),
+                            });
+                        }
+                    }
+                }
+                if target_channel_id != self.self_channel_id {
+                    self.apply_self_channel(target_channel_id, self_codec, self_codec_quality);
+                    if self.open_protocol.self_channel_id() == 0 {
+                        self.open_protocol_self_moved(target_channel_id);
+                    }
+                } else {
+                    self.apply_channel_codec(self_codec, self_codec_quality);
+                }
             }
         }
 
