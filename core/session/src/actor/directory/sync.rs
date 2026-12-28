@@ -960,13 +960,11 @@ impl Actor {
         incoming_clients: Option<(Vec<ClientView>, bool)>,
     ) -> (Vec<ChannelView>, Vec<ClientView>) {
         let (prev_channels, prev_clients) = self.directory.snapshot_slices();
-
-        let (channels, prev_clients) = match incoming_channels {
-            Some(raw_channels) => {
-                let merged_channels = merge_channels(raw_channels, prev_channels);
-                (merged_channels, prev_clients.to_vec())
-            }
-            None => (prev_channels.to_vec(), prev_clients.to_vec()),
+        let prev_clients: Vec<ClientView> =
+            prev_clients.iter().map(|c| c.as_ref().clone()).collect();
+        let channels = match incoming_channels {
+            Some(raw_channels) => merge_channels(raw_channels, prev_channels),
+            None => prev_channels.to_vec(),
         };
         let mut clients = match incoming_clients {
             Some((raw_clients, from_directory_only)) => {

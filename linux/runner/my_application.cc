@@ -1667,6 +1667,14 @@ static void cancel_pending_linux_reveal(MyApplication* self) {
   }
 }
 
+static void cancel_pending_linux_unload_source(MyApplication* self) {
+  self->engine_unloading = FALSE;
+  if (self->unload_idle_id != 0) {
+    g_source_remove(self->unload_idle_id);
+    self->unload_idle_id = 0;
+  }
+}
+
 static void reveal_linux_window_now(MyApplication* self) {
   cancel_pending_linux_reveal(self);
   if (self->main_window == nullptr) {
@@ -1767,12 +1775,8 @@ static gboolean perform_linux_engine_unload_idle_cb(gpointer user_data) {
 static void quit_from_linux_headless_tray(MyApplication* self) {
   cancel_pending_linux_reveal(self);
   self->explicit_quit = TRUE;
-  self->engine_unloading = FALSE;
   self->engine_unloaded = FALSE;
-  if (self->unload_idle_id != 0) {
-    g_source_remove(self->unload_idle_id);
-    self->unload_idle_id = 0;
-  }
+  cancel_pending_linux_unload_source(self);
   cancel_pending_linux_reclaim(self);
   unregister_hotkey(self);
   if (self->tray_manager != nullptr) {
@@ -2027,11 +2031,7 @@ static void tray_method_call_cb(FlMethodChannel*, FlMethodCall* call,
     cancel_pending_linux_reclaim(self);
     cancel_pending_linux_reveal(self);
     self->explicit_quit = TRUE;
-    self->engine_unloading = FALSE;
-    if (self->unload_idle_id != 0) {
-      g_source_remove(self->unload_idle_id);
-      self->unload_idle_id = 0;
-    }
+    cancel_pending_linux_unload_source(self);
     if (self->tray_manager != nullptr) {
       self->tray_manager->Destroy();
     }
@@ -2082,8 +2082,9 @@ static void window_visibility_cb(GtkWidget*, gpointer user_data) {
 static void window_destroy_cb(GtkWidget*, gpointer user_data) {
   auto* self = MY_APPLICATION(user_data);
   cancel_pending_linux_reveal(self);
+  cancel_pending_linux_unload_source(self);
+  cancel_pending_linux_reclaim(self);
   self->engine_unloaded = FALSE;
-  self->engine_unloading = FALSE;
   invalidate_headless_tray_callback(self);
   if (self->tray_manager != nullptr) {
     self->tray_manager->Destroy();
@@ -2478,11 +2479,7 @@ static void attach_flutter_view(MyApplication* self) {
   if (self->main_window == nullptr || self->view != nullptr) {
     return;
   }
-  self->engine_unloading = FALSE;
-  if (self->unload_idle_id != 0) {
-    g_source_remove(self->unload_idle_id);
-    self->unload_idle_id = 0;
-  }
+  cancel_pending_linux_unload_source(self);
   cancel_pending_linux_reclaim(self);
   invalidate_headless_tray_callback(self);
   if (self->headless_bridge != nullptr) {
@@ -2653,6 +2650,12 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+  // 退出主循环前解除所有持有 g_object_ref(self) 的定时/空闲源，避免强引用环阻止 dispose 与 Rust 会话收尾。
+  cancel_pending_linux_reveal(self);
+  cancel_pending_linux_unload_source(self);
+  cancel_pending_linux_reclaim(self);
+  invalidate_headless_tray_callback(self);
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 
@@ -2660,12 +2663,8 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   cancel_pending_linux_reveal(self);
-  self->engine_unloading = FALSE;
   self->engine_unloaded = FALSE;
-  if (self->unload_idle_id != 0) {
-    g_source_remove(self->unload_idle_id);
-    self->unload_idle_id = 0;
-  }
+  cancel_pending_linux_unload_source(self);
   cancel_pending_linux_reclaim(self);
   invalidate_headless_tray_callback(self);
   if (self->headless_bridge != nullptr) {

@@ -221,6 +221,34 @@ pub(super) fn sort_clients(clients: &mut [ClientView]) {
     clients.sort_by(cmp_clients);
 }
 
+pub(super) fn sort_client_arcs(clients: &mut [Arc<ClientView>]) {
+    clients.sort_by(|a, b| cmp_clients(a.as_ref(), b.as_ref()));
+}
+
+pub(super) fn upsert_sorted_client_arc(
+    clients: &mut Vec<Arc<ClientView>>,
+    client: Arc<ClientView>,
+) {
+    match clients.iter_mut().find(|existing| existing.id == client.id) {
+        Some(existing) => *existing = client,
+        None => clients.push(client),
+    }
+    sort_client_arcs(clients);
+}
+
+pub(super) fn update_existing_sorted_client_arc(
+    clients: &mut [Arc<ClientView>],
+    client: Arc<ClientView>,
+) -> bool {
+    if let Some(existing) = clients.iter_mut().find(|existing| existing.id == client.id) {
+        *existing = client;
+        sort_client_arcs(clients);
+        true
+    } else {
+        false
+    }
+}
+
 pub(super) fn apply_changes_to_client_view(
     row: &mut ClientView,
     changes: &tsclient_rs::ClientChanges,

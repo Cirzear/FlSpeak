@@ -67,7 +67,7 @@ pub(crate) struct HydrationMirrorState {
     pub(crate) servers: Vec<ServerProfile>,
     pub(crate) server_icons: Vec<(String, Arc<[u8]>)>,
     pub(crate) channels: Option<Arc<Vec<ChannelView>>>,
-    pub(crate) clients: Option<Arc<Vec<ClientView>>>,
+    pub(crate) clients: Vec<Arc<ClientView>>,
     pub(crate) messages: VecDeque<Arc<TextMessageView>>,
     pub(crate) has_more_history: bool,
     pub(crate) oldest_history_cursor: Option<u64>,
@@ -102,7 +102,7 @@ impl HydrationMirrorState {
                 })
                 .collect(),
             channels: self.channels.as_deref().cloned().unwrap_or_default(),
-            clients: self.clients.as_deref().cloned().unwrap_or_default(),
+            clients: self.clients.iter().map(|c| c.as_ref().clone()).collect(),
             messages: self.messages.iter().map(|m| m.as_ref().clone()).collect(),
             has_more_history: self.has_more_history,
             oldest_history_cursor: self.oldest_history_cursor,
@@ -140,6 +140,7 @@ impl HydrationMirrorState {
     fn shrink_idle(&mut self) {
         self.servers.shrink_to_fit();
         self.server_icons.shrink_to_fit();
+        self.clients.shrink_to_fit();
         self.messages.shrink_to_fit();
         self.speaking.shrink_to_fit();
         self.typing_peers.shrink_to_fit();
@@ -1112,15 +1113,77 @@ impl Actor {
         if !matches!(self.state, SessionState::Connected { .. }) {
             self.hydration.update(|snap| {
                 snap.channels = None;
-                snap.clients = None;
+                snap.clients.clear();
+                snap.clients.shrink_to_fit();
             });
             return;
         }
         if let Some((channels, clients)) = self.directory.snapshot_arcs() {
             self.hydration.update(|snap| {
                 snap.channels = Some(channels);
-                snap.clients = Some(clients);
+                snap.clients = clients;
             });
+        }
+    }
+
+    pub(super) fn sync_hydration_channels(&self) {
+        if !matches!(self.state, SessionState::Connected { .. }) {
+            self.hydration.update(|snap| {
+                snap.channels = None;
+                snap.clients.clear();
+                snap.clients.shrink_to_fit();
+            });
+            return;
+        }
+        if let Some(channels) = self.directory.snapshot_channels_arc() {
+            self.hydration.update(|snap| {
+                snap.channels = Some(channels);
+            });
+        }
+    }
+
+    pub(super) fn sync_hydration_directory_event(&self, event: &SessionEvent) {
+        if !matches!(self.state, SessionState::Connected { .. }) {
+            self.hydration.update(|snap| {
+                snap.channels = None;
+                snap.clients.clear();
+                snap.clients.shrink_to_fit();
+            });
+            return;
+        }
+        match event {
+            SessionEvent::ClientJoined(client) | SessionEvent::ClientMoved(client) => {
+                if let Some(shared) = self.directory.snapshot_client_arc(client.id) {
+                    self.hydration.update(|snap| {
+                        snapshot::upsert_sorted_client_arc(&mut snap.clients, shared);
+                    });
+                }
+            }
+            SessionEvent::ClientUpdated(client) => {
+                if let Some(shared) = self.directory.snapshot_client_arc(client.id) {
+                    let mut updated = false;
+                    self.hydration.update(|snap| {
+                        updated = snapshot::update_existing_sorted_client_arc(
+                            &mut snap.clients,
+                            Arc::clone(&shared),
+                        );
+                    });
+                    if !updated {
+                        self.sync_hydration_directory();
+                    }
+                }
+            }
+            SessionEvent::ClientLeft { id } => {
+                self.hydration.update(|snap| {
+                    snap.clients.retain(|client| client.id != *id);
+                });
+            }
+            SessionEvent::Channels { .. } => {
+                self.sync_hydration_channels();
+            }
+            _ => {
+                self.sync_hydration_directory();
+            }
         }
     }
 
@@ -1143,13 +1206,17 @@ impl Actor {
                     snap.server_icons = server_icons;
                 });
             }
-            SessionEvent::Snapshot { .. }
-            | SessionEvent::Channels { .. }
-            | SessionEvent::ClientJoined(_)
+            SessionEvent::Snapshot { .. } => {
+                self.sync_hydration_directory();
+            }
+            SessionEvent::Channels { .. } => {
+                self.sync_hydration_channels();
+            }
+            SessionEvent::ClientJoined(_)
             | SessionEvent::ClientLeft { .. }
             | SessionEvent::ClientMoved(_)
             | SessionEvent::ClientUpdated(_) => {
-                self.sync_hydration_directory();
+                self.sync_hydration_directory_event(event);
             }
             SessionEvent::History { .. } => {
                 let messages = self.recent_messages.clone();
@@ -1285,11 +1352,11 @@ impl Actor {
         let connected = matches!(self.state, SessionState::Connected { .. });
         let (channels, clients) = if connected {
             match self.directory.snapshot_arcs() {
-                Some((channels, clients)) => (Some(channels), Some(clients)),
-                None => (None, None),
+                Some((channels, clients)) => (Some(channels), clients),
+                None => (None, Vec::new()),
             }
         } else {
-            (None, None)
+            (None, Vec::new())
         };
         let (streams, watching_stream_id) = if connected {
             self.streams.last_streams_state()
@@ -1747,12 +1814,139 @@ mod tests {
             let guard = actor.hydration.snapshot.read();
             let state = guard.as_ref().unwrap();
             assert!(Arc::ptr_eq(state.channels.as_ref().unwrap(), &dir_channels));
-            assert!(Arc::ptr_eq(state.clients.as_ref().unwrap(), &dir_clients));
+            assert_eq!(state.clients.len(), 1);
+            assert!(Arc::ptr_eq(&state.clients[0], &dir_clients[0]));
             assert_eq!(state.messages.len(), 1);
             assert!(Arc::ptr_eq(&state.messages[0], &actor.recent_messages[0]));
         }
 
         let tray = actor.hydration.read_tray_live().unwrap();
         assert_eq!(tray.channel_names, vec![(10, "Lobby".to_string())]);
+    }
+
+    #[test]
+    fn single_client_directory_updates_preserve_untouched_client_arcs_without_full_clone() {
+        let mut actor = test_support::audio_actor();
+        actor.self_client_id = Some(1);
+        actor.self_channel_id = 10;
+        actor.set_state(SessionState::Connected {
+            client_id: 1,
+            channel_id: 10,
+        });
+        let ch10 = ChannelView {
+            icon_id: None,
+            id: 10,
+            parent_id: 0,
+            order: Some(0),
+            name: "Lobby".into(),
+            description: String::new(),
+            max_clients: None,
+            max_clients_limited: None,
+            password_protected: Some(false),
+        };
+        let alice = ClientView {
+            id: 1,
+            uid: "alice-uid".into(),
+            nickname: "Alice".into(),
+            channel_id: 10,
+            talk_power: 50,
+            ..ClientView::default()
+        };
+        let bob = ClientView {
+            id: 2,
+            uid: "bob-uid".into(),
+            nickname: "Bob".into(),
+            channel_id: 10,
+            talk_power: 40,
+            ..ClientView::default()
+        };
+        let charlie = ClientView {
+            id: 3,
+            uid: "charlie-uid".into(),
+            nickname: "Charlie".into(),
+            channel_id: 10,
+            talk_power: 30,
+            ..ClientView::default()
+        };
+        actor.commit_snapshot(vec![ch10], vec![alice, bob, charlie], true);
+
+        let alice_arc = actor.directory.snapshot_client_arc(1).unwrap();
+        let charlie_arc = actor.directory.snapshot_client_arc(3).unwrap();
+
+        let assert_shared_unchanged = |actor: &Actor, id: i32, expected: &Arc<ClientView>| {
+            let dir_arc = actor.directory.snapshot_client_arc(id).unwrap();
+            assert!(Arc::ptr_eq(&dir_arc, expected));
+            let guard = actor.hydration.snapshot.read();
+            let mirror_arc = guard
+                .as_ref()
+                .unwrap()
+                .clients
+                .iter()
+                .find(|c| c.id == id)
+                .unwrap();
+            assert!(Arc::ptr_eq(mirror_arc, expected));
+        };
+
+        assert_shared_unchanged(&actor, 1, &alice_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+
+        // 1. ClientJoined in Foreground keeps Alice & Charlie Arcs untouched.
+        let dave = ClientView {
+            id: 4,
+            uid: "dave-uid".into(),
+            nickname: "Dave".into(),
+            channel_id: 10,
+            talk_power: 60,
+            ..ClientView::default()
+        };
+        actor.directory.upsert_client(dave.clone());
+        actor.emit_ui_directory_event(SessionEvent::ClientJoined(dave));
+        assert_shared_unchanged(&actor, 1, &alice_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+
+        // 2. ClientMoved in DeepSleep keeps Alice & Charlie Arcs untouched.
+        actor.set_power_mode(PowerMode::DeepSleep);
+        let mut dave_moved = actor.directory.known_client_row(4).unwrap();
+        dave_moved.channel_id = 20;
+        actor.directory.upsert_client(dave_moved.clone());
+        actor.emit_ui_directory_event(SessionEvent::ClientMoved(dave_moved));
+        assert_shared_unchanged(&actor, 1, &alice_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+
+        // 3. ClientUpdated on Bob keeps Alice & Charlie Arcs untouched and shares Bob's new Arc.
+        let mut bob_updated = actor.directory.known_client_row(2).unwrap();
+        bob_updated.nickname = "Bobby".into();
+        bob_updated.talk_power = 90;
+        actor.directory.update_existing_client(bob_updated.clone());
+        actor.emit_ui_directory_event(SessionEvent::ClientUpdated(bob_updated));
+        assert_shared_unchanged(&actor, 1, &alice_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+        let bob_new_arc = actor.directory.snapshot_client_arc(2).unwrap();
+        assert_shared_unchanged(&actor, 2, &bob_new_arc);
+
+        // 4. Local voice flag update on Alice keeps Bob & Charlie Arcs untouched.
+        actor.apply_muted(true).unwrap();
+        assert_shared_unchanged(&actor, 2, &bob_new_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+        let alice_muted_arc = actor.directory.snapshot_client_arc(1).unwrap();
+        assert!(!Arc::ptr_eq(&alice_muted_arc, &alice_arc));
+        assert_eq!(alice_muted_arc.input_muted, Some(true));
+        assert_shared_unchanged(&actor, 1, &alice_muted_arc);
+
+        // 5. ClientLeft on Dave keeps Alice, Bob & Charlie Arcs untouched.
+        actor.directory.remove_client(4);
+        actor.emit_ui_directory_event(SessionEvent::ClientLeft { id: 4 });
+        assert_shared_unchanged(&actor, 1, &alice_muted_arc);
+        assert_shared_unchanged(&actor, 2, &bob_new_arc);
+        assert_shared_unchanged(&actor, 3, &charlie_arc);
+
+        // hydrate() materializes the exact sorted Vec<ClientView>.
+        let hydrated = actor.hydration.read_live().unwrap();
+        assert_eq!(
+            hydrated.clients.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![2, 1, 3]
+        );
+        assert_eq!(hydrated.clients[0].nickname, "Bobby");
+        assert_eq!(hydrated.clients[1].input_muted, Some(true));
     }
 }

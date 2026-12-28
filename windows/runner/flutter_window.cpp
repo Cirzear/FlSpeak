@@ -542,7 +542,6 @@ void FlutterWindow::PerformEngineUnload() {
                                    GetHandle());
   headless_bridge_.SetActive(true);
   RefreshTrayFromHeadless();
-  headless_bridge_.ReclaimMemory();
   if (HWND hwnd = GetHandle()) {
     ::SetTimer(hwnd, kHeadlessReclaimTimerId, kHeadlessReclaimDelayMs, nullptr);
   }

@@ -378,7 +378,7 @@ impl Actor {
             self.emit(SessionEvent::Channels { channels });
         } else {
             self.power.mark_directory_dirty();
-            self.sync_hydration_directory();
+            self.sync_hydration_channels();
         }
     }
 
@@ -413,7 +413,7 @@ impl Actor {
             self.emit(event);
         } else {
             self.power.mark_directory_dirty();
-            self.sync_hydration_directory();
+            self.sync_hydration_directory_event(&event);
         }
     }
 
