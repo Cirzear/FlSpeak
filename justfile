@@ -33,6 +33,12 @@ rust-test:
 rust-test-proto:
     cargo test -p server -p proto
 
+# 真实服务器协议探测（手动）：just probe ts.example.com [--json] [--raw]
+[group('manual')]
+[working-directory: 'plugins/flspeak_ffi/rust']
+probe *args:
+    cargo run -p proto --example server_probe -- {{args}}
+
 # 真实服务器连接测试（手动）：just live-test ts.example.com [昵称]
 [group('manual')]
 [working-directory: 'plugins/flspeak_ffi/rust']

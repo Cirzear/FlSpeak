@@ -25,7 +25,7 @@ use server::{AddressError, ServerProfile, ServerTarget, normalize_host};
 #[cfg(any(target_os = "android", test))]
 use tsclient_rs::{AbortSignal, AddrResolver, Error as ProtocolError, ResolvedAddr, SrvRecord};
 use tsclient_rs::{
-    Client, ClientOptions, Identity, Logger, Resolver, ResolverOptions, SrvLookupFn,
+    Client, ClientOptions, ClientTrace, Identity, Logger, Resolver, ResolverOptions, SrvLookupFn,
 };
 
 /// Android 在系统 DNS 列表为空或查询异常时使用的备用公共上游。
@@ -531,8 +531,21 @@ pub fn client(
     logger: Arc<dyn Logger>,
     http_client: Option<reqwest::Client>,
 ) -> Result<Client, ConnectError> {
+    client_with_trace(identity, profile, nickname, logger, http_client, None)
+}
+
+/// 构造待建连的协议客户端并附加可选生命周期追踪钩子，供协议探测工具复用主建连装配路径。
+pub fn client_with_trace(
+    identity: Identity,
+    profile: &ServerProfile,
+    nickname: &str,
+    logger: Arc<dyn Logger>,
+    http_client: Option<reqwest::Client>,
+    trace: Option<ClientTrace>,
+) -> Result<Client, ConnectError> {
     let target = profile.target()?;
-    let options = client_options(profile, logger, http_client)?;
+    let mut options = client_options(profile, logger, http_client)?;
+    options.trace = trace;
     Ok(Client::new(
         identity,
         target.authority(),

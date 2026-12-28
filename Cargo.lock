@@ -2613,6 +2613,8 @@ dependencies = [
  "hickory-resolver",
  "parking_lot",
  "reqwest",
+ "serde",
+ "serde_json",
  "server",
  "thiserror 2.0.21",
  "tokio",

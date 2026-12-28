@@ -21,6 +21,12 @@ hickory-resolver.workspace = true
 
 [dev-dependencies]
 hickory-resolver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[[example]]
+name = "server_probe"
+test = true
 
 [lints]
 workspace = true
