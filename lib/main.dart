@@ -31,7 +31,6 @@ Future<void> main() async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   await RustLib.init();
-  await AndroidDnsSync.initialize();
 
   final storePath = await resolveStorePath();
   final cacheDir = await resolveCacheDir(storePath);
@@ -39,6 +38,7 @@ Future<void> main() async {
   initSettings(storePath: preferencesPath, cacheDir: cacheDir);
   final logDir = logDirectoryFor(storePath);
   final logging = await initLoggingPipeline(overrideLogDir: logDir);
+  await AndroidDnsSync.initialize();
   final version = appVersion();
   final versionLabel = version.startsWith('v') ? version : 'v$version';
   logInfo(
