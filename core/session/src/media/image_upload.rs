@@ -100,19 +100,14 @@ pub async fn upload_image_with_progress(
         })?;
     let (request, public_url, cached_bytes) =
         upload_request(&client, upload_base, public_base, token, bytes, on_progress).inspect_err(
-            |err| match err {
-                ImageError::BlockedHost(_) => tracing::warn!(
-                    target: "session",
-                    host = %host,
-                    "image upload blocked: host is not allowed"
-                ),
-                other => tracing::warn!(
+            |err| {
+                tracing::warn!(
                     target: "session",
                     host = %host,
                     bytes = size,
-                    reason = %other,
+                    reason = %err,
                     "image upload rejected before sending"
-                ),
+                );
             },
         )?;
     tracing::info!(target: "session", host = %host, bytes = size, "image upload started");
@@ -207,9 +202,6 @@ fn base_url(raw: &str) -> Result<Url, ImageError> {
             "image host hostname is missing".into(),
         ));
     }
-    if proto::forbidden_host(&normalized).is_some() {
-        return Err(ImageError::BlockedHost(host.into()));
-    }
     let loopback = normalized == "localhost"
         || normalized
             .parse::<IpAddr>()
@@ -277,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_credentials_and_official_hosts_in_both_bases() {
+    fn rejects_invalid_credentials_and_schemes_in_both_bases() {
         for raw in [
             "http://upload.example.com/",
             "https://user:secret@example.com/",
@@ -286,15 +278,6 @@ mod tests {
         ] {
             assert!(base_url(raw).is_err());
         }
-        let official = format!("https://media.{}/", proto::FORBIDDEN_HOST_SUFFIXES[0]);
-        assert!(matches!(
-            validate_image_host(&official, "https://example.com/"),
-            Err(ImageError::BlockedHost(_))
-        ));
-        assert!(matches!(
-            validate_image_host("https://example.com/", &official),
-            Err(ImageError::BlockedHost(_))
-        ));
         assert!(
             validate_image_host("http://127.0.0.1/upload", "https://images.example.com/").is_ok()
         );
@@ -302,20 +285,6 @@ mod tests {
             validate_image_host("http://localhost./upload", "https://images.example.com/").is_ok()
         );
         assert!(validate_image_host("http://[::1]/upload", "https://images.example.com/").is_ok());
-
-        for trailing_dot_official in [
-            format!("https://media.{}.", proto::FORBIDDEN_HOST_SUFFIXES[0]),
-            format!("https://media.{}..", proto::FORBIDDEN_HOST_SUFFIXES[0]),
-        ] {
-            assert!(matches!(
-                validate_image_host(&trailing_dot_official, "https://example.com/"),
-                Err(ImageError::BlockedHost(_))
-            ));
-            assert!(matches!(
-                validate_image_host("https://example.com/", &trailing_dot_official),
-                Err(ImageError::BlockedHost(_))
-            ));
-        }
         for invalid in [
             "https://./upload",
             "https://../upload",

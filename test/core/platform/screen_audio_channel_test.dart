@@ -1,4 +1,6 @@
 import 'package:flspeak/core/platform/screen_audio_channel.dart';
+import 'package:flspeak/core/webrtc_bindings.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -16,6 +18,8 @@ void main() {
         .setMockMethodCallHandler(webRtcChannel, null);
     const ScreenAudioChannel().setAudioTrackEndedHandler(null);
     WebRTC.initialized = false;
+    resetWebRtcInitializeForTest();
+    debugDefaultTargetPlatformOverride = null;
   });
 
   group('ScreenAudioChannel', () {
@@ -250,6 +254,93 @@ void main() {
       screenAudio.setAudioTrackEndedHandler(null);
       await sendNativeCall('onAudioTrackEnded', {'trackId': 'mac-audio-100'});
       expect(endedTrackIds, ['mac-audio-99']);
+    });
+
+    test('preparePeerConnectionFactory runs before WebRTC.initialize on macOS and is skipped on non-macOS', () async {
+      final order = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            order.add('screen_audio:${call.method}');
+            return true;
+          });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(webRtcChannel, (call) async {
+            order.add('webrtc:${call.method}');
+            return null;
+          });
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      await const ScreenAudioChannel().preparePeerConnectionFactory();
+      expect(order, isEmpty);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await ensureWebRtcInitialized();
+      expect(order.first, 'screen_audio:preparePeerConnectionFactory');
+      expect(order.any((entry) => entry.startsWith('webrtc:')), isTrue);
+    });
+
+    test('preparePeerConnectionFactory PlatformException aborts ensureWebRtcInitialized without falling back to default factory', () async {
+      final webRtcCalls = <String>[];
+      var shouldFail = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'preparePeerConnectionFactory');
+            if (shouldFail) {
+              throw PlatformException(
+                code: 'factory_init_failed',
+                message: 'plugin missing',
+              );
+            }
+            return true;
+          });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(webRtcChannel, (call) async {
+            webRtcCalls.add(call.method);
+            return null;
+          });
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await expectLater(
+        ensureWebRtcInitialized(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(webRtcCalls, isEmpty);
+
+      // Subsequent retry succeeds cleanly after transient failure cleared cached future.
+      shouldFail = false;
+      await ensureWebRtcInitialized();
+      expect(webRtcCalls, isNotEmpty);
+    });
+
+    test('FlutterWebRtcBindings.createVideoRenderer runs ensureWebRtcInitialized before createVideoRenderer channel call', () async {
+      final order = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            order.add('screen_audio:${call.method}');
+            return true;
+          });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(webRtcChannel, (call) async {
+            order.add('webrtc:${call.method}');
+            if (call.method == 'createVideoRenderer') {
+              return <String, dynamic>{'textureId': 7};
+            }
+            return null;
+          });
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      const bindings = FlutterWebRtcBindings();
+      final renderer = bindings.createVideoRenderer();
+      await renderer.initialize();
+      addTearDown(() async {
+        await renderer.dispose();
+      });
+
+      expect(order.first, 'screen_audio:preparePeerConnectionFactory');
+      final initIdx = order.indexOf('webrtc:initialize');
+      final createIdx = order.indexOf('webrtc:createVideoRenderer');
+      expect(initIdx, greaterThan(0));
+      expect(createIdx, greaterThan(initIdx));
     });
   });
 }

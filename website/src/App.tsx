@@ -163,7 +163,7 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <Footer repoSlug={repoSlug} t={t} />
+      <Footer repoSlug={repoSlug} theme={theme} t={t} />
     </div>
   );
 };

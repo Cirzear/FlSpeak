@@ -15,8 +15,8 @@ use parking_lot::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use serde::Serialize;
 use server::ServerProfile;
 use session::{
-    ChannelView, HeadlessHotkeyAction, HeadlessTrayAction, SessionEvent, SessionHandle,
-    SessionHydrationSnapshot, SessionOptions, SessionState, SettingsManager, VoiceStateView,
+    HeadlessHotkeyAction, HeadlessTrayAction, HeadlessTraySnapshot, SessionEvent, SessionHandle,
+    SessionOptions, SessionState, SettingsManager, VoiceStateView,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -36,14 +36,14 @@ struct PersistentSlot {
 /// 引擎卸载期间在 Rust 侧暂存的纯前端瞬态上下文（不含任何图片字节）。
 pub(crate) struct UiTransientContextData(pub(crate) UiTransientContextView);
 
-/// 无头托盘菜单渲染所需的轻量会话镜像，仅由事件镜像与 `hydrate` 更新。
+/// 无头托盘菜单渲染所需的轻量会话镜像，仅由事件镜像与 `headless_tray_snapshot` 更新。
 #[derive(Debug, Clone)]
 pub(crate) struct HeadlessMirror {
     pub(crate) connection_epoch: u64,
     pub(crate) state: SessionState,
     pub(crate) active_server_id: Option<String>,
     pub(crate) servers: Vec<ServerProfile>,
-    pub(crate) channels: Vec<ChannelView>,
+    pub(crate) channel_names: Vec<(u64, String)>,
     pub(crate) voice: VoiceStateView,
 }
 
@@ -54,7 +54,7 @@ impl HeadlessMirror {
             state: SessionState::Disconnected,
             active_server_id: None,
             servers: Vec::new(),
-            channels: Vec::new(),
+            channel_names: Vec::new(),
             voice: VoiceStateView {
                 muted: false,
                 deafened: false,
@@ -369,14 +369,14 @@ async fn run_headless_sleep_transition(
     tokio::select! {
         biased;
         _ = &mut cancel_rx => {}
-        snap = handle.hydrate() => {
+        snap = handle.headless_tray_snapshot() => {
             let still_current = {
                 let transition = lock_headless_transition();
                 transition.epoch == epoch && HEADLESS_ACTIVE.load(Ordering::Acquire)
             };
             if still_current
                 && let Ok(snapshot) = snap
-                && apply_hydration_to_headless(&snapshot, true)
+                && apply_tray_snapshot_to_headless(&snapshot, true)
             {
                 notify_tray_changed_if_headless();
             }
@@ -504,8 +504,8 @@ async fn run_headless_mirror(
     tokio::select! {
         biased;
         _ = &mut cancel_rx => {}
-        snap = handle.hydrate() => {
-            if let Ok(snapshot) = snap && apply_hydration_to_headless(&snapshot, true) {
+        snap = handle.headless_tray_snapshot() => {
+            if let Ok(snapshot) = snap && apply_tray_snapshot_to_headless(&snapshot, true) {
                 notify_tray_changed_if_headless();
             }
         }
@@ -549,8 +549,8 @@ fn spawn_mirror_hydrate(handle: Arc<SessionHandle>, force_overwrite: bool) {
     crate::api::FLUTTER_RUST_BRIDGE_HANDLER
         .async_runtime()
         .spawn(async move {
-            if let Ok(snapshot) = handle.hydrate().await
-                && apply_hydration_to_headless(&snapshot, force_overwrite)
+            if let Ok(snapshot) = handle.headless_tray_snapshot().await
+                && apply_tray_snapshot_to_headless(&snapshot, force_overwrite)
             {
                 notify_tray_changed_if_headless();
             }
@@ -565,10 +565,10 @@ fn projection(mirror: &HeadlessMirror) -> TrayProjection {
         .map(|s| (s.label.clone(), s.host.clone(), s.port));
     let channel_label = match mirror.state {
         SessionState::Connected { channel_id, .. } if channel_id != 0 => mirror
-            .channels
+            .channel_names
             .iter()
-            .find(|c| c.id == channel_id)
-            .map(|c| channel_display_name(c.id, &c.name)),
+            .find(|(id, _)| *id == channel_id)
+            .map(|(id, name)| channel_display_name(*id, name)),
         _ => None,
     };
     TrayProjection {
@@ -582,7 +582,7 @@ fn projection(mirror: &HeadlessMirror) -> TrayProjection {
     }
 }
 
-fn apply_hydration_to_headless(snapshot: &SessionHydrationSnapshot, force_overwrite: bool) -> bool {
+fn apply_tray_snapshot_to_headless(snapshot: &HeadlessTraySnapshot, force_overwrite: bool) -> bool {
     let mut guard = write_headless();
     if snapshot.connection_epoch < guard.connection_epoch {
         return false;
@@ -593,15 +593,15 @@ fn apply_hydration_to_headless(snapshot: &SessionHydrationSnapshot, force_overwr
         guard.state = snapshot.state.clone();
         guard.active_server_id = snapshot.active_server_id.clone();
         guard.servers = snapshot.servers.clone();
-        guard.channels = snapshot.channels.clone();
+        guard.channel_names = snapshot.channel_names.clone();
         guard.voice = snapshot.voice.clone();
     } else {
         if snapshot.active_server_id.is_some() {
             guard.active_server_id = snapshot.active_server_id.clone();
         }
         guard.servers = snapshot.servers.clone();
-        if guard.channels.is_empty() && !snapshot.channels.is_empty() {
-            guard.channels = snapshot.channels.clone();
+        if guard.channel_names.is_empty() && !snapshot.channel_names.is_empty() {
+            guard.channel_names = snapshot.channel_names.clone();
         }
     }
     let after = projection(&guard);
@@ -622,8 +622,8 @@ fn apply_event_to_headless(event: SessionEvent) -> bool {
             guard.connection_epoch = connection_epoch;
             if matches!(state, SessionState::Disconnected) {
                 guard.active_server_id = None;
-                guard.channels.clear();
-                guard.channels.shrink_to_fit();
+                guard.channel_names.clear();
+                guard.channel_names.shrink_to_fit();
             }
             guard.state = state;
             before != projection(&guard)
@@ -638,12 +638,14 @@ fn apply_event_to_headless(event: SessionEvent) -> bool {
             before != projection(&guard)
         }
         SessionEvent::Snapshot { channels, .. } | SessionEvent::Channels { channels } => {
+            let next_names: Vec<(u64, String)> =
+                channels.into_iter().map(|ch| (ch.id, ch.name)).collect();
             let mut guard = write_headless();
-            if guard.channels == channels {
+            if guard.channel_names == next_names {
                 return false;
             }
             let before = projection(&guard);
-            guard.channels = channels;
+            guard.channel_names = next_names;
             before != projection(&guard)
         }
         SessionEvent::Voice(voice) => {
@@ -813,10 +815,10 @@ pub(crate) fn build_headless_tray_snapshot_json_with(
     let server_name = resolve_server_name(mirror);
     let channel_name = match mirror.state {
         SessionState::Connected { channel_id, .. } if channel_id != 0 => mirror
-            .channels
+            .channel_names
             .iter()
-            .find(|c| c.id == channel_id)
-            .map(|c| channel_display_name(c.id, &c.name)),
+            .find(|(id, _)| *id == channel_id)
+            .map(|(id, name)| channel_display_name(*id, name)),
         _ => None,
     };
 
@@ -936,20 +938,6 @@ mod tests {
         }
     }
 
-    fn test_channel(id: u64, name: &str) -> ChannelView {
-        ChannelView {
-            icon_id: None,
-            id,
-            parent_id: 0,
-            order: Some(0),
-            name: name.into(),
-            description: String::new(),
-            max_clients: None,
-            max_clients_limited: None,
-            password_protected: None,
-        }
-    }
-
     #[test]
     fn tray_snapshot_json_formats_disconnected_and_five_icon_states_in_en_and_zh() {
         let disconnected = HeadlessMirror::new();
@@ -989,9 +977,9 @@ mod tests {
                 "ts.example.com",
                 9987,
             )],
-            channels: vec![
-                test_channel(12, "[cspacer12] [LSPACER0]  Voice Lounge  "),
-                test_channel(13, "[spacer0]"),
+            channel_names: vec![
+                (12, "[cspacer12] [LSPACER0]  Voice Lounge  ".into()),
+                (13, "[spacer0]".into()),
             ],
             voice: VoiceStateView::default(),
         };

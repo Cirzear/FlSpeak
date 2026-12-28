@@ -5,6 +5,13 @@ export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'flspeak.theme';
 
+export function getBrandIconSrc(
+  theme: ThemeMode,
+  baseUrl: string = import.meta.env?.BASE_URL ?? './'
+): string {
+  return `${baseUrl}${theme === 'dark' ? 'icon-dark.png' : 'icon.png'}`;
+}
+
 function getInitialTheme(): ThemeMode {
   if (typeof document !== 'undefined') {
     const attr = document.documentElement.getAttribute('data-theme');
@@ -46,6 +53,14 @@ export function useTheme() {
 
   useEffect(() => {
     applyThemeToDom(theme);
+  }, [theme]);
+
+  // Preload the alternate theme icon so startViewTransition reveals swap without flicker
+  useEffect(() => {
+    if (typeof Image === 'undefined') return;
+    const alternate: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    const preload = new Image();
+    preload.src = getBrandIconSrc(alternate);
   }, [theme]);
 
   const toggleTheme = useCallback(

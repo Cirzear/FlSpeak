@@ -515,6 +515,15 @@ impl Actor {
                 self.emit(SessionEvent::Streams { streams, watching });
             } else {
                 self.power.mark_streams_dirty();
+                let (streams, watching) = if matches!(self.state, SessionState::Connected { .. }) {
+                    (streams, watching)
+                } else {
+                    (Vec::new(), None)
+                };
+                self.hydration.update(|snap| {
+                    snap.streams = streams;
+                    snap.watching_stream_id = watching;
+                });
             }
         }
     }

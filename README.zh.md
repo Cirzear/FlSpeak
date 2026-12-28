@@ -46,9 +46,9 @@ _又一个多平台，开放的 teamspeak 客户端._
 
 | 平台 | 下载 |
 | :--- | :--- |
-| **Windows (x86_64 安装版)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-windows-amd64-setup.exe) |
-| **macOS (Apple Silicon)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-macos-arm64.dmg) |
-| **Android (ARM64-v8a)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-android-arm64-v8a.apk) |
+| **Windows (x86_64 安装版)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-windows-amd64-setup.exe) |
+| **macOS (Apple Silicon)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-macos-arm64.dmg) |
+| **Android (ARM64-v8a)** | [下载链接](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-android-arm64-v8a.apk) |
 
 其他平台请前往 [GitHub Releases](https://github.com/Dr1mH4X/FlSpeak/releases/latest)。
 
@@ -64,4 +64,4 @@ _又一个多平台，开放的 teamspeak 客户端._
 
 本项目采用 **AGPL-3.0-only** 开源许可证，详情参阅 [LICENSE](LICENSE)。
 
-> FlSpeak 是非官方社区客户端，与 TeamSpeak Systems GmbH 无隶属关系。"TeamSpeak" 与相关商标归其权利人所有。
+> FlSpeak 是独立开源的第三方客户端，与 TeamSpeak Systems GmbH 无隶属或关联关系，不集成 myTeamSpeak 账号与云服务。"TeamSpeak" 与相关商标归其权利人所有。

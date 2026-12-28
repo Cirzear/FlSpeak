@@ -1,4 +1,4 @@
-//! 服务器档案与地址解析；是否允许连接由 `proto::client` 在建连目标上检查一次。
+//! 服务器档案与地址解析。
 
 use std::fmt;
 
@@ -14,9 +14,6 @@ pub enum AddressError {
 
     #[error("invalid server address: {0}")]
     Malformed(String),
-
-    #[error("enter a server hostname or IP: {input}")]
-    HostRequired { input: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -361,7 +358,7 @@ impl ServerRegistry {
     }
 }
 
-/// 解析 `host` 或 `host:port`。只接受 IP、域名和 `localhost`，不接受裸昵称。
+/// 解析 `host` 或 `host:port`，接受 IPv4、方括号 IPv6、域名、`localhost` 与服务器裸昵称。
 pub fn parse_address(address: &str) -> Result<ServerTarget, AddressError> {
     parse_address_with_port_flag(address).map(|(target, _)| target)
 }
@@ -379,13 +376,14 @@ pub fn parse_address_with_port_flag(address: &str) -> Result<(ServerTarget, bool
     }
 
     let (host, port, explicit_port) = split_host_port(trimmed)?;
-    if host.is_empty() {
+    if host.is_empty()
+        || host.chars().any(|c| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, '/' | '?' | '#' | '@' | '[' | ']' | '\\')
+        })
+    {
         return Err(AddressError::Malformed(trimmed.to_string()));
-    }
-
-    // 无点的非 IP 主机名会被 tsclient-rs 当作昵称，去请求官方解析接口。
-    if !is_ip_literal(&host) && !host.contains('.') && host != "localhost" {
-        return Err(AddressError::HostRequired { input: host });
     }
 
     Ok((ServerTarget { host, port }, explicit_port))
@@ -425,10 +423,10 @@ fn split_host_port(address: &str) -> Result<(String, u16, bool), AddressError> {
             None if tail.is_empty() => (DEFAULT_VOICE_PORT, false),
             None => return Err(AddressError::Malformed(address.to_string())),
         };
-        if host.parse::<std::net::Ipv6Addr>().is_err() {
-            return Err(AddressError::Malformed(address.to_string()));
-        }
-        return Ok((normalize_host(host), port, explicit_port));
+        let ipv6 = host
+            .parse::<std::net::Ipv6Addr>()
+            .map_err(|_| AddressError::Malformed(address.to_string()))?;
+        return Ok((ipv6.to_string(), port, explicit_port));
     }
 
     match address.rsplit_once(':') {
@@ -461,24 +459,22 @@ mod tests {
     }
 
     #[test]
-    fn accepts_ip_domain_and_localhost() {
+    fn accepts_ip_domain_localhost_and_bare_nickname() {
         assert_eq!(target("127.0.0.1:9987").host, "127.0.0.1");
         assert_eq!(target("127.0.0.1").port, DEFAULT_VOICE_PORT);
         assert_eq!(target("[::1]:9987").host, "::1");
+        assert_eq!(target("[2001:0DB8::1]:10005").host, "2001:db8::1");
+        assert_eq!(target("[2001:0DB8::1]:10005").port, 10005);
         assert_eq!(target("localhost").host, "localhost");
+        assert_eq!(target("my-server").host, "my-server");
+        assert_eq!(target("my-server").port, DEFAULT_VOICE_PORT);
         assert_eq!(target("ts.example.com").host, "ts.example.com");
         assert_eq!(target("TS.Example.COM.").host, "ts.example.com");
         assert_eq!(target("ts.example.com:10000").port, 10000);
     }
 
     #[test]
-    fn rejects_bare_nickname_and_malformed_addresses() {
-        assert_eq!(
-            parse_address("my-server"),
-            Err(AddressError::HostRequired {
-                input: "my-server".into()
-            })
-        );
+    fn rejects_malformed_addresses() {
         assert_eq!(parse_address("   "), Err(AddressError::Empty));
         for address in [
             "https://ts.example.com",
@@ -486,6 +482,9 @@ mod tests {
             "ts.example.com:99999",
             "ts.example.com:abc",
             "[::1",
+            "my server",
+            "ts.example.com/path",
+            "user@ts.example.com",
         ] {
             assert!(
                 matches!(parse_address(address), Err(AddressError::Malformed(_))),
@@ -519,11 +518,8 @@ mod tests {
             .unwrap();
         assert_eq!(profile.target().unwrap().port, DEFAULT_VOICE_PORT);
 
-        profile.host = "my-server".to_string();
-        assert!(matches!(
-            profile.target(),
-            Err(AddressError::HostRequired { .. })
-        ));
+        profile.host = "bad host".to_string();
+        assert!(matches!(profile.target(), Err(AddressError::Malformed(_))));
     }
 
     #[test]
@@ -566,7 +562,11 @@ mod tests {
             registry.update(&first.id, "New", "b.example.com"),
             Err(ServerError::AlreadyRegistered(_))
         ));
-        assert!(registry.update(&first.id, "New", "nickname").is_err());
+        assert!(
+            registry
+                .update(&first.id, "New", "https://bad.example.com")
+                .is_err()
+        );
         assert_eq!(registry.profiles(), before);
     }
 

@@ -9,9 +9,30 @@ use super::*;
 use handlers::register_handlers;
 pub(super) use profiles::build_effective_connect_profile;
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(14);
+const NICKNAME_LOOKUP_TIMEOUT: Duration = Duration::from_secs(4);
 const WELCOME_VIEW_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn build_nickname_http_client() -> Option<reqwest::Client> {
+    let (builder, _) = crate::proxy::configure(
+        reqwest::Client::builder()
+            .connect_timeout(NICKNAME_LOOKUP_TIMEOUT)
+            .timeout(NICKNAME_LOOKUP_TIMEOUT),
+    );
+    match builder.build() {
+        Ok(client) => Some(client),
+        Err(err) => {
+            tracing::warn!(
+                target: "session",
+                error = %err,
+                "failed to build HTTP client for nickname lookup; falling back to default"
+            );
+            None
+        }
+    }
+}
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const ABORT_DISCONNECT_TIMEOUT: Duration = Duration::from_millis(200);
 /// 连续握手超时达到这个次数就尝试提升身份等级。
 const IDENTITY_TIMEOUTS_BEFORE_UPGRADE: u32 = 3;
 const IDENTITY_STEP: i32 = 5;
@@ -363,15 +384,60 @@ impl ReconnectState {
 }
 
 impl Actor {
+    async fn finish_aborted_connect(
+        &mut self,
+        id: &str,
+        reconnecting: bool,
+        mut pending_client: Option<Client>,
+    ) -> SessionError {
+        if reconnecting {
+            self.reconnect.reset_on_disconnect();
+        } else {
+            self.reconnect.on_connect_prepare_failed();
+        }
+        let attached_client = self.client.take();
+        if pending_client.is_some() || attached_client.is_some() {
+            self.invalidate_handlers();
+        }
+        if let Some(client) = pending_client.take() {
+            let _ = tokio::time::timeout(ABORT_DISCONNECT_TIMEOUT, client.disconnect()).await;
+        }
+        if let Some(client) = attached_client {
+            self.sync_voice_gate();
+            let _ = tokio::time::timeout(ABORT_DISCONNECT_TIMEOUT, client.disconnect()).await;
+        }
+        self.active_server_id = None;
+        self.self_client_id = None;
+        self.self_channel_id = 0;
+        self.clear_recent_messages();
+        self.stop_voice();
+        if !matches!(self.state, SessionState::Disconnected) {
+            self.set_state(SessionState::Disconnected);
+        }
+        tracing::info!(
+            target: "session",
+            server_id = %id,
+            reconnecting,
+            "connect cancelled"
+        );
+        SessionError::Protocol("connect cancelled".into())
+    }
+
     pub(super) async fn connect(
         &mut self,
         id: &str,
         nickname: &str,
         options: crate::ConnectAuthOptions,
         reconnecting: bool,
+        abort_generation: u64,
     ) -> Result<(), SessionError> {
         if self.client.is_some() {
             return Err(SessionError::Protocol("already connected".into()));
+        }
+
+        let connect_guard = self.connect_abort.install(abort_generation);
+        if connect_guard.is_aborted() {
+            return Err(self.finish_aborted_connect(id, reconnecting, None).await);
         }
 
         let profile = match self.registry.require(id) {
@@ -411,8 +477,18 @@ impl Actor {
             }
         };
 
-        let resolved = match proto::resolve_target(&effective_profile, &self.dns_resolver).await {
-            Ok(resolved) => resolved,
+        if connect_guard.is_aborted() {
+            return Err(self.finish_aborted_connect(id, reconnecting, None).await);
+        }
+
+        let mut client = match proto::client(
+            identity,
+            &effective_profile,
+            nickname,
+            Arc::clone(&self.logger),
+            build_nickname_http_client(),
+        ) {
+            Ok(client) => client,
             Err(err) => {
                 self.reconnect.on_connect_prepare_failed();
                 self.emit(SessionEvent::Log {
@@ -423,60 +499,7 @@ impl Actor {
                     ),
                 });
                 if reconnecting {
-                    if matches!(err, ConnectError::Address(_) | ConnectError::Blocked { .. }) {
-                        self.emit(SessionEvent::Denied {
-                            message: crate::notices::SESSION_CONNECT_DENIED.into(),
-                        });
-                    } else {
-                        self.emit(SessionEvent::Failed {
-                            message: crate::notices::SESSION_CONNECT_FAILED.into(),
-                        });
-                    }
-                    self.schedule_reconnect();
-                }
-                return Err(err.into());
-            }
-        };
-        if resolved.via_srv {
-            self.emit(SessionEvent::Log {
-                level: "info".into(),
-                message: format!(
-                    "SRV {}:{} -> {}:{} ({})",
-                    effective_profile.host,
-                    effective_profile.port,
-                    resolved.target.host,
-                    resolved.target.port,
-                    resolved.addr
-                ),
-            });
-        } else if !server::is_ip_literal(&resolved.target.host) {
-            self.emit(SessionEvent::Log {
-                level: "info".into(),
-                message: format!(
-                    "DNS {}:{} -> {}",
-                    resolved.target.host, resolved.target.port, resolved.addr
-                ),
-            });
-        }
-        let mut client = match proto::client(
-            identity,
-            &effective_profile,
-            &resolved,
-            nickname,
-            Arc::clone(&self.logger),
-        ) {
-            Ok(client) => client,
-            Err(err) => {
-                self.reconnect.on_connect_prepare_failed();
-                self.emit(SessionEvent::Log {
-                    level: "warn".into(),
-                    message: format!(
-                        "connect prepare failed: target={}:{} via_srv={} reconnecting={reconnecting} error={err}",
-                        resolved.target.host, resolved.target.port, resolved.via_srv
-                    ),
-                });
-                if reconnecting {
-                    if matches!(err, ConnectError::Address(_) | ConnectError::Blocked { .. }) {
+                    if matches!(err, ConnectError::Address(_)) {
                         self.emit(SessionEvent::Denied {
                             message: crate::notices::SESSION_CONNECT_DENIED.into(),
                         });
@@ -522,7 +545,17 @@ impl Actor {
             epoch = self.connection_epoch,
             "connecting to server"
         );
-        let outcome = tokio::time::timeout(CONNECT_TIMEOUT, client.connect()).await;
+        let outcome = tokio::time::timeout(
+            CONNECT_TIMEOUT,
+            client.connect_with_signal(Some(connect_guard.signal())),
+        )
+        .await;
+
+        if connect_guard.is_aborted() {
+            return Err(self
+                .finish_aborted_connect(id, reconnecting, Some(client))
+                .await);
+        }
 
         match outcome {
             Ok(Ok(())) => {
@@ -530,11 +563,15 @@ impl Actor {
                 let channel_id = client.channel_id();
                 let client_uid = client.uid();
                 let capabilities = client.server_capabilities();
+                let connected_host = client
+                    .remote_host()
+                    .filter(|host| !host.is_empty())
+                    .unwrap_or_else(|| effective_profile.host.clone());
                 self.client = Some(Arc::new(client));
                 self.network_monitor = Some(crate::network::NetworkMonitor::new());
                 self.transfer_target = Some(ServerTarget {
-                    host: resolved.addr.ip().to_string(),
-                    port: resolved.addr.port(),
+                    host: connected_host.clone(),
+                    port: effective_profile.port,
                 });
                 self.self_client_id = Some(client_id);
                 self.open_protocol.set_self_client_id(Some(client_id));
@@ -558,6 +595,7 @@ impl Actor {
                 tracing::info!(
                     target: "session",
                     server_id = %profile.id,
+                    remote_host = %connected_host,
                     client_id,
                     channel_id,
                     epoch = self.connection_epoch,
@@ -568,10 +606,16 @@ impl Actor {
                     "handshake completed"
                 );
                 if let Some(client) = self.client.clone() {
-                    match tokio::time::timeout(WELCOME_VIEW_TIMEOUT, client.wait_view_ready(None))
-                        .await
+                    match tokio::time::timeout(
+                        WELCOME_VIEW_TIMEOUT,
+                        client.wait_view_ready(Some(connect_guard.signal())),
+                    )
+                    .await
                     {
                         Ok(Ok(())) => {}
+                        Ok(Err(_)) if connect_guard.is_aborted() => {
+                            return Err(self.finish_aborted_connect(id, reconnecting, None).await);
+                        }
                         Ok(Err(err)) => {
                             self.emit(SessionEvent::Log {
                                 level: "warn".into(),
@@ -581,6 +625,11 @@ impl Actor {
                             });
                         }
                         Err(_) => {
+                            if connect_guard.is_aborted() {
+                                return Err(self
+                                    .finish_aborted_connect(id, reconnecting, None)
+                                    .await);
+                            }
                             self.emit(SessionEvent::Log {
                                 level: "warn".into(),
                                 message: format!(
@@ -589,6 +638,9 @@ impl Actor {
                                 ),
                             });
                         }
+                    }
+                    if connect_guard.is_aborted() {
+                        return Err(self.finish_aborted_connect(id, reconnecting, None).await);
                     }
                     if let Some(me) = client.self_client() {
                         if let Some(ref groups) = me.server_groups {
@@ -630,6 +682,9 @@ impl Actor {
                         self.sync_server_icon(profile.id.clone(), info.icon_id);
                     }
                 }
+                if connect_guard.is_aborted() {
+                    return Err(self.finish_aborted_connect(id, reconnecting, None).await);
+                }
                 self.open_protocol_connected(client_id, self.self_channel_id);
                 self.start_voice();
                 self.play_cue(audio::cues::SoundCueKind::Connect, false, false);
@@ -647,13 +702,24 @@ impl Actor {
             }
             Ok(Err(err)) => {
                 self.invalidate_handlers();
-                if let Err(disconnect_err) = client.disconnect().await {
-                    tracing::warn!(
-                        target: "session",
-                        server_id = %id,
-                        error = %disconnect_err,
-                        "failed to close client after connect failure"
-                    );
+                match tokio::time::timeout(DISCONNECT_TIMEOUT, client.disconnect()).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(disconnect_err)) => {
+                        tracing::warn!(
+                            target: "session",
+                            server_id = %id,
+                            error = %disconnect_err,
+                            "failed to close client after connect failure"
+                        );
+                    }
+                    Err(_) => {
+                        tracing::warn!(
+                            target: "session",
+                            server_id = %id,
+                            timeout_secs = DISCONNECT_TIMEOUT.as_secs(),
+                            "timed out closing client after connect failure"
+                        );
+                    }
                 }
                 let should_retry = self.reconnect.on_connect_failed(&err);
                 if err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid) {
@@ -668,8 +734,8 @@ impl Actor {
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(
-                        "connect failed: target={}:{} addr={} via_srv={} reconnecting={reconnecting} should_retry={should_retry} error={err}",
-                        resolved.target.host, resolved.target.port, resolved.addr, resolved.via_srv
+                        "connect failed: target={}:{} remote_host={:?} reconnecting={reconnecting} should_retry={should_retry} error={err}",
+                        effective_profile.host, effective_profile.port, client.remote_host()
                     ),
                 });
                 if !should_retry {
@@ -745,24 +811,34 @@ impl Actor {
             }
             Err(_) => {
                 self.invalidate_handlers();
-                if let Err(disconnect_err) = client.disconnect().await {
-                    tracing::warn!(
-                        target: "session",
-                        server_id = %id,
-                        error = %disconnect_err,
-                        "failed to close client after connect timeout"
-                    );
+                match tokio::time::timeout(DISCONNECT_TIMEOUT, client.disconnect()).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(disconnect_err)) => {
+                        tracing::warn!(
+                            target: "session",
+                            server_id = %id,
+                            error = %disconnect_err,
+                            "failed to close client after connect timeout"
+                        );
+                    }
+                    Err(_) => {
+                        tracing::warn!(
+                            target: "session",
+                            server_id = %id,
+                            timeout_secs = DISCONNECT_TIMEOUT.as_secs(),
+                            "timed out closing client after connect timeout"
+                        );
+                    }
                 }
                 let should_upgrade_identity = self.reconnect.on_connect_timeout(id);
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(
-                        "connect timed out ({}s): target={}:{} addr={} via_srv={} reconnecting={reconnecting}",
+                        "connect timed out ({}s): target={}:{} remote_host={:?} reconnecting={reconnecting}",
                         CONNECT_TIMEOUT.as_secs(),
-                        resolved.target.host,
-                        resolved.target.port,
-                        resolved.addr,
-                        resolved.via_srv
+                        effective_profile.host,
+                        effective_profile.port,
+                        client.remote_host()
                     ),
                 });
                 if !reconnecting {
@@ -980,6 +1056,9 @@ impl Actor {
             });
         if let Err(err) = spawn {
             self.reconnect.abort_identity_upgrade_start();
+            self.hydration.update(|snap| {
+                snap.identity_upgrade_target = None;
+            });
             crate::log_warn!(error = err.to_string(); "failed to start identity upgrade thread");
             self.emit(SessionEvent::Failed {
                 message: crate::notices::SESSION_IDENTITY_THREAD_FAILED.into(),
@@ -1026,9 +1105,13 @@ impl Actor {
                 });
 
                 let commands = self.commands.clone();
+                let abort_generation = self.connect_abort.current_generation();
                 tokio::spawn(async move {
                     tokio::time::sleep(delay).await;
-                    let _ = commands.send(SessionCommand::RetryConnect { generation });
+                    let _ = commands.send(SessionCommand::RetryConnect {
+                        generation,
+                        abort_generation,
+                    });
                 });
             }
         }

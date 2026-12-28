@@ -190,12 +190,14 @@ class HeadlessTrayUnloadController extends Notifier<HeadlessTrayUnloadState> {
   Timer? _timer;
   int _unloadCycle = 0;
   bool _inFlight = false;
+  bool _recovering = false;
 
   @override
   HeadlessTrayUnloadState build() {
     _cancelTimer();
     _unloadCycle++;
     _inFlight = false;
+    _recovering = false;
 
     ref.onDispose(() {
       _cancelTimer();
@@ -208,6 +210,10 @@ class HeadlessTrayUnloadController extends Notifier<HeadlessTrayUnloadState> {
     }
 
     ref.listen<DesktopTrayState>(desktopTrayProvider, (previous, next) {
+      if (previous?.unloadCancelledSeq != next.unloadCancelledSeq) {
+        unawaited(_recoverFromCancelledUnload());
+        return;
+      }
       _reconcile();
     });
     ref.listen<HeadlessUnloadBlockers>(headlessUnloadBlockersProvider, (
@@ -248,6 +254,11 @@ class HeadlessTrayUnloadController extends Notifier<HeadlessTrayUnloadState> {
 
   void _reconcile() {
     if (!ref.mounted) return;
+    final tray = ref.read(desktopTrayProvider);
+    if (!tray.trayHidden && state.unloading && !_inFlight) {
+      unawaited(_recoverFromCancelledUnload());
+      return;
+    }
     final eligible = _isCurrentEligible();
     if (!eligible) {
       _cancelTimer();
@@ -266,6 +277,32 @@ class HeadlessTrayUnloadController extends Notifier<HeadlessTrayUnloadState> {
         state = state.copyWith(armed: true);
       }
     }
+  }
+
+  Future<void> _recoverFromCancelledUnload() async {
+    if (!ref.mounted || !state.unloading || _recovering) {
+      return;
+    }
+    _recovering = true;
+    _cancelTimer();
+    _unloadCycle++;
+    try {
+      await ref
+          .read(sessionViewProvider.notifier)
+          .resumeEventsAfterEngineUnloadRejected();
+      if (!ref.mounted) {
+        return;
+      }
+      state = state.copyWith(unloading: false, armed: false);
+      await reopenFrontendLoggingObserver();
+      if (!ref.mounted) {
+        return;
+      }
+      logInfo('recovered from cancelled headless engine unload', target: 'app');
+    } finally {
+      _recovering = false;
+    }
+    _reconcile();
   }
 
   void _scheduleTimer() {
@@ -389,6 +426,11 @@ class HeadlessTrayUnloadController extends Notifier<HeadlessTrayUnloadState> {
 
     if (accepted) {
       _inFlight = false;
+      if (ref.mounted &&
+          state.unloading &&
+          !ref.read(desktopTrayProvider).trayHidden) {
+        unawaited(_recoverFromCancelledUnload());
+      }
       return;
     }
 

@@ -17,6 +17,10 @@ namespace {
 
 constexpr UINT kUnloadEngineMessage = WM_APP + 0x43;
 constexpr UINT kHeadlessTrayRefreshMessage = WM_APP + 0x44;
+constexpr UINT_PTR kFirstFrameRevealTimerId = 0x45;
+constexpr UINT kFirstFrameRevealFallbackMs = 500;
+constexpr UINT_PTR kHeadlessReclaimTimerId = 0x46;
+constexpr UINT kHeadlessReclaimDelayMs = 800;
 
 }  // namespace
 
@@ -198,6 +202,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  CancelPendingHeadlessReclaim();
+  CancelPendingRevealFromTray();
   engine_unloading_ = false;
   headless_bridge_.SetTrayCallback(nullptr, nullptr);
   headless_bridge_.Shutdown();
@@ -334,7 +340,8 @@ void FlutterWindow::HandleWindowCall(
   } else if (method == "isMinimized") {
     result->Success(flutter::EncodableValue(window_controller_.IsMinimized()));
   } else if (method == "isVisible") {
-    result->Success(flutter::EncodableValue(window_controller_.IsVisible()));
+    result->Success(flutter::EncodableValue(
+        pending_reveal_on_first_frame_ || window_controller_.IsVisible()));
   } else if (method == "maximize") {
     window_controller_.Maximize();
     result->Success(flutter::EncodableValue(true));
@@ -380,6 +387,9 @@ void FlutterWindow::HandleWindowCall(
   } else if (method == "focus") {
     ShowFromTray();
     result->Success(flutter::EncodableValue(true));
+  } else if (method == "readyToShow") {
+    // Windows 侧已由 FlutterEngine::SetNextFrameCallback 与兜底定时器对齐首帧显窗。
+    result->Success(flutter::EncodableValue(true));
   } else if (method == "setMinimumSize") {
     auto read_number = [](const flutter::EncodableMap& map,
                           const char* key) -> std::optional<double> {
@@ -419,10 +429,42 @@ bool FlutterWindow::ShouldHideOnClose() const {
   return close_to_tray_ && !explicit_quit_ && tray_manager_.IsAvailable();
 }
 
+void FlutterWindow::CancelPendingRevealFromTray() {
+  pending_reveal_on_first_frame_ = false;
+  if (HWND hwnd = GetHandle()) {
+    ::KillTimer(hwnd, kFirstFrameRevealTimerId);
+  }
+}
+
+void FlutterWindow::RevealWindowFromTrayNow() {
+  CancelPendingRevealFromTray();
+  window_controller_.RestoreAndShow();
+  if (restore_maximized_on_show_) {
+    restore_maximized_on_show_ = false;
+    window_controller_.Maximize();
+  }
+  // 窗口具备 WS_VISIBLE 后再恢复任务栏按钮，避免 Explorer 忽略隐藏窗口的 AddTab。
+  window_controller_.SetSkipTaskbar(false);
+  window_style_.Apply(window_controller_.GetWindow());
+  SetTrayHidden(false);
+}
+
+void FlutterWindow::CompletePendingRevealFromTray() {
+  if (!pending_reveal_on_first_frame_) {
+    return;
+  }
+  if (tray_hidden_ || explicit_quit_) {
+    CancelPendingRevealFromTray();
+    return;
+  }
+  RevealWindowFromTrayNow();
+}
+
 void FlutterWindow::HideToTray() {
   if (!tray_manager_.IsAvailable()) {
     return;
   }
+  CancelPendingRevealFromTray();
   if (window_controller_.IsFullScreen()) {
     restore_maximized_on_show_ = window_controller_.ExitFullScreenForHide();
   }
@@ -478,7 +520,11 @@ void FlutterWindow::RefreshTrayFromHeadless() {
 
 void FlutterWindow::PerformEngineUnload() {
   if (!engine_unloading_ || !CanUnloadEngineNow()) {
+    const bool was_unloading = engine_unloading_;
     engine_unloading_ = false;
+    if (was_unloading && !engine_unloaded_ && tray_channel_) {
+      tray_channel_->InvokeMethod("onEngineUnloadCancelled", nullptr);
+    }
     return;
   }
 
@@ -496,10 +542,19 @@ void FlutterWindow::PerformEngineUnload() {
                                    GetHandle());
   headless_bridge_.SetActive(true);
   RefreshTrayFromHeadless();
-  headless_bridge_.ReclaimMemory();
+  if (HWND hwnd = GetHandle()) {
+    ::SetTimer(hwnd, kHeadlessReclaimTimerId, kHeadlessReclaimDelayMs, nullptr);
+  }
+}
+
+void FlutterWindow::CancelPendingHeadlessReclaim() {
+  if (HWND hwnd = GetHandle()) {
+    ::KillTimer(hwnd, kHeadlessReclaimTimerId);
+  }
 }
 
 bool FlutterWindow::RebuildFlutterEngine() {
+  CancelPendingHeadlessReclaim();
   headless_bridge_.SetTrayCallback(nullptr, nullptr);
   headless_bridge_.SetActive(false);
 
@@ -546,12 +601,19 @@ bool FlutterWindow::RebuildFlutterEngine() {
   RegisterFileDropTarget(view);
 
   SetChildContent(view);
+  if (pending_reveal_on_first_frame_) {
+    flutter_controller_->engine()->SetNextFrameCallback([this]() {
+      this->CompletePendingRevealFromTray();
+    });
+  }
   flutter_controller_->ForceRedraw();
   engine_unloaded_ = false;
   return true;
 }
 
 void FlutterWindow::QuitFromHeadlessTray() {
+  CancelPendingHeadlessReclaim();
+  CancelPendingRevealFromTray();
   explicit_quit_ = true;
   engine_unloading_ = false;
   keyboard_hook_.Stop();
@@ -564,21 +626,33 @@ void FlutterWindow::QuitFromHeadlessTray() {
 }
 
 void FlutterWindow::ShowFromTray() {
+  CancelPendingHeadlessReclaim();
+  const bool cancelled_pending_unload = engine_unloading_ && !engine_unloaded_;
   engine_unloading_ = false;
+  if (cancelled_pending_unload && tray_channel_) {
+    tray_channel_->InvokeMethod("onEngineUnloadCancelled", nullptr);
+  }
   if (engine_unloaded_) {
+    pending_reveal_on_first_frame_ = true;
+    if (HWND hwnd = GetHandle()) {
+      ::SetTimer(hwnd, kFirstFrameRevealTimerId, kFirstFrameRevealFallbackMs,
+                 nullptr);
+    }
     if (!RebuildFlutterEngine()) {
+      CancelPendingRevealFromTray();
+      headless_bridge_.SetTrayCallback(&FlutterWindow::OnHeadlessTrayChanged,
+                                       GetHandle());
+      headless_bridge_.SetActive(true);
+      RefreshTrayFromHeadless();
       return;
     }
+    tray_hidden_ = false;
+    return;
   }
-  window_controller_.RestoreAndShow();
-  if (restore_maximized_on_show_) {
-    restore_maximized_on_show_ = false;
-    window_controller_.Maximize();
+  if (pending_reveal_on_first_frame_) {
+    return;
   }
-  // 窗口具备 WS_VISIBLE 后再恢复任务栏按钮，避免 Explorer 忽略隐藏窗口的 AddTab。
-  window_controller_.SetSkipTaskbar(false);
-  window_style_.Apply(window_controller_.GetWindow());
-  SetTrayHidden(false);
+  RevealWindowFromTrayNow();
 }
 
 void FlutterWindow::SetTrayHidden(bool hidden) {
@@ -755,7 +829,10 @@ void FlutterWindow::HandleTrayCall(
     ShowFromTray();
     result->Success(flutter::EncodableValue(true));
   } else if (method == "quit") {
+    CancelPendingHeadlessReclaim();
+    CancelPendingRevealFromTray();
     explicit_quit_ = true;
+    engine_unloading_ = false;
     tray_manager_.Destroy();
     result->Success(flutter::EncodableValue(true));
     if (HWND hwnd = GetHandle()) {
@@ -807,6 +884,17 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     PerformEngineUnload();
     return 0;
   }
+  if (message == WM_TIMER && wparam == kFirstFrameRevealTimerId) {
+    CompletePendingRevealFromTray();
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kHeadlessReclaimTimerId) {
+    CancelPendingHeadlessReclaim();
+    if (engine_unloaded_ && !explicit_quit_) {
+      headless_bridge_.ReclaimMemory();
+    }
+    return 0;
+  }
   if (message == kHeadlessTrayRefreshMessage) {
     if (engine_unloaded_ && !explicit_quit_) {
       RefreshTrayFromHeadless();
@@ -818,6 +906,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
   if (message == WM_ENDSESSION) {
     if (wparam != FALSE) {
+      CancelPendingHeadlessReclaim();
+      CancelPendingRevealFromTray();
       explicit_quit_ = true;
       engine_unloading_ = false;
       keyboard_hook_.Stop();

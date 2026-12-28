@@ -1,3 +1,5 @@
+import 'dart:io' show InternetAddress, InternetAddressType;
+
 import 'package:material_ui/material_ui.dart'
     hide
         ButtonStyle,
@@ -24,7 +26,7 @@ import '../../../widgets/prism.dart';
 import '../../../widgets/server_icon_picker.dart';
 import 'secrets_reset_dialog.dart';
 
-/// 添加服务器：只收 IP/域名与备注名；官方基础设施的最终边界由 Rust 决定。
+/// 添加服务器：支持域名、IP、方括号 IPv6 与服务器昵称。
 ///
 /// 校验失败时错误写在地址字段下方，不弹第二个对话框——用户正在这一行输入。
 Future<ServerProfileView?> showAddServerDialog(
@@ -647,7 +649,7 @@ String _hostOf(String address) {
   return host.isEmpty ? address : host;
 }
 
-/// UI 只负责挡住裸昵称和明显错误的格式；官方域名由 Rust 的最终出口拒绝。
+/// 校验地址格式：允许 IPv4、方括号 IPv6、域名、`localhost` 与服务器裸昵称，拒绝协议前缀或非法字符。
 bool _isAddressAllowed(String raw) {
   final address = raw.trim();
   if (address.isEmpty ||
@@ -685,15 +687,15 @@ bool _validHost(String host) {
   if (host.toLowerCase() == 'localhost' || _isIpv4(host)) {
     return true;
   }
-  if (!host.contains('.')) {
+  final normalized = host.endsWith('.')
+      ? host.substring(0, host.length - 1)
+      : host;
+  if (normalized.isEmpty) {
     return false;
   }
-  final labels =
-      (host.endsWith('.') ? host.substring(0, host.length - 1) : host).split(
-        '.',
-      );
-  if (labels.length < 2) {
-    return false;
+  final labels = normalized.split('.');
+  if (labels.length == 1) {
+    return !RegExp(r'[\x00-\x1F\x7F/?#@\[\]\\]').hasMatch(normalized);
   }
   return labels.every(
     (label) =>
@@ -719,11 +721,11 @@ bool _isIpv4(String host) {
 }
 
 bool _isIpv6(String host) {
-  try {
-    return Uri.parse('http://[$host]').host == host;
-  } on FormatException {
+  if (host.contains('%')) {
     return false;
   }
+  final parsed = InternetAddress.tryParse(host);
+  return parsed != null && parsed.type == InternetAddressType.IPv6;
 }
 
 bool _validPort(String raw) {

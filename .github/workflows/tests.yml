@@ -11,6 +11,8 @@ jobs:
   rust-test:
     name: Rust tests
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     defaults:
       run:
         working-directory: plugins/flspeak_ffi/rust
@@ -21,8 +23,8 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: plugins/flspeak_ffi/rust
-          cache-directories: .dart_tool/hooks_runner
+          key: rust-test-v2
+          workspaces: .
           save-if: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Install audio build dependencies

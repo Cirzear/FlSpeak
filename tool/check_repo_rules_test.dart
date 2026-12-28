@@ -130,22 +130,6 @@ mod tests {
         equals({(10, 'rust-no-unwrap'), (11, 'rust-ffi-no-tsclient')}),
       );
     });
-
-    test('handles Rust raw strings ending in backslash and char literals', () {
-      const source = r'''
-const RAW: &str = r#"\""#;
-const QUOTE_CHAR: char = '"';
-const BAD: &str = r#"voice.teamspeak.com"#;
-''';
-      final violations = scanForbiddenHostLiteralsInSource(
-        'core/session/src/demo.rs',
-        source,
-        isDart: false,
-      );
-      expect(violations.length, 1);
-      expect(violations.single.rule, 'forbidden-hosts-single-source');
-      expect(violations.single.line, 3);
-    });
   });
 
   group('scanTestFile', () {
@@ -485,10 +469,6 @@ core/session/src/lib.rs:99
         'use tsclient_rs::Client;\nfn f() { Some(1).unwrap(); }\n',
       );
       write(
-        'core/session/src/demo.rs',
-        'const H: &str = "voice.teamspeak.com";\n',
-      );
-      write(
         'macos/Runner/Release.entitlements',
         '<dict><key>com.apple.security.temporary-exception.sbpl</key></dict>',
       );
@@ -533,7 +513,6 @@ core/session/src/lib.rs:99
       expect(rules, contains('rust-logging-lossy'));
       expect(rules, contains('rust-ffi-no-tsclient'));
       expect(rules, contains('rust-no-unwrap'));
-      expect(rules, contains('forbidden-hosts-single-source'));
       expect(rules, contains('macos-sandbox-entitlements'));
       expect(rules, contains('macos-no-global-monitor'));
       expect(rules, contains('android-permissions-minimal'));
@@ -597,13 +576,16 @@ core/session/src/lib.rs:99
       );
       final lockViolations = checkAppVersionConsistency(tmp);
       expect(lockViolations, hasLength(2));
-      expect(lockViolations.map((v) => v.path), containsAll(['Cargo.lock', 'pubspec.lock']));
-      expect(lockViolations.map((v) => v.rule), everyElement('app-version-sync'));
-
-      write(
-        'Cargo.lock',
-        '[[package]]\nname = "proto"\nversion = "0.2.0"\n',
+      expect(
+        lockViolations.map((v) => v.path),
+        containsAll(['Cargo.lock', 'pubspec.lock']),
       );
+      expect(
+        lockViolations.map((v) => v.rule),
+        everyElement('app-version-sync'),
+      );
+
+      write('Cargo.lock', '[[package]]\nname = "proto"\nversion = "0.2.0"\n');
       write(
         'pubspec.lock',
         'packages:\n  flspeak_ffi:\n    description:\n      path: "plugins/flspeak_ffi"\n    source: path\n    version: "0.2.0"\n',
@@ -615,6 +597,85 @@ core/session/src/lib.rs:99
       final tagViolations = checkAppVersionConsistency(tmp);
       expect(tagViolations, hasLength(1));
       expect(tagViolations.single.rule, 'readme-download-version-sync');
+    });
+
+    test('checkTsclientDepAlignment flags alignable direct mismatches and ignores transitive-forced versions', () {
+      final tmp = Directory.systemTemp.createTempSync('flspeak_ts_dep_test_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+
+      void write(String rel, String content) {
+        final f = File(p.join(tmp.path, rel));
+        f.parent.createSync(recursive: true);
+        f.writeAsStringSync(content);
+      }
+
+      write(
+        'Cargo.toml',
+        '[workspace]\nmembers = ["core/session"]\n[workspace.package]\nversion = "0.2.0"\nedition = "2024"\n',
+      );
+      write(
+        'core/session/Cargo.toml',
+        '[package]\nname = "session"\nversion.workspace = true\n',
+      );
+      write('Cargo.lock', '''
+[[package]]
+name = "session"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.0",
+ "rand 0.10.0",
+ "serde",
+]
+
+[[package]]
+name = "tsclient-rs"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "base64 0.22.0",
+ "rand 0.8.0",
+ "serde",
+]
+
+[[package]]
+name = "hickory-resolver"
+version = "0.26.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "rand 0.10.0",
+]
+
+[[package]]
+name = "base64"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "base64"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "rand"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "rand"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "serde"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+''');
+
+      final violations = checkTsclientDepAlignment(tmp);
+      expect(violations, hasLength(1));
+      expect(violations.single.rule, 'rust-tsclient-dep-align');
+      expect(violations.single.detail, contains('base64 0.23.0'));
+      expect(violations.single.detail, contains('0.22.0'));
     });
 
     test('handles multi-backtick inline markdown code spans without false link errors', () {

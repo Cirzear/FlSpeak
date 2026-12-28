@@ -72,6 +72,7 @@ class FlutterWindow : public Win32Window {
   flspeak::HeadlessBridge headless_bridge_;
   bool engine_unloaded_ = false;
   bool engine_unloading_ = false;
+  bool pending_reveal_on_first_frame_ = false;
 
   bool CreateFlutterControllerAndPlugins();
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
@@ -110,6 +111,10 @@ class FlutterWindow : public Win32Window {
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
   bool ShouldHideOnClose() const;
+  void CancelPendingHeadlessReclaim();
+  void CancelPendingRevealFromTray();
+  void RevealWindowFromTrayNow();
+  void CompletePendingRevealFromTray();
   void HideToTray();
   void ShowFromTray();
   void SetTrayHidden(bool hidden);

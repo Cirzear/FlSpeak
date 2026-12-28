@@ -46,8 +46,8 @@ class _KeywordStrip extends StatelessWidget {
 const _maxBarButtons = 3;
 const _maxGroupedActions = 2;
 
-Widget _presentAction(Widget action, {required bool gap}) =>
-    gap ? action : BarItemPresence(child: action);
+Widget _presentAction(Widget action, {Key? key, required bool gap}) =>
+    gap ? action : BarItemPresence(key: key, child: action);
 
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled: !data.isLoading && data.onPressed != null,

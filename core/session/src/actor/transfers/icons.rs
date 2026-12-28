@@ -357,15 +357,7 @@ impl Actor {
         let tcp_host = if use_s3 {
             None
         } else {
-            let host = (|| {
-                let target = self
-                    .transfer_target
-                    .as_ref()
-                    .ok_or(SessionError::NotConnected)?;
-                proto::check_transfer_host(target, &target.host)?;
-                Ok::<_, SessionError>(target.host.clone())
-            })();
-            match host {
+            match self.verified_tcp_transfer_host(&client) {
                 Ok(host) => Some(host),
                 Err(error) => {
                     let _ = pending.reply.send(Err(ImageFetchError::Permanent(error)));
@@ -472,7 +464,7 @@ impl Actor {
                             seek_position: 0,
                             transfer: tsclient_rs::S3TransferOptions {
                                 http_client: Some(crate::downloads::s3_http_client()),
-                                // URL 已由 validate_s3_presigned_url 校验证书协议与官方主机边界，允许自托管 HTTP S3。
+                                // URL 已由 validate_s3_presigned_url 校验协议与非空主机，允许局域网或自建 HTTP S3。
                                 allow_insecure_http: Some(true),
                                 signal: Some(abort.clone()),
                                 on_progress: None,

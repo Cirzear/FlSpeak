@@ -8,7 +8,7 @@ repository.workspace = true
 
 [lib]
 name = "flspeak_ffi"
-crate-type = ["cdylib", "staticlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"

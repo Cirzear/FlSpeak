@@ -1862,15 +1862,7 @@ fn s3_presigned_url_validation_and_error_classification() {
     assert!(validate_s3_presigned_url("http://127.0.0.1:9000/bucket/icon_1").is_ok());
     assert!(validate_s3_presigned_url("file:///etc/passwd").is_err());
     assert!(validate_s3_presigned_url("ftp://s3.example.com/file").is_err());
-
-    let forbidden_url = format!(
-        "https://files.{}/bucket/object",
-        proto::FORBIDDEN_HOST_SUFFIXES[0]
-    );
-    assert!(matches!(
-        validate_s3_presigned_url(&forbidden_url),
-        Err(SessionError::Connect(ConnectError::Blocked { .. }))
-    ));
+    assert!(validate_s3_presigned_url("https://./bucket/object").is_err());
 
     let s3_404 = tsclient_rs::Error::S3Transfer(tsclient_rs::S3TransferError::new(
         tsclient_rs::S3TransferStage::Download,

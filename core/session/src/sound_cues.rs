@@ -1,6 +1,6 @@
 //! Built-in and user-imported local sound cue cache and atomic file store.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -34,11 +34,17 @@ pub fn is_safe_cue_filename(name: &str) -> bool {
     matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none()
 }
 
-/// In-memory decoded PCM cache for built-in and custom sound cues.
+/// Compact compressed built-in sound cues plus an on-demand decoded PCM cache.
+///
+/// Built-in Ogg Opus payloads (~75 KiB total) stay resident across `DeepSleep`,
+/// while decoded stereo `f32` PCM (~3 MiB for all 13 built-ins, up to ~25 MiB for
+/// custom cues) is materialized lazily on playback and evicted on `DeepSleep` or
+/// when sound cues are disabled.
 #[derive(Default)]
 pub struct SoundCueStore {
-    builtins: HashMap<SoundCueKind, Arc<[f32]>>,
-    custom: HashMap<SoundCueKind, Arc<[f32]>>,
+    builtin_bytes: HashMap<SoundCueKind, Arc<[u8]>>,
+    decoded: HashMap<SoundCueKind, Arc<[f32]>>,
+    source_generations: HashMap<SoundCueKind, u64>,
 }
 
 impl SoundCueStore {
@@ -46,23 +52,53 @@ impl SoundCueStore {
         Self::default()
     }
 
-    pub fn set_builtin(&mut self, kind: SoundCueKind, samples: Arc<[f32]>) {
-        self.builtins.insert(kind, samples);
+    pub fn set_builtin_bytes(&mut self, kind: SoundCueKind, bytes: Arc<[u8]>) {
+        self.builtin_bytes.insert(kind, bytes);
+        self.invalidate_source(kind);
     }
 
-    pub fn set_custom(&mut self, kind: SoundCueKind, samples: Arc<[f32]>) {
-        self.custom.insert(kind, samples);
+    pub fn builtin_bytes(&self, kind: SoundCueKind) -> Option<Arc<[u8]>> {
+        self.builtin_bytes.get(&kind).cloned()
     }
 
-    pub fn remove_custom(&mut self, kind: SoundCueKind) {
-        self.custom.remove(&kind);
+    pub fn get_cached(&self, kind: SoundCueKind) -> Option<Arc<[f32]>> {
+        self.decoded.get(&kind).cloned()
     }
 
-    pub fn resolve(&self, kind: SoundCueKind) -> Option<Arc<[f32]>> {
-        self.custom
-            .get(&kind)
-            .or_else(|| self.builtins.get(&kind))
-            .cloned()
+    pub fn put_cached(&mut self, kind: SoundCueKind, samples: Arc<[f32]>) {
+        self.decoded.insert(kind, samples);
+    }
+
+    pub fn invalidate_source(&mut self, kind: SoundCueKind) {
+        self.decoded.remove(&kind);
+        let generation = self.source_generations.entry(kind).or_insert(0);
+        *generation = generation.wrapping_add(1);
+    }
+
+    pub fn invalidate_all_sources(&mut self) {
+        for kind in SoundCueKind::ALL {
+            self.invalidate_source(kind);
+        }
+        self.decoded.shrink_to_fit();
+    }
+
+    pub fn source_generation(&self, kind: SoundCueKind) -> u64 {
+        self.source_generations.get(&kind).copied().unwrap_or(0)
+    }
+
+    pub fn clear_decoded_cache(&mut self) {
+        self.decoded.clear();
+        self.decoded.shrink_to_fit();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn decoded_cache_len(&self) -> usize {
+        self.decoded.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn builtin_bytes_len(&self) -> usize {
+        self.builtin_bytes.len()
     }
 }
 
@@ -86,29 +122,77 @@ fn safe_extension(path: &Path) -> String {
         .unwrap_or_else(|| "cue".to_string())
 }
 
-/// Decodes built-in cue bytes off the actor thread.
-pub(crate) fn decode_builtin_cues_blocking(
-    assets: Vec<(String, Vec<u8>)>,
-) -> Vec<(SoundCueKind, Arc<[f32]>)> {
-    let mut decoded = Vec::with_capacity(assets.len());
-    for (cue_id, bytes) in assets {
-        let Some(kind) = SoundCueKind::from_id(&cue_id) else {
-            tracing::warn!(target: "session", cue_id = %cue_id, "ignoring unknown built-in sound cue id");
-            continue;
-        };
-        match decode_cue_bytes(&bytes, Some("ogg")) {
-            Ok(pcm) => decoded.push((kind, Arc::from(pcm))),
-            Err(err) => {
+/// Decodes a single cue on demand, preferring any persisted custom file and falling back to built-in bytes.
+pub(crate) fn decode_cue_for_play_blocking(
+    store_path: &Path,
+    kind: SoundCueKind,
+    custom_filename: Option<&str>,
+    builtin_bytes: Option<&[u8]>,
+) -> Option<Arc<[f32]>> {
+    if let Some(filename) = custom_filename
+        && !store_path.as_os_str().is_empty()
+        && is_safe_cue_filename(filename)
+    {
+        let path = sound_cues_dir(store_path).join(filename);
+        match std::fs::metadata(&path) {
+            Ok(meta) if meta.is_file() && meta.len() <= MAX_CUE_FILE_BYTES as u64 => {
+                match std::fs::read(&path) {
+                    Ok(bytes) => {
+                        let ext = path.extension().and_then(|e| e.to_str());
+                        match decode_cue_bytes(&bytes, ext) {
+                            Ok(pcm) => return Some(Arc::from(pcm)),
+                            Err(err) => {
+                                tracing::warn!(
+                                    target: "session",
+                                    cue_id = kind.id(),
+                                    max_secs = MAX_CUE_DURATION_SECS,
+                                    error = %err,
+                                    "failed to decode persisted custom sound cue, falling back to built-in"
+                                );
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        tracing::warn!(
+                            target: "session",
+                            cue_id = kind.id(),
+                            error = %err,
+                            "failed to read persisted custom sound cue, falling back to built-in"
+                        );
+                    }
+                }
+            }
+            Ok(_) => {
                 tracing::warn!(
                     target: "session",
-                    cue_id = %cue_id,
-                    error = %err,
-                    "failed to decode built-in sound cue"
+                    cue_id = kind.id(),
+                    max_bytes = MAX_CUE_FILE_BYTES,
+                    "persisted custom sound cue file exceeds size limit, falling back to built-in"
+                );
+            }
+            Err(_) => {
+                tracing::warn!(
+                    target: "session",
+                    cue_id = kind.id(),
+                    "persisted custom sound cue file is missing, falling back to built-in"
                 );
             }
         }
     }
-    decoded
+
+    let bytes = builtin_bytes?;
+    match decode_cue_bytes(bytes, Some("ogg")) {
+        Ok(pcm) => Some(Arc::from(pcm)),
+        Err(err) => {
+            tracing::warn!(
+                target: "session",
+                cue_id = kind.id(),
+                error = %err,
+                "failed to decode built-in sound cue"
+            );
+            None
+        }
+    }
 }
 
 /// Validates, decodes, and atomically copies a custom sound cue file into the app store.
@@ -183,54 +267,6 @@ pub fn remove_custom_cue_file(store_path: &Path, filename: &str) -> Result<(), S
             "failed to remove custom sound cue: {err}"
         ))),
     }
-}
-
-/// Loads persisted custom cues on startup, skipping corrupt or missing entries cleanly.
-pub(crate) fn load_custom_cues_blocking(
-    store_path: &Path,
-    custom_files: &BTreeMap<String, String>,
-) -> Vec<(SoundCueKind, Arc<[f32]>)> {
-    let dir = sound_cues_dir(store_path);
-    let mut loaded = Vec::new();
-    for (cue_id, filename) in custom_files {
-        let Some(kind) = SoundCueKind::from_id(cue_id) else {
-            continue;
-        };
-        if !is_safe_cue_filename(filename) {
-            continue;
-        }
-        let path = dir.join(filename);
-        let Ok(meta) = std::fs::metadata(&path) else {
-            tracing::warn!(target: "session", cue_id = %cue_id, "persisted custom sound cue file is missing");
-            continue;
-        };
-        if !meta.is_file() || meta.len() > MAX_CUE_FILE_BYTES as u64 {
-            tracing::warn!(
-                target: "session",
-                cue_id = %cue_id,
-                max_bytes = MAX_CUE_FILE_BYTES,
-                "persisted custom sound cue file exceeds size limit"
-            );
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(&path) else {
-            continue;
-        };
-        let ext = path.extension().and_then(|e| e.to_str());
-        match decode_cue_bytes(&bytes, ext) {
-            Ok(pcm) => loaded.push((kind, Arc::from(pcm))),
-            Err(err) => {
-                tracing::warn!(
-                    target: "session",
-                    cue_id = %cue_id,
-                    max_secs = MAX_CUE_DURATION_SECS,
-                    error = %err,
-                    "failed to load persisted custom sound cue"
-                );
-            }
-        }
-    }
-    loaded
 }
 
 #[cfg(test)]
@@ -313,6 +349,50 @@ mod tests {
         assert!(remove_custom_cue_file(&store_path, "../escape.ogg").is_err());
         remove_custom_cue_file(&store_path, "poke.ogg").expect("remove custom");
         assert!(!sound_cues_dir(&store_path).join("poke.ogg").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lazy_cue_store_keeps_compressed_bytes_evicts_pcm_and_falls_back_on_missing_custom() {
+        let dir = std::env::temp_dir().join(format!(
+            "flspeak-sound-cue-lazy-{:x}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let store_path = dir.join("preferences.json");
+        let builtin_ogg = std::fs::read(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join("..")
+                .join("assets")
+                .join("sounds")
+                .join("poke.ogg"),
+        )
+        .expect("read built-in poke.ogg");
+
+        let mut store = SoundCueStore::new();
+        let initial_gen = store.source_generation(SoundCueKind::Poke);
+        store.set_builtin_bytes(SoundCueKind::Poke, Arc::from(builtin_ogg.clone()));
+        assert_eq!(store.builtin_bytes_len(), 1);
+        assert_eq!(store.decoded_cache_len(), 0);
+        assert_ne!(store.source_generation(SoundCueKind::Poke), initial_gen);
+
+        // Missing persisted custom cue falls back to built-in compressed bytes.
+        let decoded = decode_cue_for_play_blocking(
+            &store_path,
+            SoundCueKind::Poke,
+            Some("missing.ogg"),
+            store.builtin_bytes(SoundCueKind::Poke).as_deref(),
+        )
+        .expect("decode fallback built-in");
+        assert!(!decoded.is_empty());
+
+        store.put_cached(SoundCueKind::Poke, Arc::clone(&decoded));
+        assert_eq!(store.decoded_cache_len(), 1);
+        store.clear_decoded_cache();
+        assert_eq!(store.decoded_cache_len(), 0);
+        assert_eq!(store.builtin_bytes_len(), 1);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -51,6 +51,31 @@ impl SettingsManager {
         Self::listeners().write().retain(|listener| listener(audio));
     }
 
+    fn paths_match(a: &Path, b: &Path) -> bool {
+        if a == b {
+            return true;
+        }
+        match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+            (Ok(ca), Ok(cb)) => ca == cb,
+            _ => false,
+        }
+    }
+
+    /// 若全局设置单例已指向同一配置文件路径，直接复用内存实例（零磁盘与钥匙串 IO）；
+    /// 否则执行完整初始化（首次启动或切换路径）。
+    pub fn ensure_initialized(path: PathBuf) -> Result<&'static Self, String> {
+        if let Some(existing) = SETTINGS_MANAGER.get() {
+            let same_path = {
+                let current = existing.path.read();
+                Self::paths_match(&current, &path)
+            };
+            if same_path {
+                return Ok(existing);
+            }
+        }
+        Self::init(path)
+    }
+
     /// 初始化或重置全局设置单例（幂等设计，兼容 Flutter Hot Restart）。
     ///
     /// 若单例已存在，将重新读取 `path` 处的配置文件与受保护凭据库并更新内存缓存，返回已有的单例。
@@ -449,7 +474,7 @@ impl SettingsManager {
         path: &Path,
         mut secret_store: SecretStore,
     ) -> Result<(AppSettings, SecretStore), String> {
-        let (mut settings, _file_existed) = Self::parse_settings_file(path)?;
+        let (mut settings, needs_save) = Self::parse_settings_file(path)?;
         let legacy_secrets = extract_secrets_map(&settings.network.servers);
 
         if !legacy_secrets.is_empty() {
@@ -476,7 +501,7 @@ impl SettingsManager {
                     );
                 }
             }
-        } else {
+        } else if needs_save {
             Self::save_atomic(path, &settings)?;
         }
 
@@ -492,10 +517,13 @@ impl SettingsManager {
         Ok((settings, secret_store))
     }
 
-    /// 仅解析并规范化 `preferences.json`（不落盘），供 `load_with_secrets` 编排安全迁移顺序。
+    /// 仅解析并规范化 `preferences.json`（不落盘），返回 `(settings, needs_save)`。
+    ///
+    /// 仅当文件不存在、发生旧版/Schema 迁移、反序列化回退或规范化改写字段时 `needs_save` 为 `true`，
+    /// 避免常规启动与重建重复触发无意义写盘与 `fsync`。
     fn parse_settings_file(path: &Path) -> Result<(AppSettings, bool), String> {
         if !path.exists() {
-            return Ok((AppSettings::default(), false));
+            return Ok((AppSettings::default(), true));
         }
 
         let raw = std::fs::read_to_string(path).map_err(|e| {
@@ -533,6 +561,7 @@ impl SettingsManager {
                 "legacy flat settings file migrated to the nested schema"
             );
         }
+        let mut deserialization_fallback = false;
         let mut settings: AppSettings = if is_legacy {
             let mut migrated = AppSettings::default();
             if let Some(serde_json::Value::Array(servers)) = parsed.get("servers") {
@@ -594,6 +623,7 @@ impl SettingsManager {
             migrated
         } else {
             serde_json::from_value(parsed).unwrap_or_else(|err| {
+                deserialization_fallback = true;
                 tracing::warn!(
                     target: "session",
                     error = %err,
@@ -604,13 +634,15 @@ impl SettingsManager {
             })
         };
 
+        let mut dirty = is_legacy || deserialization_fallback;
+
         // 规范化 UI 与音频设置（例如空昵称自动回退为默认昵称，对齐热键与遗留 pttHotkey，清洗设备增益表与成员音频/提示音配置）
-        settings.ui.normalize_nickname();
-        settings.ui.normalize_hotkeys();
-        settings.ui.normalize_collapsed_channels();
-        settings.audio.normalize_mic_gains();
-        settings.audio.normalize_member_audio();
-        settings.audio.normalize_sound_cues();
+        dirty |= settings.ui.normalize_nickname();
+        dirty |= settings.ui.normalize_hotkeys();
+        dirty |= settings.ui.normalize_collapsed_channels();
+        dirty |= settings.audio.normalize_mic_gains();
+        dirty |= settings.audio.normalize_member_audio();
+        dirty |= settings.audio.normalize_sound_cues();
 
         // 统一保持最新的 schema 版本并迁移存量配置
         if settings.schema_version < 5 {
@@ -620,12 +652,14 @@ impl SettingsManager {
                 }
             }
             settings.schema_version = 5;
+            dirty = true;
         }
         if settings.schema_version < 6 {
             settings.schema_version = 6;
+            dirty = true;
         }
 
-        Ok((settings, true))
+        Ok((settings, dirty))
     }
 
     /// 从磁盘读取设置；若为旧版平铺格式或缺少字段，自动迁移并原子写回。
@@ -1722,6 +1756,132 @@ mod tests {
         assert!(after_reset.mode_explicit);
         assert!(after_reset.cloud_cdk.is_none());
         assert!(after_reset.http_put_token.is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn ensure_initialized_reuses_same_path_without_reloading_or_notifying_audio_listeners() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        let _guard = TEST_SETTINGS_LOCK.lock().await;
+        let dir1 = std::env::temp_dir().join(format!(
+            "flspeak-settings-ensure-1-{:x}",
+            rand::random::<u64>()
+        ));
+        let dir2 = std::env::temp_dir().join(format!(
+            "flspeak-settings-ensure-2-{:x}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir1).unwrap();
+        std::fs::create_dir_all(&dir2).unwrap();
+        let path1 = dir1.join("preferences.json");
+        let path2 = dir2.join("preferences.json");
+
+        let mut initial = AppSettings::default();
+        initial.ui.nickname = "BeforeReopen".into();
+        SettingsManager::save_atomic(&path1, &initial).unwrap();
+
+        let mut other = AppSettings::default();
+        other.ui.nickname = "OtherPath".into();
+        SettingsManager::save_atomic(&path2, &other).unwrap();
+
+        SettingsManager::init(path1.clone()).unwrap();
+        assert_eq!(SettingsManager::get().unwrap().ui.nickname, "BeforeReopen");
+
+        let active = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        {
+            let active_cb = Arc::clone(&active);
+            let calls_cb = Arc::clone(&calls);
+            SettingsManager::subscribe_audio(move |_| {
+                if !active_cb.load(Ordering::Relaxed) {
+                    return false;
+                }
+                calls_cb.fetch_add(1, Ordering::SeqCst);
+                true
+            });
+        }
+
+        // Overwrite disk file while singleton already points to path1:
+        // ensure_initialized(path1) must take the in-memory fast path with zero reload or listener firing.
+        let mut modified = AppSettings::default();
+        modified.ui.nickname = "DiskModified".into();
+        SettingsManager::save_atomic(&path1, &modified).unwrap();
+
+        SettingsManager::ensure_initialized(path1.clone()).unwrap();
+        assert_eq!(SettingsManager::get().unwrap().ui.nickname, "BeforeReopen");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // Switching to a different path must reload and notify audio listeners.
+        SettingsManager::ensure_initialized(path2.clone()).unwrap();
+        assert_eq!(SettingsManager::get().unwrap().ui.nickname, "OtherPath");
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        active.store(false, Ordering::Relaxed);
+        let _ = std::fs::remove_dir_all(&dir1);
+        let _ = std::fs::remove_dir_all(&dir2);
+    }
+
+    #[test]
+    fn parse_settings_file_skips_rewrite_when_already_normalized() {
+        let dir = std::env::temp_dir().join(format!(
+            "flspeak-settings-nosave-{:x}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("preferences.json");
+
+        // Missing file requires initial save.
+        let (_, missing_needs_save) = SettingsManager::parse_settings_file(&path).unwrap();
+        assert!(missing_needs_save);
+
+        // File written by save_atomic with latest schema needs no rewrite.
+        let mut normalized = AppSettings::default();
+        normalized.ui.nickname = "CleanUser".into();
+        SettingsManager::save_atomic(&path, &normalized).unwrap();
+        let (parsed, clean_needs_save) = SettingsManager::parse_settings_file(&path).unwrap();
+        assert_eq!(parsed.ui.nickname, "CleanUser");
+        assert!(!clean_needs_save);
+
+        // Legacy v4 schema triggers migration write.
+        let v4_json = r#"{
+            "schemaVersion": 4,
+            "network": { "servers": [] },
+            "audio": { "vadThreshold": 0.015, "vadHangoverFrames": 15, "pttMode": false, "inputDeviceId": null, "outputDeviceId": null },
+            "ui": { "nickname": "LegacyV4" }
+        }"#;
+        std::fs::write(&path, v4_json).unwrap();
+        let (migrated, v4_needs_save) = SettingsManager::parse_settings_file(&path).unwrap();
+        assert_eq!(migrated.schema_version, 6);
+        assert!(v4_needs_save);
+
+        // Latest v6 file with unknown field and clean values needs no rewrite.
+        let clean_v6_extra = r#"{
+            "schemaVersion": 6,
+            "futureFlag": true,
+            "network": { "servers": [] },
+            "audio": { "vadThreshold": 0.015, "vadHangoverFrames": 15, "pttMode": false, "inputDeviceId": null, "outputDeviceId": null },
+            "ui": { "nickname": "ExtraFieldUser" }
+        }"#;
+        std::fs::write(&path, clean_v6_extra).unwrap();
+        let (parsed_extra, extra_needs_save) = SettingsManager::parse_settings_file(&path).unwrap();
+        assert_eq!(parsed_extra.ui.nickname, "ExtraFieldUser");
+        assert!(!extra_needs_save);
+
+        // Latest v6 file requiring normalization (trimmed nickname / clamped mic gain) marks dirty.
+        let dirty_v6 = r#"{
+            "schemaVersion": 6,
+            "network": { "servers": [] },
+            "audio": { "micGains": [{ "key": "mic-1", "gainDb": 99 }] },
+            "ui": { "nickname": "  PaddedUser  " }
+        }"#;
+        std::fs::write(&path, dirty_v6).unwrap();
+        let (parsed_dirty, dirty_needs_save) = SettingsManager::parse_settings_file(&path).unwrap();
+        assert_eq!(parsed_dirty.ui.nickname, "PaddedUser");
+        assert_eq!(parsed_dirty.audio.mic_gain_for("mic-1"), 20);
+        assert!(dirty_needs_save);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

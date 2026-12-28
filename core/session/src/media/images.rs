@@ -44,8 +44,6 @@ const REMOTE_IMAGE_CACHE: FlatCacheSpec = FlatCacheSpec {
 pub enum ImageError {
     #[error("invalid image URL: {0}")]
     InvalidUrl(String),
-    #[error("image URL points to a disallowed host: {0}")]
-    BlockedHost(String),
     #[error("image address is not allowed: {0}")]
     BlockedAddress(String),
     #[error("image request failed: {0}")]
@@ -92,7 +90,6 @@ impl AutoLoadPolicy {
 fn clone_image_error(err: &ImageError) -> ImageError {
     match err {
         ImageError::InvalidUrl(msg) => ImageError::InvalidUrl(msg.clone()),
-        ImageError::BlockedHost(msg) => ImageError::BlockedHost(msg.clone()),
         ImageError::BlockedAddress(msg) => ImageError::BlockedAddress(msg.clone()),
         ImageError::Request(msg) => ImageError::Request(msg.clone()),
         ImageError::UnsupportedContent(msg) => ImageError::UnsupportedContent(msg.clone()),
@@ -312,9 +309,23 @@ fn negative_cache_remove(loader: &RemoteImageLoader, key: &str) {
     loader.negative_cache.lock().remove(key);
 }
 
+static REMOTE_IMAGE_LOADER: OnceLock<RemoteImageLoader> = OnceLock::new();
+
 fn remote_loader() -> &'static RemoteImageLoader {
-    static LOADER: OnceLock<RemoteImageLoader> = OnceLock::new();
-    LOADER.get_or_init(RemoteImageLoader::new)
+    REMOTE_IMAGE_LOADER.get_or_init(RemoteImageLoader::new)
+}
+
+/// 深休眠时清理已过期第三方图片负缓存并归还空闲容量，不触发懒加载后台线程初始化。
+pub(crate) fn shrink_idle_on_deep_sleep() {
+    let Some(loader) = REMOTE_IMAGE_LOADER.get() else {
+        return;
+    };
+    let now = Instant::now();
+    let mut guard = loader.negative_cache.lock();
+    guard.retain(|_, (expires_at, _)| now < *expires_at);
+    if guard.is_empty() {
+        guard.shrink_to_fit();
+    }
 }
 
 fn cache_file_name(canonical_url: &str) -> String {
@@ -565,7 +576,6 @@ fn log_fetch_failure(raw_url: &str, error: &ImageError) {
         return;
     }
     let (domain, reason) = match error {
-        ImageError::BlockedHost(host) => (host.clone(), "blocked_host"),
         ImageError::BlockedAddress(address) => (address.clone(), "blocked_address"),
         other => {
             let domain = Url::parse(raw_url.trim())
@@ -579,7 +589,7 @@ fn log_fetch_failure(raw_url: &str, error: &ImageError) {
                 ImageError::TooLarge => "too_large",
                 ImageError::TooManyRedirects => "too_many_redirects",
                 ImageError::ConfirmationRequired => return,
-                ImageError::BlockedHost(_) | ImageError::BlockedAddress(_) => "blocked",
+                ImageError::BlockedAddress(_) => "blocked",
             };
             (domain, reason)
         }
@@ -762,9 +772,6 @@ fn validate_url(raw: &str) -> Result<Url, ImageError> {
     if server::normalize_host(host).is_empty() {
         return Err(ImageError::InvalidUrl("hostname is missing".into()));
     }
-    if proto::forbidden_host(host).is_some() {
-        return Err(ImageError::BlockedHost(host.to_string()));
-    }
     if is_forbidden_local_host(host) {
         return Err(ImageError::BlockedAddress(host.to_string()));
     }
@@ -927,22 +934,6 @@ mod tests {
             validate_url("https://user:pass@example.com/a.png"),
             Err(ImageError::InvalidUrl(_))
         ));
-    }
-
-    #[test]
-    fn rejects_forbidden_hosts() {
-        let host = proto::FORBIDDEN_HOST_SUFFIXES[0];
-        for url in [
-            format!("https://{host}/a.png"),
-            format!("https://{host}./a.png"),
-            format!("https://{host}../a.png"),
-            format!("https://cdn.{host}./a.png"),
-        ] {
-            assert!(
-                matches!(validate_url(&url), Err(ImageError::BlockedHost(_))),
-                "{url}"
-            );
-        }
     }
 
     #[test]

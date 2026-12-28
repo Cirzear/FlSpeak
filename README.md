@@ -46,9 +46,9 @@ Powered by [tsclient-rs](https://github.com/Dr1mH4X/tsclient-rs) · UI by [prism
 
 | Platform | Download |
 | :--- | :--- |
-| **Windows (x86_64 Setup)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-windows-amd64-setup.exe) |
-| **macOS (Apple Silicon)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-macos-arm64.dmg) |
-| **Android (ARM64-v8a)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.0/flspeak-0.2.0-android-arm64-v8a.apk) |
+| **Windows (x86_64 Setup)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-windows-amd64-setup.exe) |
+| **macOS (Apple Silicon)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-macos-arm64.dmg) |
+| **Android (ARM64-v8a)** | [Download](https://github.com/Dr1mH4X/FlSpeak/releases/download/v0.2.7/flspeak-0.2.7-android-arm64-v8a.apk) |
 
 For other platforms, see [GitHub Releases](https://github.com/Dr1mH4X/FlSpeak/releases/latest).
 
@@ -64,4 +64,4 @@ Everything starts somewhere—why not right here. See [CONTRIBUTING.md](CONTRIBU
 
 This project is licensed under the **AGPL-3.0-only** license. See [LICENSE](LICENSE) for details.
 
-> FlSpeak is an unofficial third-party client and is not affiliated with, endorsed by, or associated with TeamSpeak Systems GmbH. "TeamSpeak" is a registered trademark of its respective owner.
+> FlSpeak is an independent, unofficial open-source client and is not affiliated with, endorsed by, or associated with TeamSpeak Systems GmbH. It does not integrate myTeamSpeak accounts or cloud services. "TeamSpeak" is a registered trademark of its respective owner.

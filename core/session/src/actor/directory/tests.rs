@@ -38,7 +38,7 @@ fn directory_snapshot_merges_channels_codecs_and_skips_unchanged_diff() {
         None,
         Instant::now(),
     );
-    actor.directory.last_snapshot = Some((
+    actor.directory.set_snapshot_for_test(
         vec![
             ChannelView {
                 icon_id: Some(77),
@@ -89,7 +89,7 @@ fn directory_snapshot_merges_channels_codecs_and_skips_unchanged_diff() {
                 ..ClientView::default()
             },
         ],
-    ));
+    );
     let mut events = actor.events.subscribe();
 
     // 等价的 ViewStore 快照（保留既有图标；TS6 自身 cid=0）：合并后仅频道 99 被删触发一次通道列表更新。
@@ -184,7 +184,7 @@ fn directory_snapshot_preserves_unsubscribed_channels_only_when_clientlist_activ
     actor.self_channel_id = 5;
     actor.directory.subscribed_all_channels = false;
     actor.directory.client_list_allowed = Some(true);
-    actor.directory.last_snapshot = Some((
+    actor.directory.set_snapshot_for_test(
         vec![
             ChannelView {
                 icon_id: None,
@@ -214,7 +214,7 @@ fn directory_snapshot_preserves_unsubscribed_channels_only_when_clientlist_activ
             ClientView::from(client_info(2, 5, "LeftCurrent")),
             ClientView::from(client_info(3, 9, "UnsubscribedPeer")),
         ],
-    ));
+    );
 
     // channelsubscribeall 失败但 clientlist 可用时：当前频道离场者裁剪，未订阅频道成员保留。
     actor.handle_view_snapshot(
@@ -1006,6 +1006,331 @@ async fn realtime_channel_events_cover_all_six_notifications_cascade_delete_and_
                 .expect("expected Channels event after subtree delete");
             let remaining_ids: Vec<u64> = remaining.iter().map(|c| c.id).collect();
             assert_eq!(remaining_ids, vec![15, 10]);
+        })
+        .await;
+}
+
+type MockLineHandler =
+    Arc<dyn Fn(&str) -> Result<Vec<HashMap<String, String>>, tsclient_rs::Error> + Send + Sync>;
+
+struct MockCommandMiddleware {
+    calls: Arc<std::sync::Mutex<Vec<String>>>,
+    handler: MockLineHandler,
+}
+
+impl tsclient_rs::LineMiddleware for MockCommandMiddleware {
+    fn wrap(&self, _: tsclient_rs::LineSender) -> tsclient_rs::LineSender {
+        let calls = Arc::clone(&self.calls);
+        let handler = Arc::clone(&self.handler);
+        Arc::new(
+            move |line: tsclient_rs::CommandLine, _opts: tsclient_rs::LineOptions| {
+                calls.lock().unwrap().push(line.text.clone());
+                let result = handler(&line.text);
+                Box::pin(async move { result })
+            },
+        )
+    }
+}
+
+fn mock_row(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect()
+}
+
+fn permission_denied_error() -> tsclient_rs::Error {
+    tsclient_rs::Error::ServerError {
+        id: "2568".into(),
+        server_message: "insufficient client permissions".into(),
+        extra_message: None,
+        failed_permission_id: None,
+        failed_permission: None,
+    }
+}
+
+fn mock_connected_client(
+    calls: Arc<std::sync::Mutex<Vec<String>>>,
+    handler: impl Fn(&str) -> Result<Vec<HashMap<String, String>>, tsclient_rs::Error>
+    + Send
+    + Sync
+    + 'static,
+) -> Arc<Client> {
+    let client = Client::new(
+        tsclient_rs::generateIdentity(0),
+        "127.0.0.1:9987".into(),
+        "Self".into(),
+        tsclient_rs::ClientOptions {
+            line_middleware: vec![Box::new(MockCommandMiddleware {
+                calls,
+                handler: Arc::new(handler),
+            })],
+            ..Default::default()
+        },
+    );
+    client.mark_connected();
+    Arc::new(client)
+}
+
+#[tokio::test]
+async fn refresh_snapshot_resolves_codec_for_discovered_channel_when_self_channel_was_zero() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let client = mock_connected_client(Arc::clone(&calls), |line| {
+                if line.starts_with("channellist ") {
+                    Ok(vec![mock_row(&[
+                        ("cid", "4"),
+                        ("pid", "0"),
+                        ("channel_order", "0"),
+                        ("channel_name", "Welcome"),
+                        ("channel_codec", "5"),
+                        ("channel_codec_quality", "10"),
+                    ])])
+                } else if line.starts_with("clientlist ") {
+                    Ok(vec![mock_row(&[
+                        ("clid", "1"),
+                        ("cid", "4"),
+                        ("client_nickname", "Self"),
+                        ("client_unique_identifier", "self-uid"),
+                    ])])
+                } else {
+                    Err(permission_denied_error())
+                }
+            });
+
+            let mut actor = audio_actor();
+            actor.audio_enabled = true;
+            actor.mic_permitted = false;
+            actor.capture_active = false;
+            actor.client = Some(client);
+            actor.self_client_id = Some(1);
+            actor.self_channel_id = 0;
+            actor.state = SessionState::Connected {
+                client_id: 1,
+                channel_id: 0,
+            };
+            let mut events = actor.events.subscribe();
+
+            actor.refresh_snapshot(true).await.unwrap();
+
+            assert_eq!(actor.self_channel_id, 4);
+            assert_eq!(actor.current_codec, 5);
+            assert_eq!(actor.current_codec_quality, Some(10));
+            assert_eq!(actor.voice_state.message, None);
+            let voice_notices: Vec<String> = std::iter::from_fn(|| events.try_recv().ok())
+                .filter_map(|ev| match ev {
+                    SessionEvent::Voice(view) => view.message,
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                voice_notices.is_empty(),
+                "unexpected voice notices: {voice_notices:?}"
+            );
+            assert!(
+                !calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.starts_with("channelinfo ")),
+                "channelinfo fallback should not run when channellist already provides codec"
+            );
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn refresh_snapshot_falls_back_to_channelinfo_for_discovered_channel_when_directory_denied() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let client = mock_connected_client(Arc::clone(&calls), |line| {
+                if line.starts_with("channellist ") {
+                    Err(permission_denied_error())
+                } else if line.starts_with("clientlist ") {
+                    Ok(vec![mock_row(&[
+                        ("clid", "1"),
+                        ("cid", "9"),
+                        ("client_nickname", "Self"),
+                        ("client_unique_identifier", "self-uid"),
+                    ])])
+                } else if line.starts_with("channelinfo cid=9") {
+                    Ok(vec![mock_row(&[
+                        ("channel_name", "Lobby"),
+                        ("channel_codec", "4"),
+                        ("channel_codec_quality", "8"),
+                    ])])
+                } else {
+                    Err(permission_denied_error())
+                }
+            });
+
+            let mut actor = audio_actor();
+            actor.audio_enabled = true;
+            actor.mic_permitted = false;
+            actor.capture_active = false;
+            actor.client = Some(client);
+            actor.self_client_id = Some(1);
+            actor.self_channel_id = 0;
+            actor.state = SessionState::Connected {
+                client_id: 1,
+                channel_id: 0,
+            };
+            let mut events = actor.events.subscribe();
+
+            actor.refresh_snapshot(true).await.unwrap();
+
+            assert_eq!(actor.self_channel_id, 9);
+            assert_eq!(actor.current_codec, 4);
+            assert_eq!(actor.current_codec_quality, Some(8));
+            assert_eq!(actor.voice_state.message, None);
+            assert!(
+                calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.starts_with("channelinfo cid=9")),
+                "expected channelinfo fallback for discovered channel 9"
+            );
+            let voice_notices: Vec<String> = std::iter::from_fn(|| events.try_recv().ok())
+                .filter_map(|ev| match ev {
+                    SessionEvent::Voice(view) => view.message,
+                    _ => None,
+                })
+                .collect();
+            assert!(voice_notices.is_empty());
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn refresh_snapshot_reads_target_channel_codec_after_move_when_previous_channel_is_gone() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let client = mock_connected_client(Arc::clone(&calls), |line| {
+                if line.starts_with("channellist ") {
+                    // Previous temporary channel 10 is already deleted; only destination 48 exists.
+                    Ok(vec![mock_row(&[
+                        ("cid", "48"),
+                        ("pid", "0"),
+                        ("channel_order", "0"),
+                        ("channel_name", "Music"),
+                        ("channel_codec", "5"),
+                        ("channel_codec_quality", "10"),
+                    ])])
+                } else if line.starts_with("clientlist ") {
+                    Ok(vec![mock_row(&[
+                        ("clid", "1"),
+                        ("cid", "48"),
+                        ("client_nickname", "Self"),
+                        ("client_unique_identifier", "self-uid"),
+                    ])])
+                } else {
+                    Err(permission_denied_error())
+                }
+            });
+
+            let mut actor = audio_actor();
+            actor.audio_enabled = true;
+            actor.mic_permitted = false;
+            actor.capture_active = false;
+            actor.client = Some(client);
+            actor.self_client_id = Some(1);
+            actor.self_channel_id = 10;
+            actor.current_codec = 4;
+            actor.current_codec_quality = Some(6);
+            actor.state = SessionState::Connected {
+                client_id: 1,
+                channel_id: 10,
+            };
+            let mut events = actor.events.subscribe();
+
+            actor.refresh_snapshot(true).await.unwrap();
+
+            assert_eq!(actor.self_channel_id, 48);
+            assert_eq!(actor.current_codec, 5);
+            assert_eq!(actor.current_codec_quality, Some(10));
+            assert_eq!(actor.voice_state.message, None);
+            assert!(
+                !calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.starts_with("channelinfo cid=10")),
+                "must not query deleted previous channel 10"
+            );
+            let voice_notices: Vec<String> = std::iter::from_fn(|| events.try_recv().ok())
+                .filter_map(|ev| match ev {
+                    SessionEvent::Voice(view) => view.message,
+                    _ => None,
+                })
+                .collect();
+            assert!(voice_notices.is_empty());
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn refresh_snapshot_skips_codec_unavailable_when_self_channel_is_still_unknown() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let client = mock_connected_client(Arc::clone(&calls), |line| {
+                if line.starts_with("channellist ") {
+                    Ok(vec![mock_row(&[
+                        ("cid", "1"),
+                        ("pid", "0"),
+                        ("channel_order", "0"),
+                        ("channel_name", "Lobby"),
+                        ("channel_codec", "4"),
+                        ("channel_codec_quality", "6"),
+                    ])])
+                } else if line.starts_with("clientlist ") {
+                    Ok(vec![mock_row(&[
+                        ("clid", "1"),
+                        ("cid", "0"),
+                        ("client_nickname", "Self"),
+                        ("client_unique_identifier", "self-uid"),
+                    ])])
+                } else {
+                    Err(permission_denied_error())
+                }
+            });
+
+            let mut actor = audio_actor();
+            actor.audio_enabled = true;
+            actor.mic_permitted = false;
+            actor.capture_active = false;
+            actor.client = Some(client);
+            actor.self_client_id = Some(1);
+            actor.self_channel_id = 0;
+            actor.state = SessionState::Connected {
+                client_id: 1,
+                channel_id: 0,
+            };
+            let mut events = actor.events.subscribe();
+
+            actor.refresh_snapshot(true).await.unwrap();
+
+            assert_eq!(actor.self_channel_id, 0);
+            assert_eq!(actor.voice_state.message, None);
+            assert!(
+                !calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.starts_with("channelinfo ")),
+                "must not query channelinfo for channel 0"
+            );
+            let voice_notices: Vec<String> = std::iter::from_fn(|| events.try_recv().ok())
+                .filter_map(|ev| match ev {
+                    SessionEvent::Voice(view) => view.message,
+                    _ => None,
+                })
+                .collect();
+            assert!(voice_notices.is_empty());
         })
         .await;
 }

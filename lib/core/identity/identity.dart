@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,12 +42,36 @@ final activeIdentityProvider = Provider<ActiveIdentity>((ref) {
 /// 启动时由 `main()` 通过 FFI 预加载的自头像快照。
 final identityAvatarInitialBytesProvider = Provider<Uint8List?>((ref) => null);
 
+/// 启动时异步发起的自头像快照加载任务，不阻塞 `runApp()` 首帧渲染。
+final identityAvatarInitialLoadProvider = Provider<Future<Uint8List?>?>(
+  (ref) => null,
+);
+
 /// 本机保留的最近一次自头像。离线、加载中或加载失败时由界面读取。
 class IdentityAvatarPreviewController extends Notifier<Uint8List?> {
   int _request = 0;
 
   @override
-  Uint8List? build() => ref.watch(identityAvatarInitialBytesProvider);
+  Uint8List? build() {
+    final initial = ref.watch(identityAvatarInitialBytesProvider);
+    final initialLoad = ref.watch(identityAvatarInitialLoadProvider);
+    if (initial == null && initialLoad != null) {
+      final request = ++_request;
+      unawaited(
+        initialLoad.then((bytes) {
+          if (!ref.mounted || request != _request || bytes == null) {
+            return;
+          }
+          final current = state;
+          if (current != null && listEquals(current, bytes)) {
+            return;
+          }
+          state = bytes;
+        }),
+      );
+    }
+    return initial;
+  }
 
   /// 通过 FFI 重新读取 Rust 侧快照；并发调用时只有最后一次结果生效。
   Future<void> refresh() async {

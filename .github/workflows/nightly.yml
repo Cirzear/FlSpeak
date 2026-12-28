@@ -1,12 +1,25 @@
 name: nightly
 
 # 每日定时与手动触发的滚动 nightly release 构建：跟踪 dev 分支，
-# 产出 4 平台（5 个目标）release 安装包并覆盖更新固定的 `nightly` pre-release。
+# 产出 4 平台（7 个目标，Android 按 3 个 ABI 并行）release 安装包并覆盖更新固定的 `nightly` pre-release。
+# 手动触发时可通过 target 选择单平台，仅构建并上传 artifact，跳过 publish 以免影响其他平台资产。
 # 定时触发时若 dev 近 24 小时无新提交则跳过，避免空转浪费 runner。
 on:
   schedule:
     - cron: '0 19 * * *'
   workflow_dispatch:
+    inputs:
+      target:
+        description: '构建目标平台（选择单平台时仅上传 artifact，跳过 publish）'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - macos
+          - android
 
 permissions:
   contents: read
@@ -25,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.gate.outputs.should_build }}
+      target: ${{ steps.gate.outputs.target }}
+      matrix: ${{ steps.gate.outputs.matrix }}
       target_sha: ${{ steps.version.outputs.target_sha }}
       short_sha: ${{ steps.version.outputs.short_sha }}
       base_version: ${{ steps.version.outputs.base_version }}
@@ -45,7 +60,33 @@ jobs:
         id: gate
         env:
           EVENT_NAME: ${{ github.event_name }}
+          TARGET_INPUT: ${{ inputs.target }}
         run: |
+          target="${TARGET_INPUT:-all}"
+          case "$target" in
+            all)
+              matrix='[{"platform":"android","os":"ubuntu-latest","arch":"armeabi-v7a"},{"platform":"android","os":"ubuntu-latest","arch":"arm64-v8a"},{"platform":"android","os":"ubuntu-latest","arch":"x86_64"},{"platform":"windows","os":"windows-latest","arch":"amd64"},{"platform":"linux","os":"ubuntu-latest","arch":"amd64"},{"platform":"macos","os":"macos-latest","arch":"amd64"},{"platform":"macos","os":"macos-latest","arch":"arm64"}]'
+              ;;
+            android)
+              matrix='[{"platform":"android","os":"ubuntu-latest","arch":"armeabi-v7a"},{"platform":"android","os":"ubuntu-latest","arch":"arm64-v8a"},{"platform":"android","os":"ubuntu-latest","arch":"x86_64"}]'
+              ;;
+            windows)
+              matrix='[{"platform":"windows","os":"windows-latest","arch":"amd64"}]'
+              ;;
+            linux)
+              matrix='[{"platform":"linux","os":"ubuntu-latest","arch":"amd64"}]'
+              ;;
+            macos)
+              matrix='[{"platform":"macos","os":"macos-latest","arch":"amd64"},{"platform":"macos","os":"macos-latest","arch":"arm64"}]'
+              ;;
+            *)
+              echo "unsupported target input: ${target}" >&2
+              exit 1
+              ;;
+          esac
+          echo "target=${target}" >> "$GITHUB_OUTPUT"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
           if [ "$EVENT_NAME" != "schedule" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -116,30 +157,20 @@ jobs:
           echo "Nightly release build: ${display_version} (target=${target_sha}, android=${android_version}, since=${latest_stable_tag:-none})"
 
   build:
-    name: ${{ matrix.platform }} ${{ matrix.arch || 'all' }}
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
     needs: [meta]
     if: needs.meta.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
+    env:
+      # 统一把 Native Assets Hook 的 Cargo 构建目录定向到仓库根 target/，
+      # 既规避 Windows 上 frb_hooks 将产物写到 %TEMP% 导致缓存 0 命中的问题，
+      # 也让 Swatinem/rust-cache 能按 workspace 正确清理过期中间产物。
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: android
-            os: ubuntu-latest
-          - platform: windows
-            os: windows-latest
-            arch: amd64
-          - platform: linux
-            os: ubuntu-latest
-            arch: amd64
-          # macOS amd64 与 arm64 均在 Apple Silicon runner 上构建，由 setup.dart
-          # 传入 FLUTTER_XCODE_ARCHS 交叉编译单架构并用 lipo 校验。
-          - platform: macos
-            os: macos-latest
-            arch: amd64
-          - platform: macos
-            os: macos-latest
-            arch: arm64
+        # macOS amd64 与 arm64 均在 Apple Silicon runner 上由 setup.dart 交叉编译并用 lipo 校验。
+        include: ${{ fromJson(needs.meta.outputs.matrix) }}
     steps:
       # 统一锁定到 meta 算出的 dev 提交，避免构建期间有新推送导致各平台版本不一致。
       - name: Checkout
@@ -150,9 +181,8 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: nightly-${{ matrix.platform }}-${{ matrix.arch || 'all' }}
-          workspaces: plugins/flspeak_ffi/rust
-          cache-directories: .dart_tool/hooks_runner
+          key: nightly-v2-${{ matrix.platform }}-${{ matrix.arch }}
+          workspaces: .
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -234,7 +264,7 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
           APP_DISPLAY_VERSION: ${{ needs.meta.outputs.display_version }}
-        run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch || 'all' }} --version "${{ needs.meta.outputs.base_version }}"
+        run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch }} --version "${{ needs.meta.outputs.base_version }}"
 
       # 签名 secret 只进 Android 作业的环境，不带给其他平台的 runner。
       - name: Package Android
@@ -248,12 +278,12 @@ jobs:
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: 'true'
-        run: dart setup.dart android all --version "${{ needs.meta.outputs.android_version }}"
+        run: dart setup.dart android ${{ matrix.arch }} --version "${{ needs.meta.outputs.android_version }}"
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
+          name: artifact-${{ matrix.platform }}-${{ matrix.arch }}
           path: ./dist
           overwrite: true
           retention-days: 14
@@ -261,7 +291,7 @@ jobs:
   publish:
     name: Publish Nightly Release
     needs: [meta, build]
-    if: needs.meta.outputs.should_build == 'true'
+    if: needs.meta.outputs.should_build == 'true' && needs.meta.outputs.target == 'all'
     permissions:
       contents: write
     runs-on: ubuntu-latest

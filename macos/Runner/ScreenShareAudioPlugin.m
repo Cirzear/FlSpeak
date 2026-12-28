@@ -75,7 +75,7 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
 
 @property(nonatomic, weak, nullable) NSObject<FlutterBinaryMessenger> *messenger;
 @property(nonatomic, strong, nullable) FlutterMethodChannel *channel;
-@property(nonatomic, strong) ScreenShareAudioDevice *audioDevice;
+@property(nonatomic, strong, nullable) ScreenShareAudioDevice *audioDevice;
 
 @property(nonatomic, strong, nullable) ScreenShareAudioCapturer *activeCapturer
     API_AVAILABLE(macos(13.0));
@@ -90,16 +90,15 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
 @implementation ScreenShareAudioPlugin
 
 + (instancetype)registerWithMessenger:(NSObject<FlutterBinaryMessenger> *)messenger {
-  ScreenShareAudioPlugin *plugin = [[ScreenShareAudioPlugin alloc] initWithMessenger:messenger];
-  [plugin installCustomPeerConnectionFactory];
-  return plugin;
+  // 延迟到实际使用 WebRTC / 屏幕共享时再安装自定义 RTCPeerConnectionFactory，
+  // 避免窗口冷启动与无头托盘重建期间在 Cocoa 主线程同步探测编解码器与 CoreAudio 设备。
+  return [[ScreenShareAudioPlugin alloc] initWithMessenger:messenger];
 }
 
 - (instancetype)initWithMessenger:(NSObject<FlutterBinaryMessenger> *)messenger {
   self = [super init];
   if (self) {
     _messenger = messenger;
-    _audioDevice = [[ScreenShareAudioDevice alloc] init];
     _channel = [FlutterMethodChannel methodChannelWithName:kScreenAudioChannelName
                                            binaryMessenger:messenger];
     __weak ScreenShareAudioPlugin *weakSelf = self;
@@ -113,6 +112,13 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
     }];
   }
   return self;
+}
+
+- (ScreenShareAudioDevice *)ensureAudioDevice {
+  if (self.audioDevice == nil) {
+    self.audioDevice = [[ScreenShareAudioDevice alloc] init];
+  }
+  return self.audioDevice;
 }
 
 - (void)dealloc {
@@ -156,10 +162,11 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
       [[FlSpeakScreenShareVideoEncoderFactorySimulcast alloc] initWithPrimary:encoderFactory
                                                                      fallback:encoderFactory];
 
+  ScreenShareAudioDevice *audioDevice = [self ensureAudioDevice];
   RTCPeerConnectionFactory *factory =
       [[RTCPeerConnectionFactory alloc] initWithEncoderFactory:simulcastFactory
                                                 decoderFactory:decoderFactory
-                                                   audioDevice:self.audioDevice];
+                                                   audioDevice:audioDevice];
   plugin.peerConnectionFactory = factory;
   NSLog(@"ScreenShareAudioPlugin: installed 48 kHz stereo ScreenShareAudioDevice factory");
 }
@@ -197,12 +204,16 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
     }
   }
   [self.audioDevice terminateDevice];
+  self.audioDevice = nil;
 }
 
 #pragma mark - MethodChannel dispatch
 
 - (void)handleMethodCall:(FlutterMethodCall *)call result:(FlutterResult)result {
-  if ([call.method isEqualToString:@"getScreenAudioCapabilities"]) {
+  if ([call.method isEqualToString:@"preparePeerConnectionFactory"]) {
+    [self installCustomPeerConnectionFactory];
+    result(@YES);
+  } else if ([call.method isEqualToString:@"getScreenAudioCapabilities"]) {
     [self handleGetScreenAudioCapabilities:result];
   } else if ([call.method isEqualToString:@"startScreenAudioCapture"]) {
     NSDictionary *args =
@@ -264,14 +275,15 @@ static NSArray<RTCVideoCodecInfo *> *FlSpeakNormalizeH264ProfileLevelId(
     [self installCustomPeerConnectionFactory];
     [self stopActiveCaptureAndRemoveTrack:YES];
 
-    NSUInteger sessionToken = [self.audioDevice beginCaptureSession];
+    ScreenShareAudioDevice *resolvedAudioDevice = [self ensureAudioDevice];
+    NSUInteger sessionToken = [resolvedAudioDevice beginCaptureSession];
     ScreenShareAudioCapturer *capturer = [[ScreenShareAudioCapturer alloc] init];
     self.activeCapturer = capturer;
     self.activeSessionToken = sessionToken;
     self.pendingStartResult = result;
 
     __weak ScreenShareAudioPlugin *weakSelf = self;
-    __weak ScreenShareAudioDevice *weakAudioDevice = self.audioDevice;
+    __weak ScreenShareAudioDevice *weakAudioDevice = resolvedAudioDevice;
     NSString *sourceIdCopy = [sourceId copy];
     NSString *sourceTypeCopy = [sourceType copy];
     NSString *streamIdCopy = [streamId copy];

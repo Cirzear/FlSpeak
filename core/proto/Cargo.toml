@@ -1,22 +1,25 @@
 [package]
 name = "proto"
-description = "tsclient-rs 的窄封装：SRV 解析、最终连接边界与建连"
+description = "tsclient-rs 的窄封装：连接选项装配、显式端口与 Android SRV 适配及传输主机校验"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-async-trait.workspace = true
 parking_lot.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-hickory-resolver = "0.24.4"
+reqwest.workspace = true
 server.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
 tsclient-rs.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+hickory-resolver.workspace = true
+
 [dev-dependencies]
-tokio.workspace = true
+hickory-resolver.workspace = true
 
 [lints]
 workspace = true

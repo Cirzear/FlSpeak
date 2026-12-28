@@ -1,6 +1,6 @@
 # 测试约定
 
-常规测试入口见根 [justfile](../justfile)（`just test`、`just rust-test`、`just rust-test-proto`、`just check`），输出语言由 `tool/check_language.dart` 校验，测试禁写官方主机字面量与 `l10n` 字符串字面量等值断言由 `tool/check_repo_rules.dart` 校验，ARB 结构一致性由 `tool/check_repo_rules.dart` 与 `test/localization_test.dart` 校验。
+常规测试入口见根 [justfile](../justfile)（`just test`、`just rust-test`、`just rust-test-proto`、`just check`），输出语言由 `tool/check_language.dart` 校验，测试禁写 `l10n` 字符串字面量等值断言由 `tool/check_repo_rules.dart` 校验，ARB 结构一致性由 `tool/check_repo_rules.dart` 与 `test/localization_test.dart` 校验。
 
 ## 单测摆放与夹具规范
 

@@ -55,13 +55,22 @@ Future<void> main() async {
   final preferences = await PreferencesStore.load(
     preferencesPath,
     cacheDir: cacheDir,
+    initializeSettings: false,
   );
-  final initialSelfAvatar = await _loadInitialSelfAvatar(session);
-  await syncLogLevel(
-    preferences.current.logLevel.talkerLevel,
-    rustLevelId: preferences.current.logLevel.id,
-  );
-  if (!reattached) {
+  final initialSelfAvatarFuture = _loadInitialSelfAvatar(session);
+  if (reattached) {
+    setFrontendLogLevel(preferences.current.logLevel.talkerLevel);
+    unawaited(
+      syncLogLevel(
+        preferences.current.logLevel.talkerLevel,
+        rustLevelId: preferences.current.logLevel.id,
+      ),
+    );
+  } else {
+    await syncLogLevel(
+      preferences.current.logLevel.talkerLevel,
+      rustLevelId: preferences.current.logLevel.id,
+    );
     await _preloadBuiltinSoundCues(session);
   }
   final bootstrap = await SessionBootstrap.capture(
@@ -81,7 +90,9 @@ Future<void> main() async {
       overrides: [
         coreSessionProvider.overrideWithValue(session),
         preferencesStoreProvider.overrideWithValue(preferences),
-        identityAvatarInitialBytesProvider.overrideWithValue(initialSelfAvatar),
+        identityAvatarInitialLoadProvider.overrideWithValue(
+          initialSelfAvatarFuture,
+        ),
         storePathProvider.overrideWithValue(storePath),
         cacheDirProvider.overrideWithValue(cacheDir),
         loggingFailureProvider.overrideWithValue(logging.error),
@@ -90,6 +101,9 @@ Future<void> main() async {
       child: const TsClientApp(),
     ),
   );
+  if (isDesktopWindowPlatform()) {
+    unawaited(WindowChrome.notifyAppReady());
+  }
 }
 
 Future<void> _preloadBuiltinSoundCues(CoreSession session) async {

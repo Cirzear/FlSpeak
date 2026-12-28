@@ -345,7 +345,7 @@ export const WorkspacePreview: React.FC<WorkspacePreviewProps> = ({
         initials: 'NV',
         color: 'var(--dm-primary)',
         time: '14:20',
-        text: 'Welcome to Northstar Voice. Self-hosted TeamSpeak — direct Opus audio, zero cloud relay.',
+        text: 'Welcome to Northstar Voice. Direct Opus audio, zero cloud relay.',
         system: true,
       });
     };

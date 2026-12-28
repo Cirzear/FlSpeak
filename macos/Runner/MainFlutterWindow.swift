@@ -67,6 +67,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
   private var lastReportedVisible = true
   private(set) var isEngineUnloaded = false
   private var isEngineUnloading = false
+  private var pendingRevealOnAppReady = false
+  private var pendingRevealFallbackWorkItem: DispatchWorkItem?
+  private var pendingReclaimWorkItem: DispatchWorkItem?
   private var activeTrayCallbackToken: UInt?
   private let headlessBridge = HeadlessBridge()
 
@@ -122,6 +125,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
   }
 
   deinit {
+    cancelPendingHeadlessReclaim()
+    cancelPendingRevealFromTray()
     releaseAllDroppedSecurityScopedUrls()
     unregisterHeadlessTrayCallback()
     teardownScreenShareAudio()
@@ -174,6 +179,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
   }
 
   private func attachFlutterEngine(preserveFrame: Bool) {
+    cancelPendingHeadlessReclaim()
     if isEngineUnloaded && !pressedByKeyCode.isEmpty {
       releaseAllHotkeys()
     }
@@ -208,6 +214,12 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
 
     isEngineUnloaded = false
     isEngineUnloading = false
+    if pendingRevealOnAppReady {
+      // FlutterViewController 仅在 viewWillAppear 启动引擎；隐藏窗口重开时显式启动
+      // isolate 以立即运行 main() 并回调 readyToShow，避免白等 500ms 兜底定时器。
+      // 后续显窗触发 viewWillAppear 时内部以 !_engine.running 守卫保持幂等。
+      _ = flutterViewController.engine.run(withEntrypoint: nil)
+    }
   }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -249,7 +261,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
     if !hasShownOnce && self.isVisible {
       hasShownOnce = true
     }
-    let windowVisible = !hasShownOnce || self.isVisible
+    let windowVisible = pendingRevealOnAppReady || !hasShownOnce || self.isVisible
     return windowVisible && !NSApplication.shared.isHidden
   }
 
@@ -291,6 +303,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
   }
 
   func prepareForExplicitQuit(fromDart: Bool) {
+    cancelPendingHeadlessReclaim()
+    cancelPendingRevealFromTray()
+    isEngineUnloading = false
     isExplicitlyTerminating = true
     pendingHideAfterExitFullScreen = false
     if fromDart {
@@ -312,26 +327,19 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
     trayIconCache.removeAll()
   }
 
-  private func hideToTray() {
-    guard shouldKeepRunningInTray else {
-      return
-    }
-    if styleMask.contains(.fullScreen) {
-      // 全屏态下直接 orderOut 会残留黑屏 Space，先退出全屏再隐藏窗口。
-      pendingHideAfterExitFullScreen = true
-      toggleFullScreen(nil)
-      return
-    }
-    setTrayHidden(true)
-    orderOut(nil)
+  private func cancelPendingHeadlessReclaim() {
+    pendingReclaimWorkItem?.cancel()
+    pendingReclaimWorkItem = nil
   }
 
-  func showFromTray() {
-    pendingHideAfterExitFullScreen = false
-    isEngineUnloading = false
-    if isEngineUnloaded {
-      attachFlutterEngine(preserveFrame: true)
-    }
+  private func cancelPendingRevealFromTray() {
+    pendingRevealOnAppReady = false
+    pendingRevealFallbackWorkItem?.cancel()
+    pendingRevealFallbackWorkItem = nil
+  }
+
+  private func revealWindowFromTrayNow() {
+    cancelPendingRevealFromTray()
     if NSApplication.shared.isHidden {
       NSApplication.shared.unhide(nil)
     }
@@ -347,6 +355,57 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
     NSApplication.shared.activate(ignoringOtherApps: true)
     setTrayHidden(false)
     syncWindowVisibilityEvents()
+  }
+
+  private func completePendingRevealFromTray() {
+    guard pendingRevealOnAppReady else {
+      return
+    }
+    if isHiddenToTray || isExplicitlyTerminating {
+      cancelPendingRevealFromTray()
+      return
+    }
+    revealWindowFromTrayNow()
+  }
+
+  private func hideToTray() {
+    guard shouldKeepRunningInTray else {
+      return
+    }
+    cancelPendingRevealFromTray()
+    if styleMask.contains(.fullScreen) {
+      // 全屏态下直接 orderOut 会残留黑屏 Space，先退出全屏再隐藏窗口。
+      pendingHideAfterExitFullScreen = true
+      toggleFullScreen(nil)
+      return
+    }
+    setTrayHidden(true)
+    orderOut(nil)
+  }
+
+  func showFromTray() {
+    pendingHideAfterExitFullScreen = false
+    let cancelledPendingUnload = isEngineUnloading && !isEngineUnloaded
+    isEngineUnloading = false
+    if cancelledPendingUnload {
+      trayChannel?.invokeMethod("onEngineUnloadCancelled", arguments: nil)
+    }
+    if isEngineUnloaded {
+      isHiddenToTray = false
+      pendingRevealOnAppReady = true
+      pendingRevealFallbackWorkItem?.cancel()
+      let fallback = DispatchWorkItem { [weak self] in
+        self?.completePendingRevealFromTray()
+      }
+      pendingRevealFallbackWorkItem = fallback
+      DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500), execute: fallback)
+      attachFlutterEngine(preserveFrame: true)
+      return
+    }
+    if pendingRevealOnAppReady {
+      return
+    }
+    revealWindowFromTrayNow()
   }
 
   private func setTrayHidden(_ hidden: Bool) {
@@ -601,7 +660,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
 
   private func performEngineUnload() {
     guard isEligibleForEngineUnload(allowingInProgress: true) else {
+      let wasUnloading = isEngineUnloading
       isEngineUnloading = false
+      if wasUnloading && !isEngineUnloaded {
+        trayChannel?.invokeMethod("onEngineUnloadCancelled", arguments: nil)
+      }
       return
     }
 
@@ -638,8 +701,24 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
 
     headlessBridge.reclaimMemory()
     DispatchQueue.main.async { [weak self] in
-      self?.headlessBridge.reclaimMemory()
+      guard let self, self.isEngineUnloaded, !self.isExplicitlyTerminating else {
+        return
+      }
+      self.headlessBridge.reclaimMemory()
     }
+    cancelPendingHeadlessReclaim()
+    let delayedReclaim = DispatchWorkItem { [weak self] in
+      guard let self else {
+        return
+      }
+      self.pendingReclaimWorkItem = nil
+      guard self.isEngineUnloaded, !self.isExplicitlyTerminating else {
+        return
+      }
+      self.headlessBridge.reclaimMemory()
+    }
+    pendingReclaimWorkItem = delayedReclaim
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(800), execute: delayedReclaim)
   }
 
   private func refreshTrayFromHeadless() {
@@ -801,6 +880,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, NSDraggingDestination {
         result(true)
       case "focus":
         self?.showFromTray()
+        result(true)
+      case "readyToShow":
+        self?.completePendingRevealFromTray()
         result(true)
       case "setMinimumSize":
         guard let self = self,

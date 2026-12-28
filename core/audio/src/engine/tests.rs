@@ -1714,4 +1714,5 @@ fn playback_cue_warmup_deafen_bypass_disconnect_completion_and_device_switch() {
     state.step(now);
     assert!(read_stats(&session_stats).dropped);
     assert!(!state.cue_ephemeral_active);
+    assert_eq!(state.converted.capacity(), 0);
 }

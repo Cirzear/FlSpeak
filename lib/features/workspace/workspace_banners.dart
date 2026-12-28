@@ -379,12 +379,17 @@ class _ChatScopePopoverCard extends ConsumerWidget {
       ),
     );
 
+    final clipped = ClipRSuperellipse(
+      borderRadius: AppRadius.xl,
+      child: content,
+    );
+
     if (useGlass) {
       return LiquidGlass(
         style: glassMenuStyleOf(context),
         borderRadius: AppRadius.xl,
         shadows: menuShadowsOf(context),
-        child: content,
+        child: clipped,
       );
     }
     return DecoratedBox(
@@ -393,7 +398,7 @@ class _ChatScopePopoverCard extends ConsumerWidget {
         shape: AppShape.xl,
         shadows: menuShadowsOf(context),
       ),
-      child: content,
+      child: clipped,
     );
   }
 }

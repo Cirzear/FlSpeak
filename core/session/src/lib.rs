@@ -342,6 +342,17 @@ pub struct SessionHydrationSnapshot {
     pub sound_cues: SoundCuesSettings,
 }
 
+/// 无头托盘镜像同步所需的轻量快照，不含图标字节、成员列表、聊天历史与频道描述。
+#[derive(Debug, Clone)]
+pub struct HeadlessTraySnapshot {
+    pub connection_epoch: u64,
+    pub state: SessionState,
+    pub active_server_id: Option<String>,
+    pub servers: Vec<ServerProfile>,
+    pub channel_names: Vec<(u64, String)>,
+    pub voice: VoiceStateView,
+}
+
 /// 无头后台模式下的桌面全局快捷键动作。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeadlessHotkeyAction {
@@ -566,6 +577,7 @@ pub enum SessionCommand {
         id: String,
         nickname: String,
         options: ConnectAuthOptions,
+        abort_generation: u64,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
     UsePrivilegeKey {
@@ -574,6 +586,7 @@ pub enum SessionCommand {
     },
     RetryConnect {
         generation: u64,
+        abort_generation: u64,
     },
     Disconnect {
         reply: oneshot::Sender<Result<(), SessionError>>,
@@ -1050,6 +1063,9 @@ pub struct SessionHandle {
     store_path: PathBuf,
     transfer_aborts:
         Arc<parking_lot::Mutex<std::collections::HashMap<u64, tsclient_rs::AbortSignal>>>,
+    avatar_disk: Arc<media::AvatarDiskQueue>,
+    hydration: Arc<actor::HydrationMirror>,
+    connect_abort: Arc<actor::ConnectAbortControl>,
 }
 
 impl SessionHandle {
@@ -1085,6 +1101,13 @@ impl SessionHandle {
 
         let transfer_aborts = Arc::new(parking_lot::Mutex::new(std::collections::HashMap::new()));
         let actor_transfer_aborts = Arc::clone(&transfer_aborts);
+        let active_transfers = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hydration = Arc::new(actor::HydrationMirror::new(Arc::clone(&active_transfers)));
+        let actor_hydration = Arc::clone(&hydration);
+        let avatar_disk = Arc::new(media::AvatarDiskQueue::new());
+        let actor_avatar_disk = Arc::clone(&avatar_disk);
+        let connect_abort = Arc::new(actor::ConnectAbortControl::new());
+        let actor_connect_abort = Arc::clone(&connect_abort);
         let handle = Self {
             commands: commands.clone(),
             events: events.clone(),
@@ -1092,6 +1115,9 @@ impl SessionHandle {
             levels_active,
             store_path: store_path.clone(),
             transfer_aborts,
+            avatar_disk,
+            hydration,
+            connect_abort,
         };
 
         std::thread::Builder::new()
@@ -1119,7 +1145,7 @@ impl SessionHandle {
                             message: notices::SESSION_HISTORY_COMPACT_FAILED.into(),
                         });
                     }
-                    if let Err(message) = SettingsManager::init(store_path.clone()) {
+                    if let Err(message) = SettingsManager::ensure_initialized(store_path.clone()) {
                         eprintln!("failed to load settings: {message}");
                         let _ = events.send(SessionEvent::Failed {
                             message: notices::SESSION_SETTINGS_LOAD_FAILED.into(),
@@ -1136,7 +1162,7 @@ impl SessionHandle {
                             message: notices::SESSION_SECRETS_LOCKED.into(),
                         });
                     }
-                    let mut actor = actor::Actor::new(
+                    let mut actor = actor::Actor::new_with_shared(
                         store_path,
                         registry,
                         events,
@@ -1147,8 +1173,12 @@ impl SessionHandle {
                             levels: level_publisher,
                             enabled: options.audio,
                         },
+                        actor_avatar_disk,
+                        actor_hydration,
+                        active_transfers,
                     );
                     actor.set_transfer_aborts(actor_transfer_aborts);
+                    actor.set_connect_abort(actor_connect_abort);
                     actor.set_fallback_sync_interval(options.fallback_sync_interval);
                     actor.run(command_rx).await;
                 });
@@ -1272,9 +1302,15 @@ impl SessionHandle {
     }
 
     pub async fn load_self_avatar_snapshot(&self) -> Result<Option<Vec<u8>>, SessionError> {
-        let (reply, rx) = oneshot::channel();
-        self.send(SessionCommand::LoadSelfAvatarSnapshot { reply })?;
-        rx.await.map_err(|_| SessionError::Closed)?
+        if self.commands.is_closed() {
+            return Err(SessionError::Closed);
+        }
+        let (tx, rx) = oneshot::channel();
+        self.avatar_disk
+            .load_self_snapshot(self.store_path.clone(), move |bytes| {
+                let _ = tx.send(bytes);
+            });
+        rx.await.map_err(|_| SessionError::Closed)
     }
 
     pub async fn state(&self) -> Result<SessionState, SessionError> {
@@ -1294,11 +1330,15 @@ impl SessionHandle {
         nickname: String,
         options: ConnectAuthOptions,
     ) -> Result<(), SessionError> {
+        let abort_generation = self
+            .connect_abort
+            .begin_connect_request("superseded by new connect");
         let (reply, rx) = oneshot::channel();
         self.send(SessionCommand::Connect {
             id,
             nickname,
             options,
+            abort_generation,
             reply,
         })?;
         rx.await.map_err(|_| SessionError::Closed)?
@@ -1311,6 +1351,7 @@ impl SessionHandle {
     }
 
     pub async fn disconnect(&self) -> Result<(), SessionError> {
+        self.connect_abort.abort_all("disconnect requested");
         let (reply, rx) = oneshot::channel();
         self.send(SessionCommand::Disconnect { reply })?;
         rx.await.map_err(|_| SessionError::Closed)?
@@ -2000,14 +2041,28 @@ impl SessionHandle {
     }
 
     /// 采集当前完整会话快照，供前端引擎重建后单次往返恢复状态。
+    ///
+    /// 直接读取 Actor 维护的水合镜像，避免排队阻塞在后台重连或网络协议 `.await` 后方。
     pub async fn hydrate(&self) -> Result<SessionHydrationSnapshot, SessionError> {
-        let (reply, rx) = oneshot::channel();
-        self.send(SessionCommand::Hydrate { reply })?;
-        rx.await.map_err(|_| SessionError::Closed)
+        if self.commands.is_closed() {
+            return Err(SessionError::Closed);
+        }
+        self.hydration.read_or_wait(&self.commands).await
+    }
+
+    /// 采集无头托盘镜像所需的轻量快照，避免深休眠期克隆完整水合快照。
+    pub async fn headless_tray_snapshot(&self) -> Result<HeadlessTraySnapshot, SessionError> {
+        if self.commands.is_closed() {
+            return Err(SessionError::Closed);
+        }
+        self.hydration.read_tray_or_wait(&self.commands).await
     }
 
     /// 无头模式下以非阻塞方式派发全局快捷键动作。
     pub fn dispatch_headless_hotkey(&self, action: HeadlessHotkeyAction, pressed: bool) -> bool {
+        if action == HeadlessHotkeyAction::Disconnect && pressed {
+            self.connect_abort.abort_all("headless hotkey disconnect");
+        }
         self.commands
             .send(SessionCommand::HandleHeadlessHotkey { action, pressed })
             .is_ok()
@@ -2015,6 +2070,9 @@ impl SessionHandle {
 
     /// 无头模式下以非阻塞方式派发系统托盘会话动作。
     pub fn dispatch_headless_tray_action(&self, action: HeadlessTrayAction) -> bool {
+        if action == HeadlessTrayAction::Disconnect {
+            self.connect_abort.abort_all("headless tray disconnect");
+        }
         self.commands
             .send(SessionCommand::HandleHeadlessTrayAction { action })
             .is_ok()
@@ -2060,6 +2118,7 @@ impl SessionHandle {
 
     /// 请求关闭 actor；订阅在连接与音频线程收尾后结束。
     pub async fn shutdown(&self) -> Result<(), SessionError> {
+        self.connect_abort.abort_all("session shutdown");
         self.send(SessionCommand::Shutdown)
     }
 
@@ -2180,6 +2239,270 @@ mod tests {
             Err(SessionError::NotConnected)
         ));
         handle.shutdown().await.unwrap();
+        let _ = tokio::fs::remove_dir_all(dir).await;
+    }
+
+    #[tokio::test]
+    async fn hydrate_and_load_self_avatar_do_not_block_behind_actor_connect() {
+        let dir = std::env::temp_dir().join(format!(
+            "flspeak-hydrate-nonblocking-{:x}",
+            rand::random::<u64>()
+        ));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let store_path = dir.join("preferences.json");
+
+        // Pre-populate a valid PNG self-avatar snapshot on disk.
+        let png_bytes = vec![
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52,
+        ];
+        media::save_self_avatar_snapshot(&store_path, &png_bytes).unwrap();
+
+        // Local silent UDP socket: accepts UDP packets and never replies, holding Actor::connect
+        // inside its 8s handshake timeout.
+        let silent_udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = silent_udp.local_addr().unwrap().port();
+
+        let handle = SessionHandle::spawn_with_options(
+            store_path.clone(),
+            SessionOptions {
+                audio: false,
+                fallback_sync_interval: None,
+            },
+        )
+        .unwrap();
+
+        let profile = handle
+            .register_server("Silent".into(), format!("127.0.0.1:{port}"))
+            .await
+            .unwrap();
+        let mut events = handle.subscribe_events();
+
+        let connect_handle = handle.clone();
+        let server_id = profile.id.clone();
+        let connect_task = tokio::spawn(async move {
+            let _ = connect_handle.connect(server_id, "Probe".into()).await;
+        });
+
+        // Wait until Actor enters Connecting and is actively awaiting client.connect().
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match events.recv().await {
+                    Ok(SessionEvent::State {
+                        state: SessionState::Connecting,
+                        ..
+                    }) => break,
+                    Ok(_) => {}
+                    Err(_) => panic!("event stream closed before Connecting"),
+                }
+            }
+        })
+        .await
+        .expect("actor should transition to Connecting");
+
+        // While Actor is occupied in the 8s connect timeout, both hydrate() and
+        // load_self_avatar_snapshot() must complete immediately without queuing behind Actor.
+        let snapshot = tokio::time::timeout(Duration::from_millis(500), handle.hydrate())
+            .await
+            .expect("hydrate must not block behind in-flight connect")
+            .unwrap();
+        assert!(matches!(snapshot.state, SessionState::Connecting));
+        assert_eq!(
+            snapshot.active_server_id.as_deref(),
+            Some(profile.id.as_str())
+        );
+        assert_eq!(snapshot.servers.len(), 1);
+
+        let loaded_avatar = tokio::time::timeout(
+            Duration::from_millis(500),
+            handle.load_self_avatar_snapshot(),
+        )
+        .await
+        .expect("load_self_avatar_snapshot must not block behind in-flight connect")
+        .unwrap();
+        assert_eq!(loaded_avatar.as_deref(), Some(png_bytes.as_slice()));
+
+        connect_task.abort();
+        drop(handle);
+        drop(silent_udp);
+        let _ = tokio::fs::remove_dir_all(dir).await;
+    }
+
+    #[tokio::test]
+    async fn disconnect_aborts_in_flight_connect_immediately() {
+        let dir = std::env::temp_dir().join(format!(
+            "flspeak-connect-abort-disconnect-{:x}",
+            rand::random::<u64>()
+        ));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let store_path = dir.join("preferences.json");
+
+        let silent_udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = silent_udp.local_addr().unwrap().port();
+
+        let handle = Arc::new(
+            SessionHandle::spawn_with_options(
+                store_path,
+                SessionOptions {
+                    audio: false,
+                    fallback_sync_interval: None,
+                },
+            )
+            .unwrap(),
+        );
+        let profile = handle
+            .register_server("Silent".into(), format!("127.0.0.1:{port}"))
+            .await
+            .unwrap();
+        let mut events = handle.subscribe_events();
+
+        let connect_task = {
+            let handle = Arc::clone(&handle);
+            let server_id = profile.id.clone();
+            tokio::spawn(async move { handle.connect(server_id, "Probe".into()).await })
+        };
+
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match events.recv().await {
+                    Ok(SessionEvent::State {
+                        state: SessionState::Connecting,
+                        ..
+                    }) => break,
+                    Ok(_) => {}
+                    Err(_) => panic!("event stream closed before Connecting"),
+                }
+            }
+        })
+        .await
+        .expect("actor should enter Connecting");
+
+        let started = std::time::Instant::now();
+        tokio::time::timeout(Duration::from_secs(2), handle.disconnect())
+            .await
+            .expect("disconnect must abort in-flight connect well before 8s timeout")
+            .unwrap();
+        assert!(started.elapsed() < Duration::from_secs(2));
+
+        let connect_res = tokio::time::timeout(Duration::from_secs(1), connect_task)
+            .await
+            .expect("cancelled connect future must resolve immediately")
+            .unwrap();
+        assert!(matches!(
+            connect_res,
+            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
+        ));
+
+        let snap = handle.hydrate().await.unwrap();
+        assert!(matches!(snap.state, SessionState::Disconnected));
+        assert!(snap.active_server_id.is_none());
+
+        handle.shutdown().await.unwrap();
+        drop(silent_udp);
+        let _ = tokio::fs::remove_dir_all(dir).await;
+    }
+
+    #[tokio::test]
+    async fn new_connect_aborts_in_flight_connect_and_switches_server_immediately() {
+        let dir = std::env::temp_dir().join(format!(
+            "flspeak-connect-abort-switch-{:x}",
+            rand::random::<u64>()
+        ));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let store_path = dir.join("preferences.json");
+
+        let silent_a = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let silent_b = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port_a = silent_a.local_addr().unwrap().port();
+        let port_b = silent_b.local_addr().unwrap().port();
+
+        let handle = Arc::new(
+            SessionHandle::spawn_with_options(
+                store_path,
+                SessionOptions {
+                    audio: false,
+                    fallback_sync_interval: None,
+                },
+            )
+            .unwrap(),
+        );
+        let server_a = handle
+            .register_server("ServerA".into(), format!("127.0.0.1:{port_a}"))
+            .await
+            .unwrap();
+        let server_b = handle
+            .register_server("ServerB".into(), format!("127.0.0.1:{port_b}"))
+            .await
+            .unwrap();
+        let mut events = handle.subscribe_events();
+
+        let connect_a = {
+            let handle = Arc::clone(&handle);
+            let id = server_a.id.clone();
+            tokio::spawn(async move { handle.connect(id, "Probe".into()).await })
+        };
+
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match events.recv().await {
+                    Ok(SessionEvent::State {
+                        state: SessionState::Connecting,
+                        ..
+                    }) => break,
+                    Ok(_) => {}
+                    Err(_) => panic!("event stream closed before ServerA Connecting"),
+                }
+            }
+        })
+        .await
+        .expect("actor should enter Connecting for ServerA");
+
+        let connect_b = {
+            let handle = Arc::clone(&handle);
+            let id = server_b.id.clone();
+            tokio::spawn(async move { handle.connect(id, "Probe".into()).await })
+        };
+
+        let res_a = tokio::time::timeout(Duration::from_secs(2), connect_a)
+            .await
+            .expect("ServerA connect must be aborted immediately by ServerB connect")
+            .unwrap();
+        assert!(matches!(
+            res_a,
+            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
+        ));
+
+        // Wait for Actor to start connecting to ServerB.
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let snap = handle.hydrate().await.unwrap();
+                if matches!(snap.state, SessionState::Connecting)
+                    && snap.active_server_id.as_deref() == Some(server_b.id.as_str())
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("actor should immediately transition to Connecting for ServerB");
+
+        tokio::time::timeout(Duration::from_secs(2), handle.disconnect())
+            .await
+            .expect("disconnect should abort ServerB promptly")
+            .unwrap();
+        let res_b = tokio::time::timeout(Duration::from_secs(1), connect_b)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(
+            res_b,
+            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
+        ));
+
+        handle.shutdown().await.unwrap();
+        drop(silent_a);
+        drop(silent_b);
         let _ = tokio::fs::remove_dir_all(dir).await;
     }
 }

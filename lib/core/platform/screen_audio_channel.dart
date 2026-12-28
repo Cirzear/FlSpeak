@@ -237,6 +237,29 @@ class ScreenAudioChannel {
 
   final MethodChannel _channel;
 
+  Future<void> preparePeerConnectionFactory() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<dynamic>('preparePeerConnectionFactory');
+    } on MissingPluginException {
+      // Host platform does not register macOS custom WebRTC factory.
+    } on PlatformException catch (e) {
+      logWarn(
+        'Failed to prepare macOS WebRTC peer connection factory',
+        target: 'stream',
+        fields: <String, dynamic>{
+          'operation': 'preparePeerConnectionFactory',
+          'code': e.code,
+          'message': e.message,
+        },
+        error: e,
+      );
+      rethrow;
+    }
+  }
+
   Future<ScreenAudioCapabilities> getCapabilities() async {
     if (kIsWeb) {
       return ScreenAudioCapabilities.unsupported;

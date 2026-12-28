@@ -152,7 +152,7 @@ type ChannelIconWaiters = Vec<oneshot::Sender<Result<Vec<u8>, SessionError>>>;
 type AvatarFetchKey = (u64, String, String, u64);
 type AvatarWaiters = Vec<oneshot::Sender<Result<Option<Vec<u8>>, SessionError>>>;
 
-/// 校验 TS6 S3 预签名 URL 的协议与主机边界，拦截指向官方基础设施的重定向。
+/// 校验 TS6 S3 预签名 URL 的协议与非空主机。
 pub(super) fn validate_s3_presigned_url(url: &str) -> Result<(), SessionError> {
     let parsed = reqwest::Url::parse(url)
         .map_err(|_| SessionError::Transfer("invalid S3 transfer URL".into()))?;
@@ -169,14 +169,26 @@ pub(super) fn validate_s3_presigned_url(url: &str) -> Result<(), SessionError> {
             "S3 transfer URL missing host".into(),
         ));
     }
-    if let Some(matched) = proto::forbidden_host(host) {
-        return Err(ConnectError::Blocked {
-            host: host.to_string(),
-            matched: matched.to_string(),
-        }
-        .into());
-    }
     Ok(())
+}
+
+impl Actor {
+    /// 校验并返回当前会话的 TCP 文件传输主机，优先以建连后的 `client.remote_host()` 为准。
+    pub(super) fn verified_tcp_transfer_host(
+        &self,
+        client: &Client,
+    ) -> Result<String, SessionError> {
+        let target = self
+            .transfer_target
+            .as_ref()
+            .ok_or(SessionError::NotConnected)?;
+        let transfer_host = client
+            .remote_host()
+            .filter(|host| !host.is_empty())
+            .unwrap_or_else(|| target.host.clone());
+        proto::check_transfer_host(target, &transfer_host)?;
+        Ok(transfer_host)
+    }
 }
 
 /// 带字节上限的内存写入器，用于在流式下载 TS6 S3/TCP 媒体时即时拒绝超限载荷并上报进度。
@@ -433,7 +445,7 @@ pub(super) struct MediaTransferState {
     avatar_revisions: HashMap<String, u64>,
     avatars_fetched_without_hash: HashSet<String>,
     in_flight_avatars: HashMap<AvatarFetchKey, AvatarWaiters>,
-    avatar_disk: crate::media::AvatarDiskQueue,
+    avatar_disk: Arc<crate::media::AvatarDiskQueue>,
     icon_disk: crate::media::IconDiskQueue,
     channel_image_disk: crate::media::ChannelImageDiskQueue,
     channel_passwords: HashMap<u64, String>,
@@ -447,9 +459,21 @@ pub(super) struct MediaTransferState {
 }
 
 impl MediaTransferState {
+    #[cfg(test)]
     pub(super) fn new(store_path: &std::path::Path, active_server_ids: &[&str]) -> Self {
+        Self::new_with_avatar_disk(
+            store_path,
+            active_server_ids,
+            Arc::new(crate::media::AvatarDiskQueue::new()),
+        )
+    }
+
+    pub(super) fn new_with_avatar_disk(
+        store_path: &std::path::Path,
+        active_server_ids: &[&str],
+        avatar_disk: Arc<crate::media::AvatarDiskQueue>,
+    ) -> Self {
         let icons = crate::media::IconCache::load_server_icons_only(store_path, active_server_ids);
-        let avatar_disk = crate::media::AvatarDiskQueue::new();
         let icon_disk = crate::media::IconDiskQueue::new();
         let channel_image_disk = crate::media::ChannelImageDiskQueue::new();
         let active_ids: Vec<String> = active_server_ids
@@ -628,6 +652,21 @@ impl MediaTransferState {
         if self.avatars_fetched_without_hash.is_empty() {
             self.avatars_fetched_without_hash.shrink_to_fit();
         }
+        if self.in_flight_channel_images.is_empty() {
+            self.in_flight_channel_images.shrink_to_fit();
+        }
+        if self.pending_channel_images.is_empty() {
+            self.pending_channel_images.shrink_to_fit();
+        }
+        if self.channel_passwords.is_empty() {
+            self.channel_passwords.shrink_to_fit();
+        }
+        if self.channel_image_dirs.is_empty() {
+            self.channel_image_dirs.shrink_to_fit();
+        }
+        if self.tcp_transfer_ids.is_empty() {
+            self.tcp_transfer_ids.shrink_to_fit();
+        }
     }
 
     pub(super) fn can_start_next_image(&self, now: tokio::time::Instant) -> bool {
@@ -744,6 +783,10 @@ impl MediaTransferState {
 
     pub(super) fn list_server_icons(&self) -> Vec<crate::ServerIconView> {
         self.icons.list_server_icons()
+    }
+
+    pub(super) fn list_server_icon_arcs(&self) -> Vec<(String, Arc<[u8]>)> {
+        self.icons.list_server_icon_arcs()
     }
 
     pub(super) fn load_self_avatar_snapshot(

@@ -883,10 +883,16 @@ class PreferencesStore {
   /// 等待已入队的写入落盘。调用前先停掉会触发写入的 UI，之后的新写入不再覆盖这次等待。
   Future<void> flush() => _writeCompleted;
 
-  static Future<PreferencesStore> load(String path, {String? cacheDir}) async {
+  static Future<PreferencesStore> load(
+    String path, {
+    String? cacheDir,
+    bool initializeSettings = true,
+  }) async {
     if (ffi.isRustLibInitialized) {
       try {
-        ffi.initSettings(storePath: path, cacheDir: cacheDir);
+        if (initializeSettings) {
+          ffi.initSettings(storePath: path, cacheDir: cacheDir);
+        }
         final jsonStr = ffi.getSettingsJson();
         final decoded = jsonDecode(jsonStr);
         if (decoded is Map) {

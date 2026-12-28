@@ -64,7 +64,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectAddressLabel => 'Server address';
 
   @override
-  String get connectAddressHint => 'ts.example.com or ts.example.com:9987';
+  String get connectAddressHint => 'Domain, IP, IPv6, or server nickname';
 
   @override
   String get connectNicknameLabel => 'Nickname';

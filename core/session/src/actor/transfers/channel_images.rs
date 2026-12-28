@@ -134,12 +134,7 @@ impl Actor {
             .map_err(crate::channel_tools::file_protocol_error)?;
             remote_path
         } else {
-            let target = self
-                .transfer_target
-                .as_ref()
-                .ok_or(SessionError::NotConnected)?;
-            proto::check_transfer_host(target, &target.host)?;
-            let host = target.host.clone();
+            let host = self.verified_tcp_transfer_host(&client)?;
 
             let dir_state = match self.media.channel_image_dirs.get(&channel_id).copied() {
                 Some(cached) => cached,
@@ -495,66 +490,62 @@ impl Actor {
                     }
                 }
             } else {
-                match self.transfer_target.as_ref() {
-                    None => Err((SessionError::NotConnected, false)),
-                    Some(target) => match proto::check_transfer_host(target, &target.host) {
-                        Err(err) => Err((err.into(), false)),
-                        Ok(()) => {
-                            let host = target.host.clone();
-                            self.media.pacer.record_dispatch(now);
-                            match tsclient_rs::init_file_download(
-                                &client,
-                                request.channel_id,
-                                &request.remote_path,
-                                &tsclient_rs::FileDownloadOptions {
-                                    password,
-                                    seek_position: 0,
-                                    timeout_ms: Some(10_000),
-                                },
-                            )
-                            .await
-                            {
-                                Ok(info) => {
-                                    // 第一阶段体积限制：建连前校验 ftinitdownload 声明大小。
-                                    if info.size == 0
-                                        || info.size > crate::media::MAX_IMAGE_BYTES as u64
-                                    {
-                                        let _ = tsclient_rs::stop_file_transfer(
-                                            &client,
-                                            info.server_file_transfer_id,
-                                            &tsclient_rs::FileTransferStopOptions {
-                                                remove_partial_file: false,
-                                                timeout_ms: Some(2_000),
-                                            },
-                                        )
-                                        .await;
-                                        Err((
-                                            if info.size == 0 {
-                                                SessionError::ImageUnsupportedFormat
-                                            } else {
-                                                SessionError::ImageTooLarge {
-                                                    max_bytes: crate::media::MAX_IMAGE_BYTES as u64,
-                                                }
-                                            },
-                                            false,
-                                        ))
-                                    } else if let Err(err) = validate_port(info.port) {
-                                        Err((err, false))
-                                    } else {
-                                        Ok(NegotiatedImage::Tcp { host, info })
-                                    }
-                                }
-                                Err(err) => {
-                                    let is_flood = is_ts_flood_error(&err);
-                                    let mapped = crate::channel_tools::file_protocol_error(err);
-                                    if matches!(mapped, SessionError::ChannelPasswordRequired) {
-                                        self.media.clear_channel_password(request.channel_id);
-                                    }
-                                    Err((mapped, is_flood))
+                match self.verified_tcp_transfer_host(&client) {
+                    Err(err) => Err((err, false)),
+                    Ok(host) => {
+                        self.media.pacer.record_dispatch(now);
+                        match tsclient_rs::init_file_download(
+                            &client,
+                            request.channel_id,
+                            &request.remote_path,
+                            &tsclient_rs::FileDownloadOptions {
+                                password,
+                                seek_position: 0,
+                                timeout_ms: Some(10_000),
+                            },
+                        )
+                        .await
+                        {
+                            Ok(info) => {
+                                // 第一阶段体积限制：建连前校验 ftinitdownload 声明大小。
+                                if info.size == 0
+                                    || info.size > crate::media::MAX_IMAGE_BYTES as u64
+                                {
+                                    let _ = tsclient_rs::stop_file_transfer(
+                                        &client,
+                                        info.server_file_transfer_id,
+                                        &tsclient_rs::FileTransferStopOptions {
+                                            remove_partial_file: false,
+                                            timeout_ms: Some(2_000),
+                                        },
+                                    )
+                                    .await;
+                                    Err((
+                                        if info.size == 0 {
+                                            SessionError::ImageUnsupportedFormat
+                                        } else {
+                                            SessionError::ImageTooLarge {
+                                                max_bytes: crate::media::MAX_IMAGE_BYTES as u64,
+                                            }
+                                        },
+                                        false,
+                                    ))
+                                } else if let Err(err) = validate_port(info.port) {
+                                    Err((err, false))
+                                } else {
+                                    Ok(NegotiatedImage::Tcp { host, info })
                                 }
                             }
+                            Err(err) => {
+                                let is_flood = is_ts_flood_error(&err);
+                                let mapped = crate::channel_tools::file_protocol_error(err);
+                                if matches!(mapped, SessionError::ChannelPasswordRequired) {
+                                    self.media.clear_channel_password(request.channel_id);
+                                }
+                                Err((mapped, is_flood))
+                            }
                         }
-                    },
+                    }
                 }
             };
 
@@ -660,7 +651,7 @@ impl Actor {
                                 seek_position: 0,
                                 transfer: tsclient_rs::S3TransferOptions {
                                     http_client: Some(crate::downloads::s3_http_client()),
-                                    // URL 已由 validate_s3_presigned_url 校验协议与官方主机边界，允许自托管 HTTP S3。
+                                    // URL 已由 validate_s3_presigned_url 校验协议与非空主机，允许局域网或自建 HTTP S3。
                                     allow_insecure_http: Some(true),
                                     signal: Some(abort.clone()),
                                     on_progress: Some(s3_progress),

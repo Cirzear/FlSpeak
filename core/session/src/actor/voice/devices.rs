@@ -114,8 +114,14 @@ impl Actor {
             self.voice_state.mic_gain_db = next_gain;
             let _ = self.voice.set_mic_gain_db(next_gain);
         }
-        if emit_event && gain_changed {
-            self.emit_voice_state();
+        if gain_changed {
+            if emit_event {
+                self.emit_voice_state();
+            } else {
+                self.hydration.update(|snap| {
+                    snap.voice.mic_gain_db = next_gain;
+                });
+            }
         }
     }
 
@@ -577,8 +583,20 @@ impl Actor {
         if !self.sound_cues_dirty {
             let mut normalized = audio.clone();
             normalized.normalize_sound_cues();
+            let custom_changed = self.sound_cues.custom_files != normalized.sound_cues.custom_files;
             self.sound_cues = normalized.sound_cues;
+            if custom_changed {
+                self.sound_cue_store.invalidate_all_sources();
+            } else if !self.sound_cues.enabled {
+                self.sound_cue_store.clear_decoded_cache();
+            }
         }
+        let member_audio = self.member_audio.clone();
+        let sound_cues = self.sound_cues.clone();
+        self.hydration.update(|snap| {
+            snap.member_audio = member_audio;
+            snap.sound_cues = sound_cues;
+        });
     }
 
     pub(in crate::actor) fn sync_persisted_vad(&mut self) {

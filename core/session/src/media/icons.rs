@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::cache::{self, DiskJob, DiskQueue, MediaCacheSpec};
 
@@ -20,7 +21,7 @@ const CHANNEL_ICON_SPEC: MediaCacheSpec = MediaCacheSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CachedServerIcon {
     icon_id: u32,
-    bytes: Vec<u8>,
+    bytes: Arc<[u8]>,
 }
 
 /// 管理单服服务器图标（内存索引 + `server-icons/`）与频道图标（`channel-icons/`）的磁盘缓存。
@@ -91,7 +92,13 @@ fn load_server_icons(
         let bin_path = server_icon_file_path(&dir, &server_id);
         match std::fs::read(&bin_path) {
             Ok(bytes) if !bytes.is_empty() && bytes.len() <= MAX_ICON_BYTES => {
-                cache.insert(server_id, CachedServerIcon { icon_id, bytes });
+                cache.insert(
+                    server_id,
+                    CachedServerIcon {
+                        icon_id,
+                        bytes: Arc::from(bytes),
+                    },
+                );
             }
             _ => {
                 let _ = std::fs::remove_file(&bin_path);
@@ -139,8 +146,13 @@ impl IconCache {
         if icon_id == 0 || bytes.is_empty() || bytes.len() > MAX_ICON_BYTES {
             return Err("invalid server icon cache data".to_string());
         }
-        self.server_icons
-            .insert(server_id.to_string(), CachedServerIcon { icon_id, bytes });
+        self.server_icons.insert(
+            server_id.to_string(),
+            CachedServerIcon {
+                icon_id,
+                bytes: Arc::from(bytes),
+            },
+        );
         Ok(self.server_icon_index_snapshot())
     }
 
@@ -163,9 +175,16 @@ impl IconCache {
             return None;
         }
         let entry = self.server_icons.remove(old_id)?;
-        let bytes = entry.bytes.clone();
+        let bytes = entry.bytes.to_vec();
         self.server_icons.insert(new_id.to_string(), entry);
         Some((bytes, self.server_icon_index_snapshot()))
+    }
+
+    pub(crate) fn list_server_icon_arcs(&self) -> Vec<(String, Arc<[u8]>)> {
+        self.server_icons
+            .iter()
+            .map(|(server_id, entry)| (server_id.clone(), Arc::clone(&entry.bytes)))
+            .collect()
     }
 
     pub(crate) fn list_server_icons(&self) -> Vec<crate::ServerIconView> {
@@ -173,7 +192,7 @@ impl IconCache {
             .iter()
             .map(|(server_id, entry)| crate::ServerIconView {
                 server_id: server_id.clone(),
-                bytes: entry.bytes.clone(),
+                bytes: entry.bytes.to_vec(),
             })
             .collect()
     }
@@ -205,8 +224,13 @@ impl IconCache {
             true,
             "server icon",
         )?;
-        self.server_icons
-            .insert(server_id.to_string(), CachedServerIcon { icon_id, bytes });
+        self.server_icons.insert(
+            server_id.to_string(),
+            CachedServerIcon {
+                icon_id,
+                bytes: Arc::from(bytes),
+            },
+        );
         write_server_icon_index(&dir, &self.server_icons)
     }
 
@@ -255,7 +279,7 @@ impl IconCache {
         let Some(entry) = self.server_icons.remove(old_id) else {
             return Ok(None);
         };
-        let bytes = entry.bytes.clone();
+        let bytes = entry.bytes.to_vec();
         if !store_path.as_os_str().is_empty() {
             let dir = server_icons_dir(store_path);
             cache::write_atomic(

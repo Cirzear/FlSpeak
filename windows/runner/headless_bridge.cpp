@@ -464,9 +464,11 @@ bool HeadlessBridge::Shutdown() {
 }
 
 void HeadlessBridge::ReclaimMemory() {
+  // 仅归还 CRT 与进程堆的空闲页，不驱逐工作集，避免通话音频抖动与重开窗口硬缺页卡顿。
   _heapmin();
-  ::SetProcessWorkingSetSizeEx(::GetCurrentProcess(), static_cast<SIZE_T>(-1),
-                               static_cast<SIZE_T>(-1), 0);
+  if (HANDLE process_heap = ::GetProcessHeap(); process_heap != nullptr) {
+    ::HeapCompact(process_heap, 0);
+  }
 }
 
 std::string HeadlessBridge::PreferredSystemLocale() {

@@ -171,13 +171,7 @@ impl PlaybackLoopState {
                     self.recovery.reset();
                     drop(self.stream.take());
                     self.converter = None;
-                    let was_deafened = self.pipeline.is_deafened();
-                    self.pipeline = PlaybackPipeline::new();
-                    self.pipeline.set_deafened(was_deafened);
-                    self.pipeline
-                        .set_priority_speakers(self.priority_speakers.iter().copied());
-                    self.pipeline
-                        .set_member_audio(self.member_audio.iter().copied());
+                    self.reset_idle_pipeline();
                     (self.sink)(AudioEvent::PlaybackState { ready: false });
                 }
             }
@@ -383,6 +377,18 @@ impl PlaybackLoopState {
         }
     }
 
+    fn reset_idle_pipeline(&mut self) {
+        let was_deafened = self.pipeline.is_deafened();
+        self.pipeline = PlaybackPipeline::new();
+        self.pipeline.set_deafened(was_deafened);
+        self.pipeline
+            .set_priority_speakers(self.priority_speakers.iter().copied());
+        self.pipeline
+            .set_member_audio(self.member_audio.iter().copied());
+        self.converted.clear();
+        self.converted.shrink_to_fit();
+    }
+
     pub(super) fn maybe_suspend_playback(&mut self, now: Instant) {
         if self.cue_ephemeral_active {
             if self.suspended || self.stream.is_none() || !self.pipeline.is_idle() {
@@ -402,6 +408,7 @@ impl PlaybackLoopState {
                 drop(self.stream.take());
                 self.converter = None;
                 self.recovery.reset();
+                self.reset_idle_pipeline();
             }
             return;
         }

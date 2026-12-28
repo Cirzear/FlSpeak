@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Archived: 2026-12-28
+
 ## Problem
 
 原 `core/policy` 同时承载服务器档案、地址解析、禁连清单、T1/T2 登记和 `DenyResolver`。录入、连接、FFI 和图片抓取各自重复引用 policy，改一处边界需要同步多处审查，且`ServerProfile` 这类纯数据模型被误当成合规代码。

@@ -1,6 +1,6 @@
 //! Actor-side member local audio override resolution and local sound cue orchestration.
 
-use audio::cues::SoundCueKind;
+use audio::cues::{MAX_CUE_FILE_BYTES, SoundCueKind};
 use audio::member_audio::MemberAudioParams;
 
 use crate::sound_cues;
@@ -76,55 +76,44 @@ impl Actor {
         Ok(())
     }
 
-    pub(in crate::actor) fn schedule_load_custom_sound_cues(&self) {
-        if self.store_path.as_os_str().is_empty() || self.sound_cues.custom_files.is_empty() {
+    pub(in crate::actor) fn register_builtin_sound_cues(&mut self, assets: Vec<(String, Vec<u8>)>) {
+        for (cue_id, bytes) in assets {
+            let Some(kind) = SoundCueKind::from_id(&cue_id) else {
+                tracing::warn!(target: "session", cue_id = %cue_id, "ignoring unknown built-in sound cue id");
+                continue;
+            };
+            if bytes.is_empty() || bytes.len() > MAX_CUE_FILE_BYTES {
+                tracing::warn!(
+                    target: "session",
+                    cue_id = %cue_id,
+                    bytes = bytes.len(),
+                    "ignoring invalid built-in sound cue payload"
+                );
+                continue;
+            }
+            self.sound_cue_store
+                .set_builtin_bytes(kind, Arc::from(bytes));
+        }
+    }
+
+    pub(in crate::actor) fn handle_sound_cue_decoded(
+        &mut self,
+        kind: SoundCueKind,
+        source_generation: u64,
+        samples: Arc<[f32]>,
+        gain: f32,
+        bypass_deafen: bool,
+    ) {
+        if source_generation != self.sound_cue_store.source_generation(kind) {
             return;
         }
-        let Ok(handle) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        let store_path = self.store_path.clone();
-        let custom_files = self.sound_cues.custom_files.clone();
-        let signals = self.signals.clone();
-        handle.spawn_blocking(move || {
-            let loaded = sound_cues::load_custom_cues_blocking(&store_path, &custom_files);
-            let _ = signals.send(SessionSignal::CustomSoundCuesLoaded(loaded));
-        });
-    }
-
-    pub(in crate::actor) fn spawn_register_builtin_sound_cues(
-        &self,
-        assets: Vec<(String, Vec<u8>)>,
-        reply: oneshot::Sender<Result<(), SessionError>>,
-    ) {
-        let Ok(handle) = tokio::runtime::Handle::try_current() else {
-            let _ = reply.send(Err(SessionError::Closed));
-            return;
-        };
-        let signals = self.signals.clone();
-        handle.spawn_blocking(move || {
-            let decoded = sound_cues::decode_builtin_cues_blocking(assets);
-            let _ = signals.send(SessionSignal::BuiltinSoundCuesLoaded { decoded, reply });
-        });
-    }
-
-    pub(in crate::actor) fn handle_builtin_sound_cues_loaded(
-        &mut self,
-        decoded: Vec<(SoundCueKind, Arc<[f32]>)>,
-        reply: oneshot::Sender<Result<(), SessionError>>,
-    ) {
-        for (kind, samples) in decoded {
-            self.sound_cue_store.set_builtin(kind, samples);
+        if !self.power.is_deep_sleep() && self.sound_cues.enabled {
+            self.sound_cue_store.put_cached(kind, Arc::clone(&samples));
         }
-        let _ = reply.send(Ok(()));
-    }
-
-    pub(in crate::actor) fn handle_custom_sound_cues_loaded(
-        &mut self,
-        loaded: Vec<(SoundCueKind, Arc<[f32]>)>,
-    ) {
-        for (kind, samples) in loaded {
-            self.sound_cue_store.set_custom(kind, samples);
+        if self.audio_enabled {
+            let _ = self
+                .voice
+                .play_cue(kind.group(), samples, gain, bypass_deafen);
         }
     }
 
@@ -155,6 +144,9 @@ impl Actor {
             self.sound_cues_dirty = true;
         }
 
+        if !self.sound_cues.enabled {
+            self.sound_cue_store.clear_decoded_cache();
+        }
         if self.sound_cues != prev || persist {
             self.emit(SessionEvent::SoundCuesChanged(self.sound_cues.clone()));
         }
@@ -223,7 +215,10 @@ impl Actor {
                     let _ = reply.send(Err(err));
                     return;
                 }
-                self.sound_cue_store.set_custom(kind, samples);
+                self.sound_cue_store.invalidate_source(kind);
+                if !self.power.is_deep_sleep() && self.sound_cues.enabled {
+                    self.sound_cue_store.put_cached(kind, samples);
+                }
                 self.emit(SessionEvent::SoundCuesChanged(self.sound_cues.clone()));
                 Ok(())
             }
@@ -261,7 +256,7 @@ impl Actor {
                     );
                 }
             }
-            self.sound_cue_store.remove_custom(kind);
+            self.sound_cue_store.invalidate_source(kind);
             self.emit(SessionEvent::SoundCuesChanged(self.sound_cues.clone()));
         }
         Ok(())
@@ -297,13 +292,44 @@ impl Actor {
         }
         #[cfg(test)]
         self.played_cues.push((kind, bypass_deafen));
-        if self.audio_enabled
-            && let Some(samples) = self.sound_cue_store.resolve(kind)
-        {
+        if !self.audio_enabled {
+            return;
+        }
+        if let Some(samples) = self.sound_cue_store.get_cached(kind) {
             let _ = self
                 .voice
                 .play_cue(kind.group(), samples, gain, bypass_deafen);
+            return;
         }
+        let custom_filename = (!self.store_path.as_os_str().is_empty())
+            .then(|| self.sound_cues.custom_files.get(kind.id()).cloned())
+            .flatten();
+        let builtin_bytes = self.sound_cue_store.builtin_bytes(kind);
+        if custom_filename.is_none() && builtin_bytes.is_none() {
+            return;
+        }
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let source_generation = self.sound_cue_store.source_generation(kind);
+        let store_path = self.store_path.clone();
+        let signals = self.signals.clone();
+        handle.spawn_blocking(move || {
+            if let Some(samples) = sound_cues::decode_cue_for_play_blocking(
+                &store_path,
+                kind,
+                custom_filename.as_deref(),
+                builtin_bytes.as_deref(),
+            ) {
+                let _ = signals.send(SessionSignal::SoundCueDecoded {
+                    kind,
+                    source_generation,
+                    samples,
+                    gain,
+                    bypass_deafen,
+                });
+            }
+        });
     }
 
     /// Updates the peer roster for the current channel from a snapshot.
@@ -724,5 +750,81 @@ mod tests {
                 (SoundCueKind::Disconnect, false),
             ]
         );
+    }
+
+    #[test]
+    fn sound_cue_decoded_cache_is_lazy_evicted_on_deep_sleep_and_not_populated_while_sleeping() {
+        let mut actor = audio_actor();
+        let poke_ogg = std::fs::read(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join("..")
+                .join("assets")
+                .join("sounds")
+                .join("poke.ogg"),
+        )
+        .expect("read poke.ogg");
+
+        // Registering built-in cues stores compact compressed bytes without eager PCM decoding.
+        actor.register_builtin_sound_cues(vec![("poke".into(), poke_ogg)]);
+        assert_eq!(actor.sound_cue_store.builtin_bytes_len(), 1);
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 0);
+
+        let generation = actor.sound_cue_store.source_generation(SoundCueKind::Poke);
+        let samples: Arc<[f32]> = Arc::from(vec![0.1f32; 192]);
+
+        // Foreground caches decoded PCM for low-latency repeat plays.
+        actor.handle_sound_cue_decoded(
+            SoundCueKind::Poke,
+            generation,
+            Arc::clone(&samples),
+            0.8,
+            false,
+        );
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 1);
+
+        // Entering DeepSleep evicts decoded PCM while keeping compressed built-ins.
+        actor.set_power_mode(PowerMode::DeepSleep);
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 0);
+        assert_eq!(actor.sound_cue_store.builtin_bytes_len(), 1);
+
+        // Playing a cue during DeepSleep decodes transiently without retaining PCM in cache.
+        actor.handle_sound_cue_decoded(
+            SoundCueKind::Poke,
+            generation,
+            Arc::clone(&samples),
+            0.8,
+            false,
+        );
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 0);
+
+        // Returning to Foreground and disabling cues also evicts cached PCM.
+        actor.set_power_mode(PowerMode::Foreground);
+        actor.handle_sound_cue_decoded(
+            SoundCueKind::Poke,
+            generation,
+            Arc::clone(&samples),
+            0.8,
+            false,
+        );
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 1);
+        actor
+            .set_sound_cues_config(
+                SoundCuesSettings {
+                    enabled: false,
+                    ..SoundCuesSettings::default()
+                },
+                false,
+            )
+            .unwrap();
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 0);
+
+        // Stale source_generation decodes never repopulate the cache.
+        actor
+            .set_sound_cues_config(SoundCuesSettings::default(), false)
+            .unwrap();
+        actor.sound_cue_store.invalidate_source(SoundCueKind::Poke);
+        actor.handle_sound_cue_decoded(SoundCueKind::Poke, generation, samples, 0.8, false);
+        assert_eq!(actor.sound_cue_store.decoded_cache_len(), 0);
     }
 }

@@ -1,12 +1,14 @@
 import React from 'react';
+import { getBrandIconSrc, type ThemeMode } from '../hooks/useTheme';
 import type { TranslationKey } from '../i18n/translations';
 
 interface FooterProps {
   repoSlug: string;
+  theme: ThemeMode;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
-export const Footer: React.FC<FooterProps> = ({ repoSlug, t }) => {
+export const Footer: React.FC<FooterProps> = ({ repoSlug, theme, t }) => {
   const repoUrl = `https://github.com/${repoSlug}`;
 
   return (
@@ -16,9 +18,12 @@ export const Footer: React.FC<FooterProps> = ({ repoSlug, t }) => {
           <div className="footer-brand-row">
             <span className="footer-brand-mark" aria-hidden="true">
               <img
-                src={`${import.meta.env.BASE_URL}icon.png`}
+                src={getBrandIconSrc(theme)}
                 alt=""
                 className="footer-brand-icon-img"
+                onLoad={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = '';
+                }}
                 onError={(e) => {
                   (e.currentTarget as HTMLElement).style.display = 'none';
                 }}
