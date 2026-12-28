@@ -1063,6 +1063,129 @@ void main() {
     },
   );
 
+  testWidgets(
+    'GlyphSegmentedControl keeps state and animates smoothly across chat and other tabs',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await _mount(tester, size: const Size(1280, 800));
+        final control = find.byWidgetPredicate(
+          (widget) => widget is GlyphSegmentedControl,
+        );
+        final alignFinder = find.descendant(
+          of: control,
+          matching: find.byType(AnimatedAlign),
+        );
+        Finder segment(String label) => find.descendant(
+          of: control,
+          matching: find.bySemanticsLabel(label),
+        );
+        double indicatorOffset() {
+          final alignRect = tester.getRect(alignFinder);
+          final indicatorRect = tester.getRect(
+            find.descendant(
+              of: alignFinder,
+              matching: find.byType(FractionallySizedBox),
+            ),
+          );
+          return indicatorRect.left - alignRect.left;
+        }
+
+        final searchSlotFinder = find.byKey(
+          const ValueKey('scaffold-search-slot'),
+        );
+        List<double> glyphFills() => [
+          for (final icon in tester.widgetList<GlyphIcon>(
+            find.descendant(of: control, matching: find.byType(GlyphIcon)),
+          ))
+            icon.fill ?? -1,
+        ];
+
+        final initialAlign = tester.element(alignFinder);
+        final chatCtrlLeft = tester.getRect(control).left;
+        final chatIndOffset = indicatorOffset();
+        final chatSlotWidth = tester.getSize(searchSlotFinder).width;
+        expect(chatSlotWidth, greaterThan(0));
+        expect(find.semantics.byLabel(_zh.chatSearchMessages), findsOne);
+
+        // chat -> media: keeps AnimatedAlign state, slides indicator, animates glyph fill,
+        // and smoothly collapses search slot without moving the segmented control.
+        await tester.tap(segment(_zh.chatTabMedia));
+        await tester.pump();
+        expect(find.semantics.byLabel(_zh.chatSearchMessages), findsNothing);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(identical(tester.element(alignFinder), initialAlign), isTrue);
+        expect(tester.getRect(control).left, closeTo(chatCtrlLeft, 0.5));
+        final mediaMidSlotWidth = tester.getSize(searchSlotFinder).width;
+        final mediaMidIndOffset = indicatorOffset();
+        final mediaMidFills = glyphFills();
+        expect(mediaMidSlotWidth, greaterThan(0));
+        expect(mediaMidSlotWidth, lessThan(chatSlotWidth));
+        expect(mediaMidIndOffset, greaterThan(chatIndOffset));
+        expect(mediaMidFills[0], greaterThan(0));
+        expect(mediaMidFills[0], lessThan(1));
+        expect(mediaMidFills[1], greaterThan(0));
+        expect(mediaMidFills[1], lessThan(1));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel(_zh.chatSearchMessages), findsNothing);
+        expect(tester.getSize(searchSlotFinder).width, closeTo(0, 0.5));
+        expect(tester.getRect(control).left, closeTo(chatCtrlLeft, 0.5));
+        final mediaIndOffset = indicatorOffset();
+        expect(mediaMidIndOffset, lessThan(mediaIndOffset));
+
+        // media -> files -> details: stays mounted and animates indicator.
+        await tester.tap(segment(_zh.chatTabFiles));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(identical(tester.element(alignFinder), initialAlign), isTrue);
+        final filesMidIndOffset = indicatorOffset();
+        expect(filesMidIndOffset, greaterThan(mediaIndOffset));
+        await tester.pumpAndSettle();
+        final filesIndOffset = indicatorOffset();
+        expect(filesMidIndOffset, lessThan(filesIndOffset));
+
+        await tester.tap(segment(_zh.chatTabDetails));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(identical(tester.element(alignFinder), initialAlign), isTrue);
+        final detailsMidIndOffset = indicatorOffset();
+        expect(detailsMidIndOffset, greaterThan(filesIndOffset));
+        await tester.pumpAndSettle();
+        final detailsIndOffset = indicatorOffset();
+        expect(detailsMidIndOffset, lessThan(detailsIndOffset));
+
+        // details -> chat: keeps AnimatedAlign state, slides indicator, animates glyph fill,
+        // and smoothly expands search slot without moving the segmented control.
+        await tester.tap(segment(_zh.chatTabMessages));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(identical(tester.element(alignFinder), initialAlign), isTrue);
+        expect(tester.getRect(control).left, closeTo(chatCtrlLeft, 0.5));
+        final returnMidSlotWidth = tester.getSize(searchSlotFinder).width;
+        final returnMidIndOffset = indicatorOffset();
+        final returnMidFills = glyphFills();
+        expect(returnMidSlotWidth, greaterThan(0));
+        expect(returnMidSlotWidth, lessThan(chatSlotWidth));
+        expect(returnMidIndOffset, lessThan(detailsIndOffset));
+        expect(returnMidIndOffset, greaterThan(chatIndOffset));
+        expect(returnMidFills[3], greaterThan(0));
+        expect(returnMidFills[3], lessThan(1));
+        expect(returnMidFills[0], greaterThan(0));
+        expect(returnMidFills[0], lessThan(1));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(searchSlotFinder).width,
+          closeTo(chatSlotWidth, 0.5),
+        );
+        expect(tester.getRect(control).left, closeTo(chatCtrlLeft, 0.5));
+        expect(indicatorOffset(), closeTo(chatIndOffset, 0.5));
+        expect(find.semantics.byLabel(_zh.chatSearchMessages), findsOne);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
+
   testWidgets('workspace view icons do not start window dragging', (
     tester,
   ) async {
