@@ -159,7 +159,7 @@ html[lang='zh-CN'] .bento-footnote {
   text-underline-offset: 2px;
 }
 
-/* Vignette 1: Headless Tray (~8 MB) */
+/* Vignette 1: Headless Tray (~80 MB) */
 .bento-stage-tray {
   justify-content: flex-start;
   padding-top: 16px;
@@ -304,7 +304,7 @@ html[lang='zh-CN'] .bento-footnote {
 
 .tray-mem-fill.is-tray {
   height: 100%;
-  width: 14%;
+  width: 67%;
   border-radius: 99px;
   background: var(--m3-primary);
   transform-origin: left center;

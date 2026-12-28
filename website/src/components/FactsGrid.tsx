@@ -60,7 +60,7 @@ export const FactsGrid: React.FC<FactsGridProps> = ({ t }) => {
       </div>
 
       <div className="bento-grid" role="list">
-        {/* Card 1 (Wide): ~8 MB in Tray / Headless Tray */}
+        {/* Card 1 (Wide): ~80 MB memory / Headless Tray */}
         <article
           role="listitem"
           className="bento-card is-wide"
@@ -93,14 +93,14 @@ export const FactsGrid: React.FC<FactsGridProps> = ({ t }) => {
 
               <div className="tray-mem-block">
                 <div className="tray-mem-row">
-                  <span className="tray-mem-label">Headless tray</span>
-                  <span className="tray-mem-val">~8 MB</span>
+                  <span className="tray-mem-label">In call</span>
+                  <span className="tray-mem-val">~80 MB</span>
                 </div>
                 <div className="tray-mem-track">
                   <div className="tray-mem-fill is-tray" />
                 </div>
                 <div className="tray-mem-meta">
-                  <span>UI engine unloaded</span>
+                  <span>~33% less than TS3</span>
                   <span>Rust audio live</span>
                 </div>
               </div>
@@ -110,6 +110,7 @@ export const FactsGrid: React.FC<FactsGridProps> = ({ t }) => {
           <div className="bento-copy">
             <h3 className="bento-title">{t('fact1Title')}</h3>
             <p className="bento-body">{t('fact1Body')}</p>
+            <p className="bento-footnote">{t('fact1Footnote')}</p>
           </div>
         </article>
 

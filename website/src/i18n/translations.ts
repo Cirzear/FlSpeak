@@ -36,15 +36,16 @@ export const translations = {
     // FactsGrid (Bento Showcase)
     featuresEyebrow: '设计细节',
     featuresHeading: '克制，轻量，但该有的都在',
-    fact1Title: '无头托盘 · ~8\u00a0MB 内存',
-    fact1Body: '隐藏至系统托盘 30\u00a0秒后自动卸载 Flutter 界面引擎，仅保留 Rust 音频与协议核心驻留后台，实测占用 5–10\u00a0MB。',
+    fact1Title: '比官方 TS3 低约 33%',
+    fact1Body: '隐藏至系统托盘 30\u00a0秒后自动卸载 Flutter 界面引擎，仅保留 Rust 音频与协议核心驻留后台，内存比官方 TS3 低约 33%。',
+    fact1Footnote: '* 实际占用因系统与负载而异。',
     fact2Title: 'tsclient-rs 驱动',
     fact2Body: '基于 tsclient-rs 强力驱动，补齐低占用的最后一块拼图。',
     fact3Title: '开源 · AGPL-3.0',
     fact3Body: '覆盖 Windows、macOS、Linux 与 Android。',
     fact4Title: 'OpenProtocol',
     fact4Body: '客户端间开放扩展协议：自动识别对端客户端与机器人身份，并在输入框原生弹出机器人指令补全。',
-    fact4FootnotePrefix: '原生适配 TSClaw，同样支持 ',
+    fact4FootnotePrefix: '* 原生适配 TSClaw，同样支持 ',
     fact4FootnoteLink: 'teamspeak-music-bot',
 
     // Changelog Section
@@ -182,15 +183,16 @@ export const translations = {
     // FactsGrid (Bento Showcase)
     featuresEyebrow: 'Built for everyday voice',
     featuresHeading: 'Light in the tray, sharp in the room',
-    fact1Title: '~8\u00a0MB in Tray',
-    fact1Body: 'Hide FlSpeak to the system tray and it unloads the Flutter UI engine after 30s, keeping the Rust voice core live at ~5–10\u00a0MB RAM.',
+    fact1Title: '~33% Less than TS3',
+    fact1Body: 'Hide FlSpeak to the system tray and it unloads the Flutter UI engine after 30s, keeping the Rust voice core live with ~33% less memory than official TS3.',
+    fact1Footnote: '* Actual usage varies by OS and load.',
     fact2Title: 'Powered by tsclient-rs',
     fact2Body: 'Powered by tsclient-rs — the final piece of a truly lightweight footprint.',
     fact3Title: 'Open Source · AGPL-3.0',
     fact3Body: 'Available for Windows, macOS, Linux, and Android.',
     fact4Title: 'OpenProtocol',
     fact4Body: 'Open peer and bot discovery. Detects client and bot identities and pops up native command autocomplete in the composer.',
-    fact4FootnotePrefix: 'Built with TSClaw, and also supports ',
+    fact4FootnotePrefix: '* Built with TSClaw, and also supports ',
     fact4FootnoteLink: 'teamspeak-music-bot',
 
     // Changelog Section
