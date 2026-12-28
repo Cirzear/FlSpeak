@@ -58,7 +58,24 @@ mixin _SessionMediaTransfersMixin on _SessionControllerBase {
             );
             return null;
           }
-          uploader = CloudChatImageUploader(cdk);
+          uploader = CloudChatImageUploader(
+            cdk,
+            onQuotaUpdated: (quota) {
+              if (!ref.mounted) return;
+              if (ref
+                  .read(cloudQuotaWarningTrackerProvider)
+                  .shouldNotifyLowQuota(cdk, quota)) {
+                final remaining = quota.monthlyQuotaBytes > quota.usedBytes
+                    ? quota.monthlyQuotaBytes - quota.usedBytes
+                    : 0;
+                _notify(
+                  l10n.cloudImageQuotaLowWarning(formatByteSize(remaining)),
+                  tone: NoticeTone.warning,
+                  action: NoticeAction.openImageUploadSettings,
+                );
+              }
+            },
+          );
         case ImageUploadMode.customHttpPut:
           final config = settings.httpPut;
           if (config == null) {
@@ -73,7 +90,16 @@ mixin _SessionMediaTransfersMixin on _SessionControllerBase {
       return await uploader.upload(bytes, onProgress: onProgress);
     } on CoreError catch (error) {
       if (ref.mounted) {
-        _notifyCoreError(error);
+        switch (error) {
+          case CoreError_CloudQuotaExceeded() || CoreError_CloudDailyIpLimit():
+            _notify(
+              describeCoreError(error, l10n),
+              tone: NoticeTone.warning,
+              action: NoticeAction.openImageUploadSettings,
+            );
+          default:
+            _notifyCoreError(error);
+        }
       }
       return null;
     } on Exception {

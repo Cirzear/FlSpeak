@@ -1,6 +1,8 @@
 //! 第三方图片 URL 的抓取器：SSRF 防护、磁盘 LRU 缓存、并发限流、单飞合并与像素维度守卫。
 
 use std::collections::HashMap;
+use std::error::Error as StdError;
+use std::fmt;
 use std::io::Cursor;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
@@ -8,6 +10,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, LOCATION};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
@@ -25,6 +28,7 @@ const MAX_REDIRECTS: usize = 3;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_CONCURRENT_REMOTE_FETCHES: usize = 3;
 const REMOTE_IMAGE_MTIME_TOUCH_INTERVAL: Duration = Duration::from_secs(3600);
 const NEGATIVE_CACHE_TTL: Duration = Duration::from_secs(60);
@@ -637,7 +641,7 @@ async fn fetch_image_network(
             .get(current.clone())
             .send()
             .await
-            .map_err(|err| ImageError::Request(err.to_string()))?;
+            .map_err(map_fetch_request_error)?;
 
         if response.status().is_redirection() {
             if redirects == MAX_REDIRECTS {
@@ -787,50 +791,117 @@ fn is_forbidden_local_host(host: &str) -> bool {
         || normalized.ends_with(".lan")
 }
 
-async fn build_client(url: &Url) -> Result<Client, ImageError> {
-    let host = url
-        .host_str()
-        .ok_or_else(|| ImageError::InvalidUrl("hostname is missing".into()))?;
-    let port = url
-        .port_or_known_default()
-        .ok_or_else(|| ImageError::InvalidUrl("port is missing".into()))?;
+#[derive(Debug)]
+struct BlockedAddressError(String);
 
-    let (mut builder, has_proxy) = crate::proxy::configure(
+impl fmt::Display for BlockedAddressError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "blocked image address: {}", self.0)
+    }
+}
+
+impl StdError for BlockedAddressError {}
+
+/// 共享连接池专用的公网 DNS 解析器：建连前校验所有返回地址，拒绝任何非公网 IP 以防 SSRF 与 DNS 重绑定。
+struct PublicOnlyDnsResolver;
+
+fn filter_public_addresses(
+    host: &str,
+    addresses: impl IntoIterator<Item = SocketAddr>,
+) -> Result<Vec<SocketAddr>, Box<dyn StdError + Send + Sync>> {
+    let mut public_addresses = Vec::new();
+    for address in addresses {
+        if !is_public_ip(address.ip()) {
+            return Err(Box::new(BlockedAddressError(format!(
+                "{host} -> {}",
+                address.ip()
+            ))));
+        }
+        public_addresses.push(address);
+    }
+    if public_addresses.is_empty() {
+        return Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "DNS returned no results",
+        )));
+    }
+    Ok(public_addresses)
+}
+
+impl Resolve for PublicOnlyDnsResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let addresses = tokio::net::lookup_host((host.as_str(), 0))
+                .await
+                .map_err(|err| -> Box<dyn StdError + Send + Sync> { Box::new(err) })?;
+            let public_addresses = filter_public_addresses(&host, addresses)?;
+            let addrs: Addrs = Box::new(public_addresses.into_iter());
+            Ok(addrs)
+        })
+    }
+}
+
+fn map_fetch_request_error(err: reqwest::Error) -> ImageError {
+    let mut cursor: Option<&(dyn StdError + 'static)> = Some(&err);
+    while let Some(source) = cursor {
+        if let Some(blocked) = source.downcast_ref::<BlockedAddressError>() {
+            return ImageError::BlockedAddress(blocked.0.clone());
+        }
+        cursor = source.source();
+    }
+    ImageError::Request(err.to_string())
+}
+
+static REMOTE_IMAGE_CLIENT_CACHE: OnceLock<Mutex<Option<(crate::proxy::ProxyConfig, Client)>>> =
+    OnceLock::new();
+
+fn cached_remote_image_client(config: &crate::proxy::ProxyConfig) -> Result<Client, ImageError> {
+    let cache = REMOTE_IMAGE_CLIENT_CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.lock();
+        if let Some((cached_config, client)) = guard.as_ref()
+            && cached_config == config
+        {
+            return Ok(client.clone());
+        }
+    }
+    let mut builder = crate::proxy::apply(
         Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
+            .pool_idle_timeout(POOL_IDLE_TIMEOUT)
             .redirect(Policy::none()),
+        config,
     );
+    if !config.has_proxy() {
+        builder = builder.dns_resolver(Arc::new(PublicOnlyDnsResolver));
+    }
+    let client = builder
+        .build()
+        .map_err(|err| ImageError::Request(err.to_string()))?;
+    *cache.lock() = Some((config.clone(), client.clone()));
+    Ok(client)
+}
+
+async fn build_client(url: &Url) -> Result<Client, ImageError> {
+    let host = url
+        .host_str()
+        .ok_or_else(|| ImageError::InvalidUrl("hostname is missing".into()))?;
+    let _port = url
+        .port_or_known_default()
+        .ok_or_else(|| ImageError::InvalidUrl("port is missing".into()))?;
 
     let literal_host = server::normalize_host(host);
-    if let Ok(ip) = literal_host.parse::<IpAddr>() {
-        if !is_public_ip(ip) {
-            return Err(ImageError::BlockedAddress(host.to_string()));
-        }
-    } else if !has_proxy {
-        let addresses = tokio::net::lookup_host((host, port))
-            .await
-            .map_err(|err| ImageError::Request(format!("DNS resolution failed: {err}")))?;
-        let mut public_addresses: Vec<SocketAddr> = Vec::new();
-        for address in addresses {
-            if !is_public_ip(address.ip()) {
-                return Err(ImageError::BlockedAddress(format!(
-                    "{host} -> {}",
-                    address.ip()
-                )));
-            }
-            public_addresses.push(address);
-        }
-        if public_addresses.is_empty() {
-            return Err(ImageError::Request("DNS returned no results".into()));
-        }
-        builder = builder.resolve_to_addrs(host, &public_addresses);
+    if let Ok(ip) = literal_host.parse::<IpAddr>()
+        && !is_public_ip(ip)
+    {
+        return Err(ImageError::BlockedAddress(host.to_string()));
     }
 
-    builder
-        .build()
-        .map_err(|err| ImageError::Request(err.to_string()))
+    let config = crate::proxy::snapshot();
+    cached_remote_image_client(&config)
 }
 
 fn is_public_ip(ip: IpAddr) -> bool {
@@ -992,6 +1063,22 @@ mod tests {
     fn permits_fake_ip_benchmark_range_for_tun_proxies() {
         let parsed = validate_url("http://198.18.0.4/a.png").unwrap();
         assert!(build_client_blocking(&parsed).is_ok());
+    }
+
+    #[test]
+    fn public_only_dns_filter_rejects_private_and_mixed_results_and_allows_public() {
+        let public = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(104, 16, 1, 1)), 0);
+        let private = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 0);
+
+        let ok = filter_public_addresses("i.146514.xyz", [public]).unwrap();
+        assert_eq!(ok, vec![public]);
+
+        let mixed = filter_public_addresses("dual.example.com", [public, private]).unwrap_err();
+        let blocked = mixed.downcast_ref::<BlockedAddressError>().unwrap();
+        assert!(blocked.0.contains("127.0.0.1"));
+
+        let empty = filter_public_addresses("empty.example.com", []).unwrap_err();
+        assert!(empty.downcast_ref::<BlockedAddressError>().is_none());
     }
 
     fn build_client_blocking(url: &Url) -> Result<Client, ImageError> {

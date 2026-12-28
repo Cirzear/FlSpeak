@@ -56,7 +56,7 @@ extension CoreErrorPatterns on CoreError {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CoreError_InvalidAddress value)?  invalidAddress,TResult Function( CoreError_BlockedAddress value)?  blockedAddress,TResult Function( CoreError_Connection value)?  connection,TResult Function( CoreError_Timeout value)?  timeout,TResult Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult Function( CoreError_ConnectRejected value)?  connectRejected,TResult Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult Function( CoreError_SecretsLocked value)?  secretsLocked,TResult Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult Function( CoreError_FileNotFound value)?  fileNotFound,TResult Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult Function( CoreError_TransferCancelled value)?  transferCancelled,TResult Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult Function( CoreError_Internal value)?  internal,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CoreError_InvalidAddress value)?  invalidAddress,TResult Function( CoreError_BlockedAddress value)?  blockedAddress,TResult Function( CoreError_Connection value)?  connection,TResult Function( CoreError_Timeout value)?  timeout,TResult Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult Function( CoreError_ConnectRejected value)?  connectRejected,TResult Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult Function( CoreError_SecretsLocked value)?  secretsLocked,TResult Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult Function( CoreError_CloudQuotaExceeded value)?  cloudQuotaExceeded,TResult Function( CoreError_CloudDailyIpLimit value)?  cloudDailyIpLimit,TResult Function( CoreError_CloudContentBlocked value)?  cloudContentBlocked,TResult Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult Function( CoreError_FileNotFound value)?  fileNotFound,TResult Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult Function( CoreError_TransferCancelled value)?  transferCancelled,TResult Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult Function( CoreError_Internal value)?  internal,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
@@ -81,7 +81,10 @@ return imageUnsupportedFormat(_that);case CoreError_ExternalImageConfirmationReq
 return externalImageConfirmationRequired(_that);case CoreError_CloudCdkInvalid() when cloudCdkInvalid != null:
 return cloudCdkInvalid(_that);case CoreError_CloudCdkExpired() when cloudCdkExpired != null:
 return cloudCdkExpired(_that);case CoreError_CloudCdkBlocked() when cloudCdkBlocked != null:
-return cloudCdkBlocked(_that);case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
+return cloudCdkBlocked(_that);case CoreError_CloudQuotaExceeded() when cloudQuotaExceeded != null:
+return cloudQuotaExceeded(_that);case CoreError_CloudDailyIpLimit() when cloudDailyIpLimit != null:
+return cloudDailyIpLimit(_that);case CoreError_CloudContentBlocked() when cloudContentBlocked != null:
+return cloudContentBlocked(_that);case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
 return fileAlreadyExists(_that);case CoreError_FileNotFound() when fileNotFound != null:
 return fileNotFound(_that);case CoreError_FilePermissionDenied() when filePermissionDenied != null:
 return filePermissionDenied(_that);case CoreError_FileQuotaExceeded() when fileQuotaExceeded != null:
@@ -110,7 +113,7 @@ return internal(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CoreError_InvalidAddress value)  invalidAddress,required TResult Function( CoreError_BlockedAddress value)  blockedAddress,required TResult Function( CoreError_Connection value)  connection,required TResult Function( CoreError_Timeout value)  timeout,required TResult Function( CoreError_ConnectCancelled value)  connectCancelled,required TResult Function( CoreError_ConnectRejected value)  connectRejected,required TResult Function( CoreError_IdentityUpgradeStarted value)  identityUpgradeStarted,required TResult Function( CoreError_ServerPasswordRequired value)  serverPasswordRequired,required TResult Function( CoreError_ChannelPasswordRequired value)  channelPasswordRequired,required TResult Function( CoreError_PrivilegeKeyInvalid value)  privilegeKeyInvalid,required TResult Function( CoreError_PrivilegeKeyPermissionDenied value)  privilegeKeyPermissionDenied,required TResult Function( CoreError_SecretsLocked value)  secretsLocked,required TResult Function( CoreError_AvatarTooLarge value)  avatarTooLarge,required TResult Function( CoreError_AvatarPermissionDenied value)  avatarPermissionDenied,required TResult Function( CoreError_AvatarUnsupportedFormat value)  avatarUnsupportedFormat,required TResult Function( CoreError_AvatarUnavailable value)  avatarUnavailable,required TResult Function( CoreError_ImageTooLarge value)  imageTooLarge,required TResult Function( CoreError_ImageUnsupportedFormat value)  imageUnsupportedFormat,required TResult Function( CoreError_ExternalImageConfirmationRequired value)  externalImageConfirmationRequired,required TResult Function( CoreError_CloudCdkInvalid value)  cloudCdkInvalid,required TResult Function( CoreError_CloudCdkExpired value)  cloudCdkExpired,required TResult Function( CoreError_CloudCdkBlocked value)  cloudCdkBlocked,required TResult Function( CoreError_FileAlreadyExists value)  fileAlreadyExists,required TResult Function( CoreError_FileNotFound value)  fileNotFound,required TResult Function( CoreError_FilePermissionDenied value)  filePermissionDenied,required TResult Function( CoreError_FileQuotaExceeded value)  fileQuotaExceeded,required TResult Function( CoreError_FileInvalidPath value)  fileInvalidPath,required TResult Function( CoreError_OperationUnsupported value)  operationUnsupported,required TResult Function( CoreError_TransferCancelled value)  transferCancelled,required TResult Function( CoreError_SoundCueTooLarge value)  soundCueTooLarge,required TResult Function( CoreError_SoundCueTooLong value)  soundCueTooLong,required TResult Function( CoreError_SoundCueUnsupportedFormat value)  soundCueUnsupportedFormat,required TResult Function( CoreError_Internal value)  internal,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CoreError_InvalidAddress value)  invalidAddress,required TResult Function( CoreError_BlockedAddress value)  blockedAddress,required TResult Function( CoreError_Connection value)  connection,required TResult Function( CoreError_Timeout value)  timeout,required TResult Function( CoreError_ConnectCancelled value)  connectCancelled,required TResult Function( CoreError_ConnectRejected value)  connectRejected,required TResult Function( CoreError_IdentityUpgradeStarted value)  identityUpgradeStarted,required TResult Function( CoreError_ServerPasswordRequired value)  serverPasswordRequired,required TResult Function( CoreError_ChannelPasswordRequired value)  channelPasswordRequired,required TResult Function( CoreError_PrivilegeKeyInvalid value)  privilegeKeyInvalid,required TResult Function( CoreError_PrivilegeKeyPermissionDenied value)  privilegeKeyPermissionDenied,required TResult Function( CoreError_SecretsLocked value)  secretsLocked,required TResult Function( CoreError_AvatarTooLarge value)  avatarTooLarge,required TResult Function( CoreError_AvatarPermissionDenied value)  avatarPermissionDenied,required TResult Function( CoreError_AvatarUnsupportedFormat value)  avatarUnsupportedFormat,required TResult Function( CoreError_AvatarUnavailable value)  avatarUnavailable,required TResult Function( CoreError_ImageTooLarge value)  imageTooLarge,required TResult Function( CoreError_ImageUnsupportedFormat value)  imageUnsupportedFormat,required TResult Function( CoreError_ExternalImageConfirmationRequired value)  externalImageConfirmationRequired,required TResult Function( CoreError_CloudCdkInvalid value)  cloudCdkInvalid,required TResult Function( CoreError_CloudCdkExpired value)  cloudCdkExpired,required TResult Function( CoreError_CloudCdkBlocked value)  cloudCdkBlocked,required TResult Function( CoreError_CloudQuotaExceeded value)  cloudQuotaExceeded,required TResult Function( CoreError_CloudDailyIpLimit value)  cloudDailyIpLimit,required TResult Function( CoreError_CloudContentBlocked value)  cloudContentBlocked,required TResult Function( CoreError_FileAlreadyExists value)  fileAlreadyExists,required TResult Function( CoreError_FileNotFound value)  fileNotFound,required TResult Function( CoreError_FilePermissionDenied value)  filePermissionDenied,required TResult Function( CoreError_FileQuotaExceeded value)  fileQuotaExceeded,required TResult Function( CoreError_FileInvalidPath value)  fileInvalidPath,required TResult Function( CoreError_OperationUnsupported value)  operationUnsupported,required TResult Function( CoreError_TransferCancelled value)  transferCancelled,required TResult Function( CoreError_SoundCueTooLarge value)  soundCueTooLarge,required TResult Function( CoreError_SoundCueTooLong value)  soundCueTooLong,required TResult Function( CoreError_SoundCueUnsupportedFormat value)  soundCueUnsupportedFormat,required TResult Function( CoreError_Internal value)  internal,}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress():
@@ -135,7 +138,10 @@ return imageUnsupportedFormat(_that);case CoreError_ExternalImageConfirmationReq
 return externalImageConfirmationRequired(_that);case CoreError_CloudCdkInvalid():
 return cloudCdkInvalid(_that);case CoreError_CloudCdkExpired():
 return cloudCdkExpired(_that);case CoreError_CloudCdkBlocked():
-return cloudCdkBlocked(_that);case CoreError_FileAlreadyExists():
+return cloudCdkBlocked(_that);case CoreError_CloudQuotaExceeded():
+return cloudQuotaExceeded(_that);case CoreError_CloudDailyIpLimit():
+return cloudDailyIpLimit(_that);case CoreError_CloudContentBlocked():
+return cloudContentBlocked(_that);case CoreError_FileAlreadyExists():
 return fileAlreadyExists(_that);case CoreError_FileNotFound():
 return fileNotFound(_that);case CoreError_FilePermissionDenied():
 return filePermissionDenied(_that);case CoreError_FileQuotaExceeded():
@@ -160,7 +166,7 @@ return internal(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CoreError_InvalidAddress value)?  invalidAddress,TResult? Function( CoreError_BlockedAddress value)?  blockedAddress,TResult? Function( CoreError_Connection value)?  connection,TResult? Function( CoreError_Timeout value)?  timeout,TResult? Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult? Function( CoreError_ConnectRejected value)?  connectRejected,TResult? Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult? Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult? Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult? Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult? Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult? Function( CoreError_SecretsLocked value)?  secretsLocked,TResult? Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult? Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult? Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult? Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult? Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult? Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult? Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult? Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult? Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult? Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult? Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult? Function( CoreError_FileNotFound value)?  fileNotFound,TResult? Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult? Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult? Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult? Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult? Function( CoreError_TransferCancelled value)?  transferCancelled,TResult? Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult? Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult? Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult? Function( CoreError_Internal value)?  internal,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CoreError_InvalidAddress value)?  invalidAddress,TResult? Function( CoreError_BlockedAddress value)?  blockedAddress,TResult? Function( CoreError_Connection value)?  connection,TResult? Function( CoreError_Timeout value)?  timeout,TResult? Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult? Function( CoreError_ConnectRejected value)?  connectRejected,TResult? Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult? Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult? Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult? Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult? Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult? Function( CoreError_SecretsLocked value)?  secretsLocked,TResult? Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult? Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult? Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult? Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult? Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult? Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult? Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult? Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult? Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult? Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult? Function( CoreError_CloudQuotaExceeded value)?  cloudQuotaExceeded,TResult? Function( CoreError_CloudDailyIpLimit value)?  cloudDailyIpLimit,TResult? Function( CoreError_CloudContentBlocked value)?  cloudContentBlocked,TResult? Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult? Function( CoreError_FileNotFound value)?  fileNotFound,TResult? Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult? Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult? Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult? Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult? Function( CoreError_TransferCancelled value)?  transferCancelled,TResult? Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult? Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult? Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult? Function( CoreError_Internal value)?  internal,}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
@@ -185,7 +191,10 @@ return imageUnsupportedFormat(_that);case CoreError_ExternalImageConfirmationReq
 return externalImageConfirmationRequired(_that);case CoreError_CloudCdkInvalid() when cloudCdkInvalid != null:
 return cloudCdkInvalid(_that);case CoreError_CloudCdkExpired() when cloudCdkExpired != null:
 return cloudCdkExpired(_that);case CoreError_CloudCdkBlocked() when cloudCdkBlocked != null:
-return cloudCdkBlocked(_that);case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
+return cloudCdkBlocked(_that);case CoreError_CloudQuotaExceeded() when cloudQuotaExceeded != null:
+return cloudQuotaExceeded(_that);case CoreError_CloudDailyIpLimit() when cloudDailyIpLimit != null:
+return cloudDailyIpLimit(_that);case CoreError_CloudContentBlocked() when cloudContentBlocked != null:
+return cloudContentBlocked(_that);case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
 return fileAlreadyExists(_that);case CoreError_FileNotFound() when fileNotFound != null:
 return fileNotFound(_that);case CoreError_FilePermissionDenied() when filePermissionDenied != null:
 return filePermissionDenied(_that);case CoreError_FileQuotaExceeded() when fileQuotaExceeded != null:
@@ -213,7 +222,7 @@ return internal(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String message)?  invalidAddress,TResult Function( String message)?  blockedAddress,TResult Function( String message)?  connection,TResult Function( String message)?  timeout,TResult Function()?  connectCancelled,TResult Function()?  connectRejected,TResult Function()?  identityUpgradeStarted,TResult Function( String message)?  serverPasswordRequired,TResult Function( String message)?  channelPasswordRequired,TResult Function( String message)?  privilegeKeyInvalid,TResult Function( String message)?  privilegeKeyPermissionDenied,TResult Function( String message)?  secretsLocked,TResult Function( int? maxBytes)?  avatarTooLarge,TResult Function()?  avatarPermissionDenied,TResult Function()?  avatarUnsupportedFormat,TResult Function()?  avatarUnavailable,TResult Function( int maxBytes)?  imageTooLarge,TResult Function()?  imageUnsupportedFormat,TResult Function()?  externalImageConfirmationRequired,TResult Function()?  cloudCdkInvalid,TResult Function()?  cloudCdkExpired,TResult Function()?  cloudCdkBlocked,TResult Function()?  fileAlreadyExists,TResult Function()?  fileNotFound,TResult Function()?  filePermissionDenied,TResult Function()?  fileQuotaExceeded,TResult Function()?  fileInvalidPath,TResult Function()?  operationUnsupported,TResult Function()?  transferCancelled,TResult Function( int maxBytes)?  soundCueTooLarge,TResult Function( int maxSecs)?  soundCueTooLong,TResult Function()?  soundCueUnsupportedFormat,TResult Function( String message)?  internal,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String message)?  invalidAddress,TResult Function( String message)?  blockedAddress,TResult Function( String message)?  connection,TResult Function( String message)?  timeout,TResult Function()?  connectCancelled,TResult Function()?  connectRejected,TResult Function()?  identityUpgradeStarted,TResult Function( String message)?  serverPasswordRequired,TResult Function( String message)?  channelPasswordRequired,TResult Function( String message)?  privilegeKeyInvalid,TResult Function( String message)?  privilegeKeyPermissionDenied,TResult Function( String message)?  secretsLocked,TResult Function( int? maxBytes)?  avatarTooLarge,TResult Function()?  avatarPermissionDenied,TResult Function()?  avatarUnsupportedFormat,TResult Function()?  avatarUnavailable,TResult Function( int maxBytes)?  imageTooLarge,TResult Function()?  imageUnsupportedFormat,TResult Function()?  externalImageConfirmationRequired,TResult Function()?  cloudCdkInvalid,TResult Function()?  cloudCdkExpired,TResult Function()?  cloudCdkBlocked,TResult Function( int? resetsAt)?  cloudQuotaExceeded,TResult Function( int? resetsAt)?  cloudDailyIpLimit,TResult Function()?  cloudContentBlocked,TResult Function()?  fileAlreadyExists,TResult Function()?  fileNotFound,TResult Function()?  filePermissionDenied,TResult Function()?  fileQuotaExceeded,TResult Function()?  fileInvalidPath,TResult Function()?  operationUnsupported,TResult Function()?  transferCancelled,TResult Function( int maxBytes)?  soundCueTooLarge,TResult Function( int maxSecs)?  soundCueTooLong,TResult Function()?  soundCueUnsupportedFormat,TResult Function( String message)?  internal,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that.message);case CoreError_BlockedAddress() when blockedAddress != null:
@@ -237,7 +246,10 @@ return imageUnsupportedFormat();case CoreError_ExternalImageConfirmationRequired
 return externalImageConfirmationRequired();case CoreError_CloudCdkInvalid() when cloudCdkInvalid != null:
 return cloudCdkInvalid();case CoreError_CloudCdkExpired() when cloudCdkExpired != null:
 return cloudCdkExpired();case CoreError_CloudCdkBlocked() when cloudCdkBlocked != null:
-return cloudCdkBlocked();case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
+return cloudCdkBlocked();case CoreError_CloudQuotaExceeded() when cloudQuotaExceeded != null:
+return cloudQuotaExceeded(_that.resetsAt);case CoreError_CloudDailyIpLimit() when cloudDailyIpLimit != null:
+return cloudDailyIpLimit(_that.resetsAt);case CoreError_CloudContentBlocked() when cloudContentBlocked != null:
+return cloudContentBlocked();case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
 return fileAlreadyExists();case CoreError_FileNotFound() when fileNotFound != null:
 return fileNotFound();case CoreError_FilePermissionDenied() when filePermissionDenied != null:
 return filePermissionDenied();case CoreError_FileQuotaExceeded() when fileQuotaExceeded != null:
@@ -266,7 +278,7 @@ return internal(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String message)  invalidAddress,required TResult Function( String message)  blockedAddress,required TResult Function( String message)  connection,required TResult Function( String message)  timeout,required TResult Function()  connectCancelled,required TResult Function()  connectRejected,required TResult Function()  identityUpgradeStarted,required TResult Function( String message)  serverPasswordRequired,required TResult Function( String message)  channelPasswordRequired,required TResult Function( String message)  privilegeKeyInvalid,required TResult Function( String message)  privilegeKeyPermissionDenied,required TResult Function( String message)  secretsLocked,required TResult Function( int? maxBytes)  avatarTooLarge,required TResult Function()  avatarPermissionDenied,required TResult Function()  avatarUnsupportedFormat,required TResult Function()  avatarUnavailable,required TResult Function( int maxBytes)  imageTooLarge,required TResult Function()  imageUnsupportedFormat,required TResult Function()  externalImageConfirmationRequired,required TResult Function()  cloudCdkInvalid,required TResult Function()  cloudCdkExpired,required TResult Function()  cloudCdkBlocked,required TResult Function()  fileAlreadyExists,required TResult Function()  fileNotFound,required TResult Function()  filePermissionDenied,required TResult Function()  fileQuotaExceeded,required TResult Function()  fileInvalidPath,required TResult Function()  operationUnsupported,required TResult Function()  transferCancelled,required TResult Function( int maxBytes)  soundCueTooLarge,required TResult Function( int maxSecs)  soundCueTooLong,required TResult Function()  soundCueUnsupportedFormat,required TResult Function( String message)  internal,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String message)  invalidAddress,required TResult Function( String message)  blockedAddress,required TResult Function( String message)  connection,required TResult Function( String message)  timeout,required TResult Function()  connectCancelled,required TResult Function()  connectRejected,required TResult Function()  identityUpgradeStarted,required TResult Function( String message)  serverPasswordRequired,required TResult Function( String message)  channelPasswordRequired,required TResult Function( String message)  privilegeKeyInvalid,required TResult Function( String message)  privilegeKeyPermissionDenied,required TResult Function( String message)  secretsLocked,required TResult Function( int? maxBytes)  avatarTooLarge,required TResult Function()  avatarPermissionDenied,required TResult Function()  avatarUnsupportedFormat,required TResult Function()  avatarUnavailable,required TResult Function( int maxBytes)  imageTooLarge,required TResult Function()  imageUnsupportedFormat,required TResult Function()  externalImageConfirmationRequired,required TResult Function()  cloudCdkInvalid,required TResult Function()  cloudCdkExpired,required TResult Function()  cloudCdkBlocked,required TResult Function( int? resetsAt)  cloudQuotaExceeded,required TResult Function( int? resetsAt)  cloudDailyIpLimit,required TResult Function()  cloudContentBlocked,required TResult Function()  fileAlreadyExists,required TResult Function()  fileNotFound,required TResult Function()  filePermissionDenied,required TResult Function()  fileQuotaExceeded,required TResult Function()  fileInvalidPath,required TResult Function()  operationUnsupported,required TResult Function()  transferCancelled,required TResult Function( int maxBytes)  soundCueTooLarge,required TResult Function( int maxSecs)  soundCueTooLong,required TResult Function()  soundCueUnsupportedFormat,required TResult Function( String message)  internal,}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress():
 return invalidAddress(_that.message);case CoreError_BlockedAddress():
@@ -290,7 +302,10 @@ return imageUnsupportedFormat();case CoreError_ExternalImageConfirmationRequired
 return externalImageConfirmationRequired();case CoreError_CloudCdkInvalid():
 return cloudCdkInvalid();case CoreError_CloudCdkExpired():
 return cloudCdkExpired();case CoreError_CloudCdkBlocked():
-return cloudCdkBlocked();case CoreError_FileAlreadyExists():
+return cloudCdkBlocked();case CoreError_CloudQuotaExceeded():
+return cloudQuotaExceeded(_that.resetsAt);case CoreError_CloudDailyIpLimit():
+return cloudDailyIpLimit(_that.resetsAt);case CoreError_CloudContentBlocked():
+return cloudContentBlocked();case CoreError_FileAlreadyExists():
 return fileAlreadyExists();case CoreError_FileNotFound():
 return fileNotFound();case CoreError_FilePermissionDenied():
 return filePermissionDenied();case CoreError_FileQuotaExceeded():
@@ -315,7 +330,7 @@ return internal(_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String message)?  invalidAddress,TResult? Function( String message)?  blockedAddress,TResult? Function( String message)?  connection,TResult? Function( String message)?  timeout,TResult? Function()?  connectCancelled,TResult? Function()?  connectRejected,TResult? Function()?  identityUpgradeStarted,TResult? Function( String message)?  serverPasswordRequired,TResult? Function( String message)?  channelPasswordRequired,TResult? Function( String message)?  privilegeKeyInvalid,TResult? Function( String message)?  privilegeKeyPermissionDenied,TResult? Function( String message)?  secretsLocked,TResult? Function( int? maxBytes)?  avatarTooLarge,TResult? Function()?  avatarPermissionDenied,TResult? Function()?  avatarUnsupportedFormat,TResult? Function()?  avatarUnavailable,TResult? Function( int maxBytes)?  imageTooLarge,TResult? Function()?  imageUnsupportedFormat,TResult? Function()?  externalImageConfirmationRequired,TResult? Function()?  cloudCdkInvalid,TResult? Function()?  cloudCdkExpired,TResult? Function()?  cloudCdkBlocked,TResult? Function()?  fileAlreadyExists,TResult? Function()?  fileNotFound,TResult? Function()?  filePermissionDenied,TResult? Function()?  fileQuotaExceeded,TResult? Function()?  fileInvalidPath,TResult? Function()?  operationUnsupported,TResult? Function()?  transferCancelled,TResult? Function( int maxBytes)?  soundCueTooLarge,TResult? Function( int maxSecs)?  soundCueTooLong,TResult? Function()?  soundCueUnsupportedFormat,TResult? Function( String message)?  internal,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String message)?  invalidAddress,TResult? Function( String message)?  blockedAddress,TResult? Function( String message)?  connection,TResult? Function( String message)?  timeout,TResult? Function()?  connectCancelled,TResult? Function()?  connectRejected,TResult? Function()?  identityUpgradeStarted,TResult? Function( String message)?  serverPasswordRequired,TResult? Function( String message)?  channelPasswordRequired,TResult? Function( String message)?  privilegeKeyInvalid,TResult? Function( String message)?  privilegeKeyPermissionDenied,TResult? Function( String message)?  secretsLocked,TResult? Function( int? maxBytes)?  avatarTooLarge,TResult? Function()?  avatarPermissionDenied,TResult? Function()?  avatarUnsupportedFormat,TResult? Function()?  avatarUnavailable,TResult? Function( int maxBytes)?  imageTooLarge,TResult? Function()?  imageUnsupportedFormat,TResult? Function()?  externalImageConfirmationRequired,TResult? Function()?  cloudCdkInvalid,TResult? Function()?  cloudCdkExpired,TResult? Function()?  cloudCdkBlocked,TResult? Function( int? resetsAt)?  cloudQuotaExceeded,TResult? Function( int? resetsAt)?  cloudDailyIpLimit,TResult? Function()?  cloudContentBlocked,TResult? Function()?  fileAlreadyExists,TResult? Function()?  fileNotFound,TResult? Function()?  filePermissionDenied,TResult? Function()?  fileQuotaExceeded,TResult? Function()?  fileInvalidPath,TResult? Function()?  operationUnsupported,TResult? Function()?  transferCancelled,TResult? Function( int maxBytes)?  soundCueTooLarge,TResult? Function( int maxSecs)?  soundCueTooLong,TResult? Function()?  soundCueUnsupportedFormat,TResult? Function( String message)?  internal,}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that.message);case CoreError_BlockedAddress() when blockedAddress != null:
@@ -339,7 +354,10 @@ return imageUnsupportedFormat();case CoreError_ExternalImageConfirmationRequired
 return externalImageConfirmationRequired();case CoreError_CloudCdkInvalid() when cloudCdkInvalid != null:
 return cloudCdkInvalid();case CoreError_CloudCdkExpired() when cloudCdkExpired != null:
 return cloudCdkExpired();case CoreError_CloudCdkBlocked() when cloudCdkBlocked != null:
-return cloudCdkBlocked();case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
+return cloudCdkBlocked();case CoreError_CloudQuotaExceeded() when cloudQuotaExceeded != null:
+return cloudQuotaExceeded(_that.resetsAt);case CoreError_CloudDailyIpLimit() when cloudDailyIpLimit != null:
+return cloudDailyIpLimit(_that.resetsAt);case CoreError_CloudContentBlocked() when cloudContentBlocked != null:
+return cloudContentBlocked();case CoreError_FileAlreadyExists() when fileAlreadyExists != null:
 return fileAlreadyExists();case CoreError_FileNotFound() when fileNotFound != null:
 return fileNotFound();case CoreError_FilePermissionDenied() when filePermissionDenied != null:
 return filePermissionDenied();case CoreError_FileQuotaExceeded() when fileQuotaExceeded != null:
@@ -1450,6 +1468,174 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'CoreError.cloudCdkBlocked()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class CoreError_CloudQuotaExceeded extends CoreError {
+  const CoreError_CloudQuotaExceeded({this.resetsAt}): super._();
+  
+
+ final  int? resetsAt;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CoreError_CloudQuotaExceededCopyWith<CoreError_CloudQuotaExceeded> get copyWith => _$CoreError_CloudQuotaExceededCopyWithImpl<CoreError_CloudQuotaExceeded>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_CloudQuotaExceeded&&(identical(other.resetsAt, resetsAt) || other.resetsAt == resetsAt));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,resetsAt);
+}
+
+@override
+String toString() {
+    return 'CoreError.cloudQuotaExceeded(resetsAt: $resetsAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CoreError_CloudQuotaExceededCopyWith<$Res> implements $CoreErrorCopyWith<$Res> {
+  factory $CoreError_CloudQuotaExceededCopyWith(CoreError_CloudQuotaExceeded value, $Res Function(CoreError_CloudQuotaExceeded) _then) = _$CoreError_CloudQuotaExceededCopyWithImpl;
+@useResult
+$Res call({
+ int? resetsAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$CoreError_CloudQuotaExceededCopyWithImpl<$Res>
+    implements $CoreError_CloudQuotaExceededCopyWith<$Res> {
+  _$CoreError_CloudQuotaExceededCopyWithImpl(this._self, this._then);
+
+  final CoreError_CloudQuotaExceeded _self;
+  final $Res Function(CoreError_CloudQuotaExceeded) _then;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? resetsAt = freezed,}) {
+  return _then(CoreError_CloudQuotaExceeded(
+resetsAt: freezed == resetsAt ? _self.resetsAt : resetsAt // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CoreError_CloudDailyIpLimit extends CoreError {
+  const CoreError_CloudDailyIpLimit({this.resetsAt}): super._();
+  
+
+ final  int? resetsAt;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CoreError_CloudDailyIpLimitCopyWith<CoreError_CloudDailyIpLimit> get copyWith => _$CoreError_CloudDailyIpLimitCopyWithImpl<CoreError_CloudDailyIpLimit>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_CloudDailyIpLimit&&(identical(other.resetsAt, resetsAt) || other.resetsAt == resetsAt));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,resetsAt);
+}
+
+@override
+String toString() {
+    return 'CoreError.cloudDailyIpLimit(resetsAt: $resetsAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CoreError_CloudDailyIpLimitCopyWith<$Res> implements $CoreErrorCopyWith<$Res> {
+  factory $CoreError_CloudDailyIpLimitCopyWith(CoreError_CloudDailyIpLimit value, $Res Function(CoreError_CloudDailyIpLimit) _then) = _$CoreError_CloudDailyIpLimitCopyWithImpl;
+@useResult
+$Res call({
+ int? resetsAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$CoreError_CloudDailyIpLimitCopyWithImpl<$Res>
+    implements $CoreError_CloudDailyIpLimitCopyWith<$Res> {
+  _$CoreError_CloudDailyIpLimitCopyWithImpl(this._self, this._then);
+
+  final CoreError_CloudDailyIpLimit _self;
+  final $Res Function(CoreError_CloudDailyIpLimit) _then;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? resetsAt = freezed,}) {
+  return _then(CoreError_CloudDailyIpLimit(
+resetsAt: freezed == resetsAt ? _self.resetsAt : resetsAt // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CoreError_CloudContentBlocked extends CoreError {
+  const CoreError_CloudContentBlocked(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_CloudContentBlocked);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CoreError.cloudContentBlocked()';
 }
 
 
@@ -5521,11 +5707,11 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int transferred,  int? total)?  progress,TResult Function( String url)?  uploaded,TResult Function( Uint8List bytes)?  downloaded,TResult Function( CoreError error)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int transferred,  int? total)?  progress,TResult Function( String url,  CloudUploadQuotaView? cloudQuota)?  uploaded,TResult Function( Uint8List bytes)?  downloaded,TResult Function( CoreError error)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CoreImageTransferEvent_Progress() when progress != null:
 return progress(_that.transferred,_that.total);case CoreImageTransferEvent_Uploaded() when uploaded != null:
-return uploaded(_that.url);case CoreImageTransferEvent_Downloaded() when downloaded != null:
+return uploaded(_that.url,_that.cloudQuota);case CoreImageTransferEvent_Downloaded() when downloaded != null:
 return downloaded(_that.bytes);case CoreImageTransferEvent_Failed() when failed != null:
 return failed(_that.error);case _:
   return orElse();
@@ -5545,11 +5731,11 @@ return failed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int transferred,  int? total)  progress,required TResult Function( String url)  uploaded,required TResult Function( Uint8List bytes)  downloaded,required TResult Function( CoreError error)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int transferred,  int? total)  progress,required TResult Function( String url,  CloudUploadQuotaView? cloudQuota)  uploaded,required TResult Function( Uint8List bytes)  downloaded,required TResult Function( CoreError error)  failed,}) {final _that = this;
 switch (_that) {
 case CoreImageTransferEvent_Progress():
 return progress(_that.transferred,_that.total);case CoreImageTransferEvent_Uploaded():
-return uploaded(_that.url);case CoreImageTransferEvent_Downloaded():
+return uploaded(_that.url,_that.cloudQuota);case CoreImageTransferEvent_Downloaded():
 return downloaded(_that.bytes);case CoreImageTransferEvent_Failed():
 return failed(_that.error);}
 }
@@ -5565,11 +5751,11 @@ return failed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int transferred,  int? total)?  progress,TResult? Function( String url)?  uploaded,TResult? Function( Uint8List bytes)?  downloaded,TResult? Function( CoreError error)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int transferred,  int? total)?  progress,TResult? Function( String url,  CloudUploadQuotaView? cloudQuota)?  uploaded,TResult? Function( Uint8List bytes)?  downloaded,TResult? Function( CoreError error)?  failed,}) {final _that = this;
 switch (_that) {
 case CoreImageTransferEvent_Progress() when progress != null:
 return progress(_that.transferred,_that.total);case CoreImageTransferEvent_Uploaded() when uploaded != null:
-return uploaded(_that.url);case CoreImageTransferEvent_Downloaded() when downloaded != null:
+return uploaded(_that.url,_that.cloudQuota);case CoreImageTransferEvent_Downloaded() when downloaded != null:
 return downloaded(_that.bytes);case CoreImageTransferEvent_Failed() when failed != null:
 return failed(_that.error);case _:
   return null;
@@ -5653,10 +5839,11 @@ as int?,
 
 
 class CoreImageTransferEvent_Uploaded extends CoreImageTransferEvent {
-  const CoreImageTransferEvent_Uploaded({required this.url}): super._();
+  const CoreImageTransferEvent_Uploaded({required this.url, this.cloudQuota}): super._();
   
 
  final  String url;
+ final  CloudUploadQuotaView? cloudQuota;
 
 /// Create a copy of CoreImageTransferEvent
 /// with the given fields replaced by the non-null parameter values.
@@ -5668,18 +5855,18 @@ $CoreImageTransferEvent_UploadedCopyWith<CoreImageTransferEvent_Uploaded> get co
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreImageTransferEvent_Uploaded&&(identical(other.url, url) || other.url == url));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreImageTransferEvent_Uploaded&&(identical(other.url, url) || other.url == url)&&(identical(other.cloudQuota, cloudQuota) || other.cloudQuota == cloudQuota));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,url);
+    return Object.hash(runtimeType,url,cloudQuota);
 }
 
 @override
 String toString() {
-    return 'CoreImageTransferEvent.uploaded(url: $url)';
+    return 'CoreImageTransferEvent.uploaded(url: $url, cloudQuota: $cloudQuota)';
 }
 
 
@@ -5690,7 +5877,7 @@ abstract mixin class $CoreImageTransferEvent_UploadedCopyWith<$Res> implements $
   factory $CoreImageTransferEvent_UploadedCopyWith(CoreImageTransferEvent_Uploaded value, $Res Function(CoreImageTransferEvent_Uploaded) _then) = _$CoreImageTransferEvent_UploadedCopyWithImpl;
 @useResult
 $Res call({
- String url
+ String url, CloudUploadQuotaView? cloudQuota
 });
 
 
@@ -5707,10 +5894,11 @@ class _$CoreImageTransferEvent_UploadedCopyWithImpl<$Res>
 
 /// Create a copy of CoreImageTransferEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? url = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? url = null,Object? cloudQuota = freezed,}) {
   return _then(CoreImageTransferEvent_Uploaded(
 url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
-as String,
+as String,cloudQuota: freezed == cloudQuota ? _self.cloudQuota : cloudQuota // ignore: cast_nullable_to_non_nullable
+as CloudUploadQuotaView?,
   ));
 }
 

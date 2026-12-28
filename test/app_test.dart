@@ -1419,12 +1419,12 @@ void main() {
       await tester.pumpAndSettle();
 
       final bannerMessage = lookupAppLocalizations(const Locale('zh'))
-          .cloudImageCdkRequired;
+          .cloudImageErrorQuotaExceeded;
       container
           .read(noticeCenterProvider.notifier)
           .show(
             bannerMessage,
-            tone: NoticeTone.info,
+            tone: NoticeTone.warning,
             action: NoticeAction.openImageUploadSettings,
           );
       await tester.pumpAndSettle();

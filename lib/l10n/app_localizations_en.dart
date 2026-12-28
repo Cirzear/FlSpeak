@@ -1996,6 +1996,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'This redemption code has been disabled.';
 
   @override
+  String get cloudImageErrorQuotaExceeded =>
+      'Cloud image monthly quota reached. Tap to view.';
+
+  @override
+  String cloudImageErrorQuotaExceededWithReset(String date) {
+    return 'Cloud image monthly quota reached (resets $date). Tap to view.';
+  }
+
+  @override
+  String get cloudImageErrorDailyIpLimit =>
+      'Daily device limit reached for this code; resets tomorrow. Tap to view.';
+
+  @override
+  String get cloudImageErrorContentBlocked =>
+      'This image was blocked by safety policy.';
+
+  @override
+  String cloudImageQuotaLowWarning(String remaining) {
+    return 'Cloud image quota below 15% ($remaining left). Tap to view.';
+  }
+
+  @override
   String get cloudImageStatusActive => 'Active';
 
   @override
@@ -2003,6 +2025,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudImageStatusBlocked => 'Disabled';
+
+  @override
+  String get cloudImageStatusQuotaExceeded => 'Quota reached';
+
+  @override
+  String get cloudImageStatusDailyIpLimit => 'Device limit reached';
+
+  @override
+  String cloudImageDailyDevices(int used, int limit) {
+    return 'Devices today $used / $limit';
+  }
+
+  @override
+  String get cloudImageSharedCodeHint =>
+      'If this is a shared code, switch to your own code for dedicated quota.';
 
   @override
   String cloudImageExpiresAt(String date) {

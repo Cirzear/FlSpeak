@@ -958,9 +958,42 @@
   "cloudImageErrorInvalid": "Invalid redemption code.",
   "cloudImageErrorExpired": "This redemption code has expired.",
   "cloudImageErrorBlocked": "This redemption code has been disabled.",
+  "cloudImageErrorQuotaExceeded": "Cloud image monthly quota reached. Tap to view.",
+  "cloudImageErrorQuotaExceededWithReset": "Cloud image monthly quota reached (resets {date}). Tap to view.",
+  "@cloudImageErrorQuotaExceededWithReset": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudImageErrorDailyIpLimit": "Daily device limit reached for this code; resets tomorrow. Tap to view.",
+  "cloudImageErrorContentBlocked": "This image was blocked by safety policy.",
+  "cloudImageQuotaLowWarning": "Cloud image quota below 15% ({remaining} left). Tap to view.",
+  "@cloudImageQuotaLowWarning": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
   "cloudImageStatusActive": "Active",
   "cloudImageStatusExpired": "Expired",
   "cloudImageStatusBlocked": "Disabled",
+  "cloudImageStatusQuotaExceeded": "Quota reached",
+  "cloudImageStatusDailyIpLimit": "Device limit reached",
+  "cloudImageDailyDevices": "Devices today {used} / {limit}",
+  "@cloudImageDailyDevices": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudImageSharedCodeHint": "If this is a shared code, switch to your own code for dedicated quota.",
   "cloudImageExpiresAt": "Expires {date}",
   "@cloudImageExpiresAt": {
     "placeholders": {

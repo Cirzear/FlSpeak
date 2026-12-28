@@ -46,13 +46,15 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::LocalSet;
 
 pub use media::{
-    CLOUD_API_ORIGIN, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES, CLOUD_PUBLIC_ORIGIN,
-    CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus, FetchImageOptions, HttpPutUploader,
-    ImageError, ImageUploader, MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, ProgressCallback,
-    TsServerUploader, check_cloud_image_quota, configure_cache_root as configure_media_cache_dir,
-    fetch_image, fetch_image_with_options, fetch_image_with_progress, prepare_cloud_image,
-    upload_cloud_image, upload_cloud_image_with_progress, upload_image, upload_image_with_progress,
-    validate_cloud_public_url, validate_image_host,
+    CLOUD_API_ORIGIN, CLOUD_LONG_IMAGE_ASPECT_RATIO, CLOUD_LONG_IMAGE_MAX_PIXELS,
+    CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES,
+    CLOUD_PUBLIC_ORIGIN, CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus,
+    CloudUploadQuotaSnapshot, CloudUploadResult, FetchImageOptions, HttpPutUploader, ImageError,
+    ImageUploader, MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, ProgressCallback, TsServerUploader,
+    check_cloud_image_quota, configure_cache_root as configure_media_cache_dir, fetch_image,
+    fetch_image_with_options, fetch_image_with_progress, prepare_cloud_image, upload_cloud_image,
+    upload_cloud_image_result_with_progress, upload_cloud_image_with_progress, upload_image,
+    upload_image_with_progress, validate_cloud_public_url, validate_image_host,
 };
 pub use proto::ConnectError;
 pub use streams::DEFAULT_MAX_STREAM_VIEWERS;
@@ -1017,6 +1019,15 @@ pub enum SessionError {
 
     #[error("cloud image redemption code has been disabled")]
     CloudCdkBlocked,
+
+    #[error("cloud image monthly quota exceeded")]
+    CloudQuotaExceeded { resets_at: Option<u64> },
+
+    #[error("cloud image daily device IP limit reached")]
+    CloudDailyIpLimit { resets_at: Option<u64> },
+
+    #[error("cloud image upload rejected by safety policy")]
+    CloudContentBlocked,
 
     #[error("avatar is too large (limit: {max_bytes:?})")]
     AvatarTooLarge { max_bytes: Option<u64> },

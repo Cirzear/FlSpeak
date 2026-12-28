@@ -3731,6 +3731,36 @@ abstract class AppLocalizations {
   /// **'This redemption code has been disabled.'**
   String get cloudImageErrorBlocked;
 
+  /// No description provided for @cloudImageErrorQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image monthly quota reached. Tap to view.'**
+  String get cloudImageErrorQuotaExceeded;
+
+  /// No description provided for @cloudImageErrorQuotaExceededWithReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image monthly quota reached (resets {date}). Tap to view.'**
+  String cloudImageErrorQuotaExceededWithReset(String date);
+
+  /// No description provided for @cloudImageErrorDailyIpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily device limit reached for this code; resets tomorrow. Tap to view.'**
+  String get cloudImageErrorDailyIpLimit;
+
+  /// No description provided for @cloudImageErrorContentBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This image was blocked by safety policy.'**
+  String get cloudImageErrorContentBlocked;
+
+  /// No description provided for @cloudImageQuotaLowWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image quota below 15% ({remaining} left). Tap to view.'**
+  String cloudImageQuotaLowWarning(String remaining);
+
   /// No description provided for @cloudImageStatusActive.
   ///
   /// In en, this message translates to:
@@ -3748,6 +3778,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get cloudImageStatusBlocked;
+
+  /// No description provided for @cloudImageStatusQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota reached'**
+  String get cloudImageStatusQuotaExceeded;
+
+  /// No description provided for @cloudImageStatusDailyIpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Device limit reached'**
+  String get cloudImageStatusDailyIpLimit;
+
+  /// No description provided for @cloudImageDailyDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices today {used} / {limit}'**
+  String cloudImageDailyDevices(int used, int limit);
+
+  /// No description provided for @cloudImageSharedCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is a shared code, switch to your own code for dedicated quota.'**
+  String get cloudImageSharedCodeHint;
 
   /// No description provided for @cloudImageExpiresAt.
   ///

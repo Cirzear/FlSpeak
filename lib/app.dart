@@ -1105,6 +1105,7 @@ class _NoticeBannerBridgeState extends ConsumerState<_NoticeBannerBridge> {
         message,
         level: switch (notice.tone) {
           NoticeTone.error => BannerLevel.error,
+          NoticeTone.warning => BannerLevel.warning,
           NoticeTone.info => BannerLevel.info,
         },
         onTap: onTap,

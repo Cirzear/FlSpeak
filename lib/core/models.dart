@@ -757,6 +757,32 @@ String formatByteSize(int bytes) {
 }
 
 /// 把 FFI 错误映射为当前 locale 的文案。
+/// 将 UTC Unix 秒时间戳转为本地时区 `YYYY-MM-DD`。
+String formatLocalEpochDate(int epochSeconds) {
+  final date = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  ).toLocal();
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
+
+/// 将 UTC Unix 秒时间戳转为本地时区 `YYYY-MM-DD HH:mm`。
+String formatLocalEpochDateTime(int epochSeconds) {
+  final date = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  ).toLocal();
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$year-$month-$day $hour:$minute';
+}
+
 String describeCoreError(
   CoreError error,
   AppLocalizations l10n,
@@ -789,6 +815,14 @@ String describeCoreError(
   CoreError_CloudCdkInvalid() => l10n.cloudImageErrorInvalid,
   CoreError_CloudCdkExpired() => l10n.cloudImageErrorExpired,
   CoreError_CloudCdkBlocked() => l10n.cloudImageErrorBlocked,
+  CoreError_CloudQuotaExceeded(:final resetsAt) =>
+    (resetsAt != null && resetsAt > 0)
+        ? l10n.cloudImageErrorQuotaExceededWithReset(
+            formatLocalEpochDate(resetsAt),
+          )
+        : l10n.cloudImageErrorQuotaExceeded,
+  CoreError_CloudDailyIpLimit() => l10n.cloudImageErrorDailyIpLimit,
+  CoreError_CloudContentBlocked() => l10n.cloudImageErrorContentBlocked,
   CoreError_FileAlreadyExists() => l10n.fileAlreadyExists,
   CoreError_FileNotFound() => l10n.fileNotFound,
   CoreError_FilePermissionDenied() => l10n.filePermissionDenied,

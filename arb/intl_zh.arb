@@ -951,9 +951,42 @@
   "cloudImageErrorInvalid": "兑换码无效。",
   "cloudImageErrorExpired": "兑换码已过期。",
   "cloudImageErrorBlocked": "兑换码已停用。",
+  "cloudImageErrorQuotaExceeded": "云图床本月额度已用完，点击查看",
+  "cloudImageErrorQuotaExceededWithReset": "云图床本月额度已用完（{date} 重置），点击查看",
+  "@cloudImageErrorQuotaExceededWithReset": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudImageErrorDailyIpLimit": "该兑换码今日共享设备已达上限，明日重置，点击查看",
+  "cloudImageErrorContentBlocked": "该图片未通过安全检查，无法上传。",
+  "cloudImageQuotaLowWarning": "云图床本月剩余额度不足 15%（剩余 {remaining}），点击查看",
+  "@cloudImageQuotaLowWarning": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
   "cloudImageStatusActive": "有效",
   "cloudImageStatusExpired": "已过期",
   "cloudImageStatusBlocked": "已停用",
+  "cloudImageStatusQuotaExceeded": "额度已用尽",
+  "cloudImageStatusDailyIpLimit": "今日设备达上限",
+  "cloudImageDailyDevices": "今日设备 {used} / {limit}",
+  "@cloudImageDailyDevices": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudImageSharedCodeHint": "共享兑换码可更换为个人兑换码以独享额度",
   "cloudImageExpiresAt": "有效期至 {date}",
   "@cloudImageExpiresAt": {
     "placeholders": {

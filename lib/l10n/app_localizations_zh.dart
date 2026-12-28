@@ -1933,6 +1933,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudImageErrorBlocked => '兑换码已停用。';
 
   @override
+  String get cloudImageErrorQuotaExceeded => '云图床本月额度已用完，点击查看';
+
+  @override
+  String cloudImageErrorQuotaExceededWithReset(String date) {
+    return '云图床本月额度已用完（$date 重置），点击查看';
+  }
+
+  @override
+  String get cloudImageErrorDailyIpLimit => '该兑换码今日共享设备已达上限，明日重置，点击查看';
+
+  @override
+  String get cloudImageErrorContentBlocked => '该图片未通过安全检查，无法上传。';
+
+  @override
+  String cloudImageQuotaLowWarning(String remaining) {
+    return '云图床本月剩余额度不足 15%（剩余 $remaining），点击查看';
+  }
+
+  @override
   String get cloudImageStatusActive => '有效';
 
   @override
@@ -1940,6 +1959,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudImageStatusBlocked => '已停用';
+
+  @override
+  String get cloudImageStatusQuotaExceeded => '额度已用尽';
+
+  @override
+  String get cloudImageStatusDailyIpLimit => '今日设备达上限';
+
+  @override
+  String cloudImageDailyDevices(int used, int limit) {
+    return '今日设备 $used / $limit';
+  }
+
+  @override
+  String get cloudImageSharedCodeHint => '共享兑换码可更换为个人兑换码以独享额度';
 
   @override
   String cloudImageExpiresAt(String date) {

@@ -9,7 +9,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `cancel_events`, `from_snapshot`, `image_progress_callback`, `map_avatar_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// 抓取第三方图片 URL。`ts.file.myts` 附件不经过这里。
 Future<Uint8List> fetchImage({
@@ -999,6 +999,9 @@ class CloudImageQuotaView {
   final int monthlyQuotaBytes;
   final int usedBytes;
   final int maxSingleBytes;
+  final int dailyIpUsed;
+  final int dailyIpLimit;
+  final int dailyIpResetsAt;
 
   const CloudImageQuotaView({
     required this.status,
@@ -1007,6 +1010,9 @@ class CloudImageQuotaView {
     required this.monthlyQuotaBytes,
     required this.usedBytes,
     required this.maxSingleBytes,
+    required this.dailyIpUsed,
+    required this.dailyIpLimit,
+    required this.dailyIpResetsAt,
   });
 
   @override
@@ -1016,7 +1022,10 @@ class CloudImageQuotaView {
       periodResetsAt.hashCode ^
       monthlyQuotaBytes.hashCode ^
       usedBytes.hashCode ^
-      maxSingleBytes.hashCode;
+      maxSingleBytes.hashCode ^
+      dailyIpUsed.hashCode ^
+      dailyIpLimit.hashCode ^
+      dailyIpResetsAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1028,7 +1037,50 @@ class CloudImageQuotaView {
           periodResetsAt == other.periodResetsAt &&
           monthlyQuotaBytes == other.monthlyQuotaBytes &&
           usedBytes == other.usedBytes &&
-          maxSingleBytes == other.maxSingleBytes;
+          maxSingleBytes == other.maxSingleBytes &&
+          dailyIpUsed == other.dailyIpUsed &&
+          dailyIpLimit == other.dailyIpLimit &&
+          dailyIpResetsAt == other.dailyIpResetsAt;
+}
+
+/// 单次云图床上传完成后服务端附带的最新滚动配额快照。
+class CloudUploadQuotaView {
+  final int usedBytes;
+  final int monthlyQuotaBytes;
+  final int periodResetsAt;
+  final int dailyIpUsed;
+  final int dailyIpLimit;
+  final int dailyIpResetsAt;
+
+  const CloudUploadQuotaView({
+    required this.usedBytes,
+    required this.monthlyQuotaBytes,
+    required this.periodResetsAt,
+    required this.dailyIpUsed,
+    required this.dailyIpLimit,
+    required this.dailyIpResetsAt,
+  });
+
+  @override
+  int get hashCode =>
+      usedBytes.hashCode ^
+      monthlyQuotaBytes.hashCode ^
+      periodResetsAt.hashCode ^
+      dailyIpUsed.hashCode ^
+      dailyIpLimit.hashCode ^
+      dailyIpResetsAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudUploadQuotaView &&
+          runtimeType == other.runtimeType &&
+          usedBytes == other.usedBytes &&
+          monthlyQuotaBytes == other.monthlyQuotaBytes &&
+          periodResetsAt == other.periodResetsAt &&
+          dailyIpUsed == other.dailyIpUsed &&
+          dailyIpLimit == other.dailyIpLimit &&
+          dailyIpResetsAt == other.dailyIpResetsAt;
 }
 
 class ConnectAuthOptionsView {
@@ -1170,6 +1222,17 @@ sealed class CoreError with _$CoreError implements FrbException {
 
   /// 云图床兑换码已被停用。
   const factory CoreError.cloudCdkBlocked() = CoreError_CloudCdkBlocked;
+
+  /// 云图床月度配额已用尽。
+  const factory CoreError.cloudQuotaExceeded({int? resetsAt}) =
+      CoreError_CloudQuotaExceeded;
+
+  /// 云图床单日共享设备 IP 数量已达上限。
+  const factory CoreError.cloudDailyIpLimit({int? resetsAt}) =
+      CoreError_CloudDailyIpLimit;
+
+  /// 上传图片未通过安全策略检查。
+  const factory CoreError.cloudContentBlocked() = CoreError_CloudContentBlocked;
 
   /// 目标文件或目录已存在。
   const factory CoreError.fileAlreadyExists() = CoreError_FileAlreadyExists;
@@ -1423,8 +1486,10 @@ sealed class CoreImageTransferEvent with _$CoreImageTransferEvent {
     required int transferred,
     int? total,
   }) = CoreImageTransferEvent_Progress;
-  const factory CoreImageTransferEvent.uploaded({required String url}) =
-      CoreImageTransferEvent_Uploaded;
+  const factory CoreImageTransferEvent.uploaded({
+    required String url,
+    CloudUploadQuotaView? cloudQuota,
+  }) = CoreImageTransferEvent_Uploaded;
   const factory CoreImageTransferEvent.downloaded({required Uint8List bytes}) =
       CoreImageTransferEvent_Downloaded;
   const factory CoreImageTransferEvent.failed({required CoreError error}) =

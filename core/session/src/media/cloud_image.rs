@@ -2,6 +2,7 @@
 
 use std::io::Cursor;
 use std::net::IpAddr;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -12,6 +13,7 @@ use image::{
     AnimationDecoder, DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader,
     Limits,
 };
+use parking_lot::Mutex;
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Response, StatusCode, Url};
@@ -26,8 +28,14 @@ use crate::SessionError;
 
 /// 云图床单张上传成品及动态图透传上限（5 MiB）。
 pub const CLOUD_MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
-/// 云图床静态图片压缩后的最大边长（像素）。
-pub const CLOUD_MAX_EDGE_PX: u32 = 2560;
+/// 云图床常规比例静态图片压缩后的最大边长（像素）。
+pub const CLOUD_MAX_EDGE_PX: u32 = 2048;
+/// 判定为长图/全景图的高宽比阈值。
+pub const CLOUD_LONG_IMAGE_ASPECT_RATIO: f64 = 2.5;
+/// 长图/全景图短边上限（像素）。
+pub const CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX: u32 = 1440;
+/// 长图/全景图总像素预算上限（约 4.2MP）。
+pub const CLOUD_LONG_IMAGE_MAX_PIXELS: u64 = 4_200_000;
 /// 云图床静态图片有损 WebP 编码质量。
 pub const CLOUD_WEBP_QUALITY: f32 = 80.0;
 /// 云图床固定 API 源站。
@@ -37,6 +45,7 @@ pub const CLOUD_PUBLIC_ORIGIN: &str = "https://i.146514.xyz";
 
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 const QUOTA_TIMEOUT: Duration = Duration::from_secs(15);
+const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_API_RESPONSE_BYTES: usize = 64 * 1024;
 const MAX_DECODE_DIMENSION: u32 = 16_384;
 const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
@@ -51,11 +60,40 @@ pub struct CloudQuotaStatus {
     pub monthly_quota_bytes: u64,
     pub used_bytes: u64,
     pub max_single_bytes: u64,
+    #[serde(default)]
+    pub daily_ip_used: u32,
+    #[serde(default)]
+    pub daily_ip_limit: u32,
+    #[serde(default)]
+    pub daily_ip_resets_at: u64,
+}
+
+/// 单次云图床上传成功后服务端附带的滚动配额快照（供 85% 预警使用）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudUploadQuotaSnapshot {
+    pub used_bytes: u64,
+    pub monthly_quota_bytes: u64,
+    pub period_resets_at: u64,
+    #[serde(default)]
+    pub daily_ip_used: u32,
+    #[serde(default)]
+    pub daily_ip_limit: u32,
+    #[serde(default)]
+    pub daily_ip_resets_at: u64,
+}
+
+/// 云图床上传结果：公开图片地址与可选最新配额快照。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloudUploadResult {
+    pub url: String,
+    pub quota: Option<CloudUploadQuotaSnapshot>,
 }
 
 #[derive(Debug, Deserialize)]
 struct UploadResponse {
     url: String,
+    #[serde(default)]
+    quota: Option<CloudUploadQuotaSnapshot>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,6 +102,10 @@ struct CloudErrorResponse {
     code: String,
     #[serde(default)]
     max_bytes: Option<u64>,
+    #[serde(default)]
+    period_resets_at: Option<u64>,
+    #[serde(default)]
+    daily_ip_resets_at: Option<u64>,
 }
 
 /// FlSpeak 官方可选云图床上传器；`Debug` 输出脱敏兑换码以防误入日志。
@@ -154,6 +196,49 @@ fn is_animated_gif(bytes: &[u8]) -> Result<bool, SessionError> {
     Ok(matches!(frames.next(), Some(Ok(_))))
 }
 
+/// 计算静态图缩放目标边界：常规图限制长边至 `CLOUD_MAX_EDGE_PX`，
+/// 高宽比超过 `CLOUD_LONG_IMAGE_ASPECT_RATIO` 的长图/全景图按短边与总像素预算保护清晰度。
+fn cloud_target_bounds(width: u32, height: u32) -> Option<(u32, u32)> {
+    let short = width.min(height);
+    let long = width.max(height);
+    if short == 0 {
+        return None;
+    }
+    let is_long_image = (long as f64) > (short as f64) * CLOUD_LONG_IMAGE_ASPECT_RATIO;
+    if !is_long_image {
+        if long <= CLOUD_MAX_EDGE_PX {
+            return None;
+        }
+        return Some((CLOUD_MAX_EDGE_PX, CLOUD_MAX_EDGE_PX));
+    }
+
+    let short_scale = if short > CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX {
+        f64::from(CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX) / f64::from(short)
+    } else {
+        1.0
+    };
+    let total_pixels = u64::from(width).saturating_mul(u64::from(height));
+    let pixel_scale = if total_pixels > CLOUD_LONG_IMAGE_MAX_PIXELS {
+        (CLOUD_LONG_IMAGE_MAX_PIXELS as f64 / total_pixels as f64).sqrt()
+    } else {
+        1.0
+    };
+    let scale = short_scale.min(pixel_scale);
+    if scale >= 1.0 {
+        return None;
+    }
+    let mut target_w = ((f64::from(width) * scale).floor() as u32).max(1);
+    let mut target_h = ((f64::from(height) * scale).floor() as u32).max(1);
+    if target_w.min(target_h) > CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX {
+        if target_w <= target_h {
+            target_w = CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX;
+        } else {
+            target_h = CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX;
+        }
+    }
+    Some((target_w, target_h))
+}
+
 /// 在阻塞线程池外执行的纯客户端预处理：魔数白名单校验、动图透传或静图旋转/缩放/EXIF 剥离与 WebP 编码。
 pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), SessionError> {
     if bytes.len() > MAX_IMAGE_BYTES {
@@ -207,8 +292,8 @@ pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), Se
     if w == 0 || h == 0 {
         return Err(SessionError::ImageUnsupportedFormat);
     }
-    let img = if w > CLOUD_MAX_EDGE_PX || h > CLOUD_MAX_EDGE_PX {
-        img.resize(CLOUD_MAX_EDGE_PX, CLOUD_MAX_EDGE_PX, FilterType::CatmullRom)
+    let img = if let Some((max_w, max_h)) = cloud_target_bounds(w, h) {
+        img.resize(max_w, max_h, FilterType::CatmullRom)
     } else {
         img
     };
@@ -280,12 +365,37 @@ fn parse_api_endpoint(api_origin: &str, path: &str) -> Result<(Url, String), Ses
     Ok((base, host))
 }
 
-fn build_cloud_client(timeout: Duration) -> Result<Client, SessionError> {
-    let (builder, _has_proxy) =
-        crate::proxy::configure(Client::builder().redirect(Policy::none()).timeout(timeout));
-    builder
+static CLOUD_UPLOAD_CLIENT_CACHE: OnceLock<Mutex<Option<(crate::proxy::ProxyConfig, Client)>>> =
+    OnceLock::new();
+static CLOUD_QUOTA_CLIENT_CACHE: OnceLock<Mutex<Option<(crate::proxy::ProxyConfig, Client)>>> =
+    OnceLock::new();
+
+fn build_cloud_client(
+    cache: &'static OnceLock<Mutex<Option<(crate::proxy::ProxyConfig, Client)>>>,
+    timeout: Duration,
+) -> Result<Client, SessionError> {
+    let config = crate::proxy::snapshot();
+    let slot = cache.get_or_init(|| Mutex::new(None));
+    {
+        let guard = slot.lock();
+        if let Some((cached_config, client)) = guard.as_ref()
+            && cached_config == &config
+        {
+            return Ok(client.clone());
+        }
+    }
+    let builder = crate::proxy::apply(
+        Client::builder()
+            .redirect(Policy::none())
+            .pool_idle_timeout(POOL_IDLE_TIMEOUT)
+            .timeout(timeout),
+        &config,
+    );
+    let client = builder
         .build()
-        .map_err(|err| SessionError::Transfer(format!("cloud image client failed: {err}")))
+        .map_err(|err| SessionError::Transfer(format!("cloud image client failed: {err}")))?;
+    *slot.lock() = Some((config, client.clone()));
+    Ok(client)
 }
 
 async fn read_limited_body(mut response: Response, limit: usize) -> Result<Vec<u8>, SessionError> {
@@ -312,6 +422,7 @@ fn map_cloud_error(status: StatusCode, body: &[u8]) -> (SessionError, &'static s
             "CDK_INVALID" => return (SessionError::CloudCdkInvalid, "cdk_invalid"),
             "CDK_EXPIRED" => return (SessionError::CloudCdkExpired, "cdk_expired"),
             "CDK_BLOCKED" => return (SessionError::CloudCdkBlocked, "cdk_blocked"),
+            "CONTENT_BLOCKED" => return (SessionError::CloudContentBlocked, "content_blocked"),
             "IMAGE_TOO_LARGE" => {
                 return (
                     SessionError::ImageTooLarge {
@@ -323,7 +434,22 @@ fn map_cloud_error(status: StatusCode, body: &[u8]) -> (SessionError, &'static s
             "UNSUPPORTED_FORMAT" => {
                 return (SessionError::ImageUnsupportedFormat, "unsupported_format");
             }
-            "QUOTA_EXCEEDED" => return (SessionError::FileQuotaExceeded, "quota_exceeded"),
+            "QUOTA_EXCEEDED" => {
+                return (
+                    SessionError::CloudQuotaExceeded {
+                        resets_at: info.period_resets_at,
+                    },
+                    "quota_exceeded",
+                );
+            }
+            "DAILY_IP_LIMIT" => {
+                return (
+                    SessionError::CloudDailyIpLimit {
+                        resets_at: info.daily_ip_resets_at,
+                    },
+                    "daily_ip_limit",
+                );
+            }
             _ => {}
         }
     }
@@ -342,7 +468,12 @@ fn map_cloud_error(status: StatusCode, body: &[u8]) -> (SessionError, &'static s
         StatusCode::UNSUPPORTED_MEDIA_TYPE => {
             (SessionError::ImageUnsupportedFormat, "unsupported_format")
         }
-        StatusCode::TOO_MANY_REQUESTS => (SessionError::FileQuotaExceeded, "quota_exceeded"),
+        StatusCode::TOO_MANY_REQUESTS => (
+            SessionError::CloudQuotaExceeded {
+                resets_at: parsed.and_then(|p| p.period_resets_at),
+            },
+            "quota_exceeded",
+        ),
         _ => (
             SessionError::Transfer(format!(
                 "cloud image host returned HTTP {}",
@@ -491,7 +622,18 @@ pub async fn upload_cloud_image_with_progress(
     bytes: Vec<u8>,
     on_progress: Option<ProgressCallback>,
 ) -> Result<String, SessionError> {
-    upload_cloud_image_at(
+    upload_cloud_image_result_with_progress(cdk, bytes, on_progress)
+        .await
+        .map(|result| result.url)
+}
+
+/// 使用官方云图床固定源站预处理并上传图片，返回公开地址与服务端附带的最新配额快照。
+pub async fn upload_cloud_image_result_with_progress(
+    cdk: &str,
+    bytes: Vec<u8>,
+    on_progress: Option<ProgressCallback>,
+) -> Result<CloudUploadResult, SessionError> {
+    upload_cloud_image_result_at(
         CLOUD_API_ORIGIN,
         CLOUD_PUBLIC_ORIGIN,
         cdk,
@@ -501,13 +643,13 @@ pub async fn upload_cloud_image_with_progress(
     .await
 }
 
-async fn upload_cloud_image_at(
+async fn upload_cloud_image_result_at(
     api_origin: &str,
     public_origin: &str,
     cdk: &str,
     bytes: Vec<u8>,
     on_progress: Option<ProgressCallback>,
-) -> Result<String, SessionError> {
+) -> Result<CloudUploadResult, SessionError> {
     let started = Instant::now();
     let token = normalize_cdk(cdk).inspect_err(|_| {
         tracing::warn!(target: "session", code = "cdk_invalid", "cloud image upload rejected");
@@ -535,7 +677,7 @@ async fn upload_cloud_image_at(
             );
         })?;
     let size = prepared.len();
-    let client = build_cloud_client(UPLOAD_TIMEOUT)?;
+    let client = build_cloud_client(&CLOUD_UPLOAD_CLIENT_CACHE, UPLOAD_TIMEOUT)?;
     let (body, total) = chunked_upload_body(prepared.clone(), on_progress);
 
     tracing::info!(
@@ -616,7 +758,10 @@ async fn upload_cloud_image_at(
         elapsed_ms = started.elapsed().as_millis() as u64,
         "cloud image upload finished"
     );
-    Ok(validated)
+    Ok(CloudUploadResult {
+        url: validated,
+        quota: parsed.quota,
+    })
 }
 
 /// 查询官方云图床固定源站下兑换码的状态与配额信息。
@@ -633,7 +778,7 @@ async fn check_cloud_image_quota_at(
         tracing::warn!(target: "session", code = "cdk_invalid", "cloud image quota check rejected");
     })?;
     let (target_url, host) = parse_api_endpoint(api_origin, "/v1/quota")?;
-    let client = build_cloud_client(QUOTA_TIMEOUT)?;
+    let client = build_cloud_client(&CLOUD_QUOTA_CLIENT_CACHE, QUOTA_TIMEOUT)?;
 
     let response = client
         .get(target_url)
@@ -903,14 +1048,36 @@ mod tests {
         assert_eq!(mime, "image/webp");
         assert_eq!(
             image::load_from_memory(&webp).unwrap().dimensions(),
-            (2560, 1280)
+            (2048, 1024)
         );
 
-        let portrait = make_png(1200, 3200, false);
+        let portrait = make_png(1600, 3200, false);
         let (webp_p, _) = prepare_cloud_image(portrait).unwrap();
         let (pw, ph) = image::load_from_memory(&webp_p).unwrap().dimensions();
-        assert_eq!(ph, 2560);
-        assert_eq!(pw, 960);
+        assert_eq!(ph, 2048);
+        assert_eq!(pw, 1024);
+    }
+
+    #[test]
+    fn protects_long_screenshots_by_short_edge_and_pixel_budget() {
+        // 1080x3600: aspect 3.33 > 2.5, short edge 1080 <= 1440, pixels 3.888M <= 4.2M -> keep exact dimensions.
+        assert_eq!(cloud_target_bounds(1080, 3600), None);
+        let long_fit = make_png(1080, 3600, false);
+        let (webp_fit, _) = prepare_cloud_image(long_fit).unwrap();
+        assert_eq!(
+            image::load_from_memory(&webp_fit).unwrap().dimensions(),
+            (1080, 3600)
+        );
+
+        // 1080x6000: pixels 6.48M > 4.2M -> scale down by pixel budget while keeping width readable (> 800px).
+        let (bw, bh) = cloud_target_bounds(1080, 6000).unwrap();
+        assert!((850..=CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX).contains(&bw));
+        assert!(u64::from(bw) * u64::from(bh) <= CLOUD_LONG_IMAGE_MAX_PIXELS);
+
+        // 2000x6000: short edge 2000 > 1440 and pixels 12M > 4.2M -> satisfies both limits.
+        let (bw2, bh2) = cloud_target_bounds(2000, 6000).unwrap();
+        assert!(bw2 <= CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX);
+        assert!(u64::from(bw2) * u64::from(bh2) <= CLOUD_LONG_IMAGE_MAX_PIXELS);
     }
 
     #[test]
@@ -1069,9 +1236,15 @@ mod tests {
         let png = make_png(32, 32, false);
         let public_origin = "https://i.146514.xyz";
         let expected_url = "https://i.146514.xyz/202612/0123456789abcdef0123456789abcdef.webp";
-        let (origin, server) =
-            spawn_stub_server("201 Created", "", format!(r#"{{"url":"{expected_url}"}}"#)).await;
-        let url = upload_cloud_image_at(
+        let (origin, server) = spawn_stub_server(
+            "201 Created",
+            "",
+            format!(
+                r#"{{"url":"{expected_url}","quota":{{"used_bytes":1800000000,"monthly_quota_bytes":2147483648,"period_resets_at":1900000000,"daily_ip_used":2,"daily_ip_limit":5,"daily_ip_resets_at":1899999999}}}}"#
+            ),
+        )
+        .await;
+        let result = upload_cloud_image_result_at(
             &origin,
             public_origin,
             "FLS-2222-3333-4444-5555",
@@ -1080,7 +1253,14 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(url, expected_url);
+        assert_eq!(result.url, expected_url);
+        let snapshot = result.quota.unwrap();
+        assert_eq!(snapshot.used_bytes, 1_800_000_000);
+        assert_eq!(snapshot.monthly_quota_bytes, 2_147_483_648);
+        assert_eq!(snapshot.period_resets_at, 1_900_000_000);
+        assert_eq!(snapshot.daily_ip_used, 2);
+        assert_eq!(snapshot.daily_ip_limit, 5);
+        assert_eq!(snapshot.daily_ip_resets_at, 1_899_999_999);
         let req_head = server.await.unwrap();
         assert!(req_head.starts_with("PUT /v1/upload HTTP/1.1"));
         assert!(
@@ -1101,7 +1281,7 @@ mod tests {
         )
         .await;
         assert!(
-            upload_cloud_image_at(
+            upload_cloud_image_result_at(
                 &bad_origin,
                 public_origin,
                 "FLS-2222-3333-4444-5555",
@@ -1116,7 +1296,7 @@ mod tests {
         let (quota_origin, quota_server) = spawn_stub_server(
             "200 OK",
             "",
-            r#"{"status":"active","expires_at":2000000000,"period_resets_at":1900000000,"monthly_quota_bytes":2147483648,"used_bytes":1024,"max_single_bytes":5242880}"#.into(),
+            r#"{"status":"active","expires_at":2000000000,"period_resets_at":1900000000,"monthly_quota_bytes":2147483648,"used_bytes":1024,"max_single_bytes":5242880,"daily_ip_used":3,"daily_ip_limit":5,"daily_ip_resets_at":1899999999}"#.into(),
         )
         .await;
         let quota = check_cloud_image_quota_at(&quota_origin, "FLS-2222-3333-4444-5555")
@@ -1125,6 +1305,9 @@ mod tests {
         assert_eq!(quota.status, "active");
         assert_eq!(quota.used_bytes, 1024);
         assert_eq!(quota.max_single_bytes, 5_242_880);
+        assert_eq!(quota.daily_ip_used, 3);
+        assert_eq!(quota.daily_ip_limit, 5);
+        assert_eq!(quota.daily_ip_resets_at, 1_899_999_999);
         let quota_head = quota_server.await.unwrap();
         assert!(quota_head.starts_with("GET /v1/quota HTTP/1.1"));
     }
@@ -1139,7 +1322,7 @@ mod tests {
                 String::new(),
             )
             .await;
-            let err = upload_cloud_image_at(
+            let err = upload_cloud_image_result_at(
                 &origin,
                 CLOUD_PUBLIC_ORIGIN,
                 "FLS-2222-3333-4444-5555",
@@ -1179,6 +1362,11 @@ mod tests {
             ),
             ("403 Forbidden", r#"{"code":"CDK_BLOCKED"}"#, "blocked"),
             (
+                "403 Forbidden",
+                r#"{"code":"CONTENT_BLOCKED"}"#,
+                "content_blocked",
+            ),
+            (
                 "413 Payload Too Large",
                 r#"{"code":"IMAGE_TOO_LARGE","max_bytes":5242880}"#,
                 "too_large",
@@ -1190,19 +1378,24 @@ mod tests {
             ),
             (
                 "429 Too Many Requests",
-                r#"{"code":"QUOTA_EXCEEDED"}"#,
-                "quota",
+                r#"{"code":"QUOTA_EXCEEDED","period_resets_at":1900000000}"#,
+                "quota_with_reset",
+            ),
+            (
+                "429 Too Many Requests",
+                r#"{"code":"DAILY_IP_LIMIT","daily_ip_resets_at":1899999999}"#,
+                "daily_ip",
             ),
             ("401 Unauthorized", "", "invalid"),
             ("402 Payment Required", "", "expired"),
             ("403 Forbidden", "", "blocked"),
             ("413 Payload Too Large", "", "too_large"),
             ("415 Unsupported Media Type", "", "unsupported"),
-            ("429 Too Many Requests", "", "quota"),
+            ("429 Too Many Requests", "", "quota_no_reset"),
         ];
         for (status_line, body, expected) in cases {
             let (origin, server) = spawn_stub_server(status_line, "", body.into()).await;
-            let err = upload_cloud_image_at(
+            let err = upload_cloud_image_result_at(
                 &origin,
                 CLOUD_PUBLIC_ORIGIN,
                 "FLS-2222-3333-4444-5555",
@@ -1215,6 +1408,7 @@ mod tests {
                 "invalid" => assert!(matches!(err, SessionError::CloudCdkInvalid)),
                 "expired" => assert!(matches!(err, SessionError::CloudCdkExpired)),
                 "blocked" => assert!(matches!(err, SessionError::CloudCdkBlocked)),
+                "content_blocked" => assert!(matches!(err, SessionError::CloudContentBlocked)),
                 "too_large" => assert!(matches!(
                     err,
                     SessionError::ImageTooLarge {
@@ -1222,7 +1416,22 @@ mod tests {
                     }
                 )),
                 "unsupported" => assert!(matches!(err, SessionError::ImageUnsupportedFormat)),
-                "quota" => assert!(matches!(err, SessionError::FileQuotaExceeded)),
+                "quota_with_reset" => assert!(matches!(
+                    err,
+                    SessionError::CloudQuotaExceeded {
+                        resets_at: Some(1_900_000_000)
+                    }
+                )),
+                "daily_ip" => assert!(matches!(
+                    err,
+                    SessionError::CloudDailyIpLimit {
+                        resets_at: Some(1_899_999_999)
+                    }
+                )),
+                "quota_no_reset" => assert!(matches!(
+                    err,
+                    SessionError::CloudQuotaExceeded { resets_at: None }
+                )),
                 _ => panic!("unknown expected variant"),
             }
             let _ = server.await.unwrap();

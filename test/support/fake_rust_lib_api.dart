@@ -126,7 +126,7 @@ class FakeRustLibApi extends Fake implements RustLibApi {
   }) async* {
     try {
       final url = await crateApiSessionUploadCloudImage(cdk: cdk, bytes: bytes);
-      yield CoreImageTransferEvent.uploaded(url: url);
+      yield CoreImageTransferEvent.uploaded(url: url, cloudQuota: null);
     } on CoreError catch (error) {
       yield CoreImageTransferEvent.failed(error: error);
     }
@@ -146,7 +146,7 @@ class FakeRustLibApi extends Fake implements RustLibApi {
         token: token,
         bytes: bytes,
       );
-      yield CoreImageTransferEvent.uploaded(url: url);
+      yield CoreImageTransferEvent.uploaded(url: url, cloudQuota: null);
     } on CoreError catch (error) {
       yield CoreImageTransferEvent.failed(error: error);
     }
@@ -167,7 +167,7 @@ class FakeRustLibApi extends Fake implements RustLibApi {
         bytes: bytes,
         password: password,
       );
-      yield CoreImageTransferEvent.uploaded(url: url);
+      yield CoreImageTransferEvent.uploaded(url: url, cloudQuota: null);
     } on CoreError catch (error) {
       yield CoreImageTransferEvent.failed(error: error);
     }

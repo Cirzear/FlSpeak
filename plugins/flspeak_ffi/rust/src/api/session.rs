@@ -604,6 +604,16 @@ pub enum CoreError {
     CloudCdkExpired,
     /// 云图床兑换码已被停用。
     CloudCdkBlocked,
+    /// 云图床月度配额已用尽。
+    CloudQuotaExceeded {
+        resets_at: Option<u64>,
+    },
+    /// 云图床单日共享设备 IP 数量已达上限。
+    CloudDailyIpLimit {
+        resets_at: Option<u64>,
+    },
+    /// 上传图片未通过安全策略检查。
+    CloudContentBlocked,
     /// 目标文件或目录已存在。
     FileAlreadyExists,
     /// 远端文件或目录不存在。
@@ -1533,7 +1543,10 @@ impl CoreSession {
                     .await
                 {
                     Ok(url) => {
-                        let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+                        let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                            url,
+                            cloud_quota: None,
+                        });
                     }
                     Err(err) => {
                         let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -1694,6 +1707,7 @@ pub enum CoreImageTransferEvent {
     },
     Uploaded {
         url: String,
+        cloud_quota: Option<CloudUploadQuotaView>,
     },
     Downloaded {
         bytes: Vec<u8>,
@@ -1881,6 +1895,9 @@ pub struct CloudImageQuotaView {
     pub monthly_quota_bytes: u64,
     pub used_bytes: u64,
     pub max_single_bytes: u64,
+    pub daily_ip_used: u32,
+    pub daily_ip_limit: u32,
+    pub daily_ip_resets_at: u64,
 }
 
 impl From<session::CloudQuotaStatus> for CloudImageQuotaView {
@@ -1892,6 +1909,33 @@ impl From<session::CloudQuotaStatus> for CloudImageQuotaView {
             monthly_quota_bytes: status.monthly_quota_bytes,
             used_bytes: status.used_bytes,
             max_single_bytes: status.max_single_bytes,
+            daily_ip_used: status.daily_ip_used,
+            daily_ip_limit: status.daily_ip_limit,
+            daily_ip_resets_at: status.daily_ip_resets_at,
+        }
+    }
+}
+
+/// 单次云图床上传完成后服务端附带的最新滚动配额快照。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloudUploadQuotaView {
+    pub used_bytes: u64,
+    pub monthly_quota_bytes: u64,
+    pub period_resets_at: u64,
+    pub daily_ip_used: u32,
+    pub daily_ip_limit: u32,
+    pub daily_ip_resets_at: u64,
+}
+
+impl From<session::CloudUploadQuotaSnapshot> for CloudUploadQuotaView {
+    fn from(quota: session::CloudUploadQuotaSnapshot) -> Self {
+        Self {
+            used_bytes: quota.used_bytes,
+            monthly_quota_bytes: quota.monthly_quota_bytes,
+            period_resets_at: quota.period_resets_at,
+            daily_ip_used: quota.daily_ip_used,
+            daily_ip_limit: quota.daily_ip_limit,
+            daily_ip_resets_at: quota.daily_ip_resets_at,
         }
     }
 }
@@ -1927,7 +1971,10 @@ pub fn upload_image_stream(
             .await
             {
                 Ok(url) => {
-                    let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+                    let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                        url,
+                        cloud_quota: None,
+                    });
                 }
                 Err(err) => {
                     let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -1954,9 +2001,14 @@ pub fn upload_cloud_image_stream(
     super::FLUTTER_RUST_BRIDGE_HANDLER
         .async_runtime()
         .spawn(async move {
-            match session::upload_cloud_image_with_progress(&cdk, bytes, Some(progress)).await {
-                Ok(url) => {
-                    let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+            match session::upload_cloud_image_result_with_progress(&cdk, bytes, Some(progress))
+                .await
+            {
+                Ok(result) => {
+                    let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                        url: result.url,
+                        cloud_quota: result.quota.map(CloudUploadQuotaView::from),
+                    });
                 }
                 Err(err) => {
                     let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -2692,6 +2744,13 @@ impl From<SessionError> for CoreError {
             SessionError::CloudCdkInvalid => CoreError::CloudCdkInvalid,
             SessionError::CloudCdkExpired => CoreError::CloudCdkExpired,
             SessionError::CloudCdkBlocked => CoreError::CloudCdkBlocked,
+            SessionError::CloudQuotaExceeded { resets_at } => {
+                CoreError::CloudQuotaExceeded { resets_at }
+            }
+            SessionError::CloudDailyIpLimit { resets_at } => {
+                CoreError::CloudDailyIpLimit { resets_at }
+            }
+            SessionError::CloudContentBlocked => CoreError::CloudContentBlocked,
             SessionError::FileAlreadyExists => CoreError::FileAlreadyExists,
             SessionError::FileNotFound => CoreError::FileNotFound,
             SessionError::FilePermissionDenied => CoreError::FilePermissionDenied,
@@ -3102,6 +3161,26 @@ mod tests {
             CoreError::from(SessionError::CloudCdkBlocked),
             CoreError::CloudCdkBlocked
         ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudQuotaExceeded {
+                resets_at: Some(1_900_000_000)
+            }),
+            CoreError::CloudQuotaExceeded {
+                resets_at: Some(1_900_000_000)
+            }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudDailyIpLimit {
+                resets_at: Some(1_899_999_999)
+            }),
+            CoreError::CloudDailyIpLimit {
+                resets_at: Some(1_899_999_999)
+            }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudContentBlocked),
+            CoreError::CloudContentBlocked
+        ));
         let quota_view = CloudImageQuotaView::from(session::CloudQuotaStatus {
             status: "active".into(),
             expires_at: 2_000_000_000,
@@ -3109,10 +3188,16 @@ mod tests {
             monthly_quota_bytes: 2_147_483_648,
             used_bytes: 512,
             max_single_bytes: 5_242_880,
+            daily_ip_used: 3,
+            daily_ip_limit: 5,
+            daily_ip_resets_at: 1_899_999_999,
         });
         assert_eq!(quota_view.status, "active");
         assert_eq!(quota_view.used_bytes, 512);
         assert_eq!(quota_view.max_single_bytes, 5_242_880);
+        assert_eq!(quota_view.daily_ip_used, 3);
+        assert_eq!(quota_view.daily_ip_limit, 5);
+        assert_eq!(quota_view.daily_ip_resets_at, 1_899_999_999);
         let core_image_settings =
             CoreImageUploadSettings::from(session::ResolvedImageUploadSettings {
                 mode: session::ImageUploadMode::FlspeakCloud,
