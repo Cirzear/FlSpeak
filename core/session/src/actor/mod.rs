@@ -681,7 +681,6 @@ pub(crate) struct Actor {
     self_channel_id: u64,
     active_server_id: Option<String>,
     transfer_target: Option<ServerTarget>,
-    dns_resolver: proto::HickoryDnsResolver,
     reconnect: ReconnectState,
     voice_state: VoiceStateView,
     /// 操作者手动设置的离开意图；测试麦克风期间对外有效状态另行叠加。
@@ -852,7 +851,6 @@ impl Actor {
             self_channel_id: 0,
             active_server_id: None,
             transfer_target: None,
-            dns_resolver: proto::HickoryDnsResolver::new(),
             reconnect: ReconnectState::default(),
             voice_state: initial_voice_state,
             manual_away: false,

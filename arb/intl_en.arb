@@ -18,7 +18,7 @@
   "loggingUnavailable": "File logging is unavailable.",
   "commonRetry": "Retry",
   "connectAddressLabel": "Server address",
-  "connectAddressHint": "ts.example.com or ts.example.com:9987",
+  "connectAddressHint": "Domain, IP, IPv6, or server nickname",
   "connectNicknameLabel": "Nickname",
   "serverLabelField": "Label (optional)",
   "serverLabelHint": "For example: Photo club",

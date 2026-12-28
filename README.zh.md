@@ -64,4 +64,4 @@ _又一个多平台，开放的 teamspeak 客户端._
 
 本项目采用 **AGPL-3.0-only** 开源许可证，详情参阅 [LICENSE](LICENSE)。
 
-> FlSpeak 是非官方社区客户端，与 TeamSpeak Systems GmbH 无隶属关系。"TeamSpeak" 与相关商标归其权利人所有。
+> FlSpeak 是独立开源的第三方客户端，与 TeamSpeak Systems GmbH 无隶属或关联关系，不集成 myTeamSpeak 账号与云服务。"TeamSpeak" 与相关商标归其权利人所有。

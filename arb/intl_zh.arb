@@ -18,7 +18,7 @@
   "loggingUnavailable": "文件日志不可用。",
   "commonRetry": "重试",
   "connectAddressLabel": "服务器地址",
-  "connectAddressHint": "ts.example.com 或 ts.example.com:9987",
+  "connectAddressHint": "域名、IP、IPv6 或服务器昵称",
   "connectNicknameLabel": "昵称",
   "serverLabelField": "备注名（可选）",
   "serverLabelHint": "例如：旅行摄影社",

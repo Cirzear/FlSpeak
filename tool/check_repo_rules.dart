@@ -33,7 +33,6 @@ class RuleViolation {
 List<RuleViolation> scanRepository(Directory root) {
   final violations = <RuleViolation>[
     ...checkRustBoundaries(root),
-    ...checkForbiddenHostLiterals(root),
     ...checkDartRules(root),
     ...checkTestL10nRules(root),
     ...checkArbKeyParity(root),
@@ -251,71 +250,7 @@ List<_CargoDep> _parseCargoDeps(String toml) {
   return deps;
 }
 
-// ── 2. Official host list single source of truth ────────────────────────────
-
-final _forbiddenHostLiteral = RegExp(
-  r'\b(?:my)?teamspeak(?:-systems)?\.com\b',
-  caseSensitive: false,
-);
-
-List<RuleViolation> checkForbiddenHostLiterals(Directory root) {
-  final violations = <RuleViolation>[];
-  final roots = <String>[
-    p.join(root.path, 'core'),
-    p.join(root.path, 'plugins', 'flspeak_ffi', 'rust', 'src'),
-    p.join(root.path, 'lib'),
-    p.join(root.path, 'test'),
-  ];
-  for (final dirPath in roots) {
-    final dir = Directory(dirPath);
-    if (!dir.existsSync()) continue;
-    for (final entity in dir.listSync(recursive: true)) {
-      if (entity is! File) continue;
-      final rel = _relPosix(entity.path, root.path);
-      if (rel == 'core/proto/src/lib.rs') continue;
-      if (rel.startsWith('lib/l10n/')) continue;
-      if (rel.endsWith('frb_generated.rs')) continue;
-      final ext = p.posix.extension(rel);
-      if (ext != '.rs' && ext != '.dart') continue;
-      violations.addAll(
-        scanForbiddenHostLiteralsInSource(
-          rel,
-          entity.readAsStringSync(),
-          isDart: ext == '.dart',
-        ),
-      );
-    }
-  }
-  return violations;
-}
-
-List<RuleViolation> scanForbiddenHostLiteralsInSource(
-  String rawRel,
-  String source, {
-  required bool isDart,
-}) {
-  final rel = _posix(rawRel);
-  final violations = <RuleViolation>[];
-  final stripped = _stripComments(source, isDart: isDart);
-  for (final lit in _stringLiterals(stripped, isDart: isDart)) {
-    final m = _forbiddenHostLiteral.firstMatch(lit.value);
-    if (m != null &&
-        !lit.value.startsWith('stun:') &&
-        !lit.value.startsWith('turn:')) {
-      violations.add(
-        RuleViolation(
-          rel,
-          _lineAt(source, lit.start),
-          'forbidden-hosts-single-source',
-          'official host "${m.group(0)}" must only be defined in core/proto FORBIDDEN_HOST_SUFFIXES',
-        ),
-      );
-    }
-  }
-  return violations;
-}
-
-// ── 3. Flutter / Dart UI, timing & logging rules ────────────────────────────
+// ── 2. Flutter / Dart UI, timing & logging rules ────────────────────────────
 
 List<RuleViolation> checkDartRules(Directory root) {
   final violations = <RuleViolation>[];
@@ -1163,17 +1098,15 @@ List<RuleViolation> checkAppVersionConsistency(Directory root) {
         var versionLine = i + 1;
         for (var j = i + 1; j < end; j++) {
           final trimmed = lockLines[j].trim();
-          final nameMatch = RegExp(
-            r'^name\s*=\s*"([^"]+)"$',
-          ).firstMatch(trimmed);
+          final nameMatch = RegExp(r'^name\s*=\s*"([^"]+)"$')
+              .firstMatch(trimmed);
           if (nameMatch != null) {
             name = nameMatch.group(1);
           } else if (trimmed.startsWith('source') && trimmed.contains('=')) {
             hasSource = true;
           } else {
-            final verMatch = RegExp(
-              r'^version\s*=\s*"([^"]+)"$',
-            ).firstMatch(trimmed);
+            final verMatch = RegExp(r'^version\s*=\s*"([^"]+)"$')
+                .firstMatch(trimmed);
             if (verMatch != null) {
               actualVersion = verMatch.group(1);
               versionLine = j + 1;
@@ -1348,15 +1281,13 @@ String? _parseWorkspaceVersionCrateName(String toml) {
         if (t == 'source: path') {
           isPathSource = true;
         } else {
-          final pathMatch = RegExp(
-            r'''^path:\s*["']?([^"']+)["']?\s*$''',
-          ).firstMatch(t);
+          final pathMatch = RegExp(r'''^path:\s*["']?([^"']+)["']?\s*$''')
+              .firstMatch(t);
           if (pathMatch != null && pathMatch.group(1) == expectedPath) {
             matchesPath = true;
           }
-          final verMatch = RegExp(
-            r'''^version:\s*["']?([^"']+)["']?\s*$''',
-          ).firstMatch(t);
+          final verMatch = RegExp(r'''^version:\s*["']?([^"']+)["']?\s*$''')
+              .firstMatch(t);
           if (verMatch != null) {
             version = verMatch.group(1);
             versionLine = j + 1;
@@ -1571,7 +1502,9 @@ List<RuleViolation> scanReleaseLog(String rawRel, String content) {
     String label,
   ) {
     final lines = block.split('\n');
-    final headerMatch = lines.isEmpty ? null : headerPattern.firstMatch(lines.first);
+    final headerMatch = lines.isEmpty
+        ? null
+        : headerPattern.firstMatch(lines.first);
     if (headerMatch == null) {
       violations.add(
         RuleViolation(
@@ -1620,9 +1553,9 @@ List<RuleViolation> scanReleaseLog(String rawRel, String content) {
 
   if (blocks.length == 1) {
     final firstLine = blocks.first.split('\n').first;
-    final usesEn = blocks.first.split('\n').any(
-          (l) => _releaseEnHeadings.contains(l.trim()),
-        );
+    final usesEn = blocks.first
+        .split('\n')
+        .any((l) => _releaseEnHeadings.contains(l.trim()));
     final allowed = usesEn ? _releaseEnHeadings : _releaseZhHeadings;
     if (firstLine.trim().isEmpty) {
       violations.add(
@@ -1641,8 +1574,12 @@ List<RuleViolation> scanReleaseLog(String rawRel, String content) {
 
   final enOrder = validateBlock(blocks[0], _releaseEnHeadings, 'English');
   final zhOrder = validateBlock(blocks[1], _releaseZhHeadings, 'Chinese');
-  final enDate = headerPattern.firstMatch(blocks[0].split('\n').first)?.group(1);
-  final zhDate = headerPattern.firstMatch(blocks[1].split('\n').first)?.group(1);
+  final enDate = headerPattern
+      .firstMatch(blocks[0].split('\n').first)
+      ?.group(1);
+  final zhDate = headerPattern
+      .firstMatch(blocks[1].split('\n').first)
+      ?.group(1);
   if (enDate != null && zhDate != null && enDate != zhDate) {
     violations.add(
       RuleViolation(

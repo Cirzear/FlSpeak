@@ -152,7 +152,7 @@ type ChannelIconWaiters = Vec<oneshot::Sender<Result<Vec<u8>, SessionError>>>;
 type AvatarFetchKey = (u64, String, String, u64);
 type AvatarWaiters = Vec<oneshot::Sender<Result<Option<Vec<u8>>, SessionError>>>;
 
-/// 校验 TS6 S3 预签名 URL 的协议与主机边界，拦截指向官方基础设施的重定向。
+/// 校验 TS6 S3 预签名 URL 的协议与非空主机。
 pub(super) fn validate_s3_presigned_url(url: &str) -> Result<(), SessionError> {
     let parsed = reqwest::Url::parse(url)
         .map_err(|_| SessionError::Transfer("invalid S3 transfer URL".into()))?;
@@ -169,14 +169,26 @@ pub(super) fn validate_s3_presigned_url(url: &str) -> Result<(), SessionError> {
             "S3 transfer URL missing host".into(),
         ));
     }
-    if let Some(matched) = proto::forbidden_host(host) {
-        return Err(ConnectError::Blocked {
-            host: host.to_string(),
-            matched: matched.to_string(),
-        }
-        .into());
-    }
     Ok(())
+}
+
+impl Actor {
+    /// 校验并返回当前会话的 TCP 文件传输主机，优先以建连后的 `client.remote_host()` 为准。
+    pub(super) fn verified_tcp_transfer_host(
+        &self,
+        client: &Client,
+    ) -> Result<String, SessionError> {
+        let target = self
+            .transfer_target
+            .as_ref()
+            .ok_or(SessionError::NotConnected)?;
+        let transfer_host = client
+            .remote_host()
+            .filter(|host| !host.is_empty())
+            .unwrap_or_else(|| target.host.clone());
+        proto::check_transfer_host(target, &transfer_host)?;
+        Ok(transfer_host)
+    }
 }
 
 /// 带字节上限的内存写入器，用于在流式下载 TS6 S3/TCP 媒体时即时拒绝超限载荷并上报进度。

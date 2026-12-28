@@ -539,11 +539,11 @@ pub enum CoreEvent {
 
 #[derive(Debug, Clone)]
 pub enum CoreError {
-    /// 地址为空、格式非法或不是 IP/域名。
+    /// 地址为空或格式非法。
     InvalidAddress {
         message: String,
     },
-    /// 地址或图片主机被最终连接边界拒绝。
+    /// 图片地址被 SSRF 防护拒绝（环回、私网或本地保留域名）。
     BlockedAddress {
         message: String,
     },
@@ -1701,7 +1701,7 @@ fn image_progress_callback(
     })
 }
 
-/// 抓取第三方图片 URL。myTS 的 `ts.file.myts` 附件不经过这里。
+/// 抓取第三方图片 URL。`ts.file.myts` 附件不经过这里。
 pub async fn fetch_image(
     url: String,
     allow_untrusted_network: bool,
@@ -1969,11 +1969,9 @@ impl From<session::ImageError> for CoreError {
             session::ImageError::InvalidUrl(_) => CoreError::InvalidAddress {
                 message: err.to_string(),
             },
-            session::ImageError::BlockedHost(_) | session::ImageError::BlockedAddress(_) => {
-                CoreError::BlockedAddress {
-                    message: err.to_string(),
-                }
-            }
+            session::ImageError::BlockedAddress(_) => CoreError::BlockedAddress {
+                message: err.to_string(),
+            },
             session::ImageError::TooLarge => CoreError::ImageTooLarge {
                 max_bytes: session::MAX_IMAGE_BYTES as u64,
             },
@@ -2656,9 +2654,6 @@ impl From<SessionError> for CoreError {
             | SessionError::Connect(ConnectError::Address(_)) => CoreError::InvalidAddress {
                 message: err.to_string(),
             },
-            SessionError::Connect(ConnectError::Blocked { .. }) => CoreError::BlockedAddress {
-                message: err.to_string(),
-            },
             SessionError::ServerPasswordRequired => CoreError::ServerPasswordRequired {
                 message: err.to_string(),
             },
@@ -2713,14 +2708,11 @@ impl From<ConnectError> for CoreError {
             ConnectError::Address(_) => CoreError::InvalidAddress {
                 message: err.to_string(),
             },
-            ConnectError::Blocked { .. } => CoreError::BlockedAddress {
-                message: err.to_string(),
-            },
-            ConnectError::Dns { .. }
-            | ConnectError::TransferHostMismatch { .. }
-            | ConnectError::Protocol(_) => CoreError::Connection {
-                message: err.to_string(),
-            },
+            ConnectError::TransferHostMismatch { .. } | ConnectError::Protocol(_) => {
+                CoreError::Connection {
+                    message: err.to_string(),
+                }
+            }
         }
     }
 }

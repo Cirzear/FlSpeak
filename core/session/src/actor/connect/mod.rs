@@ -9,9 +9,28 @@ use super::*;
 use handlers::register_handlers;
 pub(super) use profiles::build_effective_connect_profile;
 
-const DNS_RESOLVE_TIMEOUT: Duration = Duration::from_secs(6);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(14);
+const NICKNAME_LOOKUP_TIMEOUT: Duration = Duration::from_secs(4);
 const WELCOME_VIEW_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn build_nickname_http_client() -> Option<reqwest::Client> {
+    let (builder, _) = crate::proxy::configure(
+        reqwest::Client::builder()
+            .connect_timeout(NICKNAME_LOOKUP_TIMEOUT)
+            .timeout(NICKNAME_LOOKUP_TIMEOUT),
+    );
+    match builder.build() {
+        Ok(client) => Some(client),
+        Err(err) => {
+            tracing::warn!(
+                target: "session",
+                error = %err,
+                "failed to build HTTP client for nickname lookup; falling back to default"
+            );
+            None
+        }
+    }
+}
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const ABORT_DISCONNECT_TIMEOUT: Duration = Duration::from_millis(200);
 /// 连续握手超时达到这个次数就尝试提升身份等级。
@@ -462,94 +481,12 @@ impl Actor {
             return Err(self.finish_aborted_connect(id, reconnecting, None).await);
         }
 
-        let resolved = tokio::select! {
-            biased;
-            _ = connect_guard.signal().wait_for_abort() => {
-                return Err(self.finish_aborted_connect(id, reconnecting, None).await);
-            }
-            outcome = tokio::time::timeout(
-                DNS_RESOLVE_TIMEOUT,
-                proto::resolve_target(&effective_profile, &self.dns_resolver),
-            ) => match outcome {
-                Ok(Ok(resolved)) => resolved,
-                Ok(Err(err)) => {
-                    self.reconnect.on_connect_prepare_failed();
-                    self.emit(SessionEvent::Log {
-                        level: "warn".into(),
-                        message: format!(
-                            "connect prepare failed: host={}:{} reconnecting={reconnecting} error={err}",
-                            effective_profile.host, effective_profile.port
-                        ),
-                    });
-                    if reconnecting {
-                        if matches!(err, ConnectError::Address(_) | ConnectError::Blocked { .. }) {
-                            self.emit(SessionEvent::Denied {
-                                message: crate::notices::SESSION_CONNECT_DENIED.into(),
-                            });
-                        } else {
-                            self.emit(SessionEvent::Failed {
-                                message: crate::notices::SESSION_CONNECT_FAILED.into(),
-                            });
-                        }
-                        self.schedule_reconnect();
-                    }
-                    return Err(err.into());
-                }
-                Err(_) => {
-                    let err = ConnectError::Dns {
-                        host: effective_profile.host.clone(),
-                        reason: format!("timed out after {}s", DNS_RESOLVE_TIMEOUT.as_secs()),
-                    };
-                    self.reconnect.on_connect_prepare_failed();
-                    self.emit(SessionEvent::Log {
-                        level: "warn".into(),
-                        message: format!(
-                            "connect prepare timed out ({}s): host={}:{} reconnecting={reconnecting}",
-                            DNS_RESOLVE_TIMEOUT.as_secs(),
-                            effective_profile.host,
-                            effective_profile.port
-                        ),
-                    });
-                    if reconnecting {
-                        self.emit(SessionEvent::Failed {
-                            message: crate::notices::SESSION_CONNECT_FAILED.into(),
-                        });
-                        self.schedule_reconnect();
-                    }
-                    return Err(err.into());
-                }
-            }
-        };
-        if connect_guard.is_aborted() {
-            return Err(self.finish_aborted_connect(id, reconnecting, None).await);
-        }
-        if resolved.via_srv {
-            self.emit(SessionEvent::Log {
-                level: "info".into(),
-                message: format!(
-                    "SRV {}:{} -> {}:{} ({})",
-                    effective_profile.host,
-                    effective_profile.port,
-                    resolved.target.host,
-                    resolved.target.port,
-                    resolved.addr
-                ),
-            });
-        } else if !server::is_ip_literal(&resolved.target.host) {
-            self.emit(SessionEvent::Log {
-                level: "info".into(),
-                message: format!(
-                    "DNS {}:{} -> {}",
-                    resolved.target.host, resolved.target.port, resolved.addr
-                ),
-            });
-        }
         let mut client = match proto::client(
             identity,
             &effective_profile,
-            &resolved,
             nickname,
             Arc::clone(&self.logger),
+            build_nickname_http_client(),
         ) {
             Ok(client) => client,
             Err(err) => {
@@ -557,12 +494,12 @@ impl Actor {
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(
-                        "connect prepare failed: target={}:{} via_srv={} reconnecting={reconnecting} error={err}",
-                        resolved.target.host, resolved.target.port, resolved.via_srv
+                        "connect prepare failed: host={}:{} reconnecting={reconnecting} error={err}",
+                        effective_profile.host, effective_profile.port
                     ),
                 });
                 if reconnecting {
-                    if matches!(err, ConnectError::Address(_) | ConnectError::Blocked { .. }) {
+                    if matches!(err, ConnectError::Address(_)) {
                         self.emit(SessionEvent::Denied {
                             message: crate::notices::SESSION_CONNECT_DENIED.into(),
                         });
@@ -626,11 +563,15 @@ impl Actor {
                 let channel_id = client.channel_id();
                 let client_uid = client.uid();
                 let capabilities = client.server_capabilities();
+                let connected_host = client
+                    .remote_host()
+                    .filter(|host| !host.is_empty())
+                    .unwrap_or_else(|| effective_profile.host.clone());
                 self.client = Some(Arc::new(client));
                 self.network_monitor = Some(crate::network::NetworkMonitor::new());
                 self.transfer_target = Some(ServerTarget {
-                    host: resolved.addr.ip().to_string(),
-                    port: resolved.addr.port(),
+                    host: connected_host.clone(),
+                    port: effective_profile.port,
                 });
                 self.self_client_id = Some(client_id);
                 self.open_protocol.set_self_client_id(Some(client_id));
@@ -654,6 +595,7 @@ impl Actor {
                 tracing::info!(
                     target: "session",
                     server_id = %profile.id,
+                    remote_host = %connected_host,
                     client_id,
                     channel_id,
                     epoch = self.connection_epoch,
@@ -792,8 +734,8 @@ impl Actor {
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(
-                        "connect failed: target={}:{} addr={} via_srv={} reconnecting={reconnecting} should_retry={should_retry} error={err}",
-                        resolved.target.host, resolved.target.port, resolved.addr, resolved.via_srv
+                        "connect failed: target={}:{} remote_host={:?} reconnecting={reconnecting} should_retry={should_retry} error={err}",
+                        effective_profile.host, effective_profile.port, client.remote_host()
                     ),
                 });
                 if !should_retry {
@@ -892,12 +834,11 @@ impl Actor {
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(
-                        "connect timed out ({}s): target={}:{} addr={} via_srv={} reconnecting={reconnecting}",
+                        "connect timed out ({}s): target={}:{} remote_host={:?} reconnecting={reconnecting}",
                         CONNECT_TIMEOUT.as_secs(),
-                        resolved.target.host,
-                        resolved.target.port,
-                        resolved.addr,
-                        resolved.via_srv
+                        effective_profile.host,
+                        effective_profile.port,
+                        client.remote_host()
                     ),
                 });
                 if !reconnecting {

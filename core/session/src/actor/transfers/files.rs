@@ -49,12 +49,7 @@ impl Actor {
         let tcp_host = if use_s3 {
             None
         } else {
-            let target = self
-                .transfer_target
-                .as_ref()
-                .ok_or(SessionError::NotConnected)?;
-            proto::check_transfer_host(target, &target.host)?;
-            Some(target.host.clone())
+            Some(self.verified_tcp_transfer_host(&client)?)
         };
 
         let file = tokio::fs::File::open(&local_path).await.map_err(|err| {
@@ -489,11 +484,7 @@ impl Actor {
             return Ok(id);
         }
 
-        let target = self
-            .transfer_target
-            .as_ref()
-            .ok_or(SessionError::NotConnected)?;
-        proto::check_transfer_host(target, &target.host)?;
+        let host = self.verified_tcp_transfer_host(&client)?;
 
         let info: FileDownloadInfo = tsclient_rs::init_file_download(
             &client,
@@ -538,7 +529,6 @@ impl Actor {
         );
         let events = self.events.clone();
         let signals = self.signals.clone();
-        let host = target.host.clone();
         let epoch = self.connection_epoch;
         let current = Arc::clone(&self.epoch);
         let transfer_guard = ActiveTransferGuard::enter(&self.active_transfers);

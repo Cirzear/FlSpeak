@@ -4,7 +4,7 @@ FlSpeak 是 TeamSpeak 第三方客户端：Flutter 负责 UI、纯 UI 偏好、O
 
 ## 必守边界
 
-1. **只连自托管服务器**：不实现 myTeamSpeak 账号、云同步、官方媒体上传或附件下载；放宽连接边界须先写决策记录并补相似域名与重定向测试（见 [docs/connection-boundary.md](docs/connection-boundary.md)）。
+1. **连接中立与边界守护**：不实现 myTeamSpeak 账号、云同步、官方媒体上传或鉴权附件下载，保留图片 SSRF 防护与传输主机校验；放宽连接或安全边界须先写决策记录并补回归测试（见 [docs/connection-boundary.md](docs/connection-boundary.md)）。
 2. **`Client` 串行所有权**：所有 `tsclient-rs` 协议调用只经 `core/session` actor 串行执行，不并发调用协议库（见 [docs/architecture.md](docs/architecture.md)）。
 3. **音频零跨 FFI**：Rust 侧自闭环采集、编解码与播放，Dart 只收 UI 事件与标量电平（见 [docs/audio.md](docs/audio.md)）。
 4. **生成物不手改**：`frb_generated.*`、`plugins/flspeak_ffi/lib/src/rust/**`、`lib/l10n/**` 由生成器产出。

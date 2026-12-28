@@ -11,7 +11,7 @@ part 'session.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `cancel_events`, `from_snapshot`, `image_progress_callback`, `map_avatar_error`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
-/// 抓取第三方图片 URL。myTS 的 `ts.file.myts` 附件不经过这里。
+/// 抓取第三方图片 URL。`ts.file.myts` 附件不经过这里。
 Future<Uint8List> fetchImage({
   required String url,
   required bool allowUntrustedNetwork,
@@ -1090,11 +1090,11 @@ class CoreBuiltinSoundCueAsset {
 sealed class CoreError with _$CoreError implements FrbException {
   const CoreError._();
 
-  /// 地址为空、格式非法或不是 IP/域名。
+  /// 地址为空或格式非法。
   const factory CoreError.invalidAddress({required String message}) =
       CoreError_InvalidAddress;
 
-  /// 地址或图片主机被最终连接边界拒绝。
+  /// 图片地址被 SSRF 防护拒绝（环回、私网或本地保留域名）。
   const factory CoreError.blockedAddress({required String message}) =
       CoreError_BlockedAddress;
 

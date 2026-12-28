@@ -134,7 +134,7 @@ export const FactsGrid: React.FC<FactsGridProps> = ({ t }) => {
                 <span className="rust-badge is-live">Opus</span>
               </div>
               <div className="rust-pills">
-                <span>Self-hosted only</span>
+                <span>SRV · TSDNS · IPv6</span>
                 <span>Zero-FFI audio</span>
               </div>
             </div>

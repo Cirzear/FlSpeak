@@ -17,13 +17,13 @@ Status: implemented
 ## Decision
 
 1. **不接 myTeamSpeak 附件服务**。用户明确不做 myTS token；官方图片不下载、不访问`tmspk.net`，只显示「不支持的图片格式」+文件信息。
-2. **第三方 URL 独立抓取**。`core/session` 的 `media/images.rs` 只接受 http/https；拒绝`proto::forbidden_host` 命中的主机、localhost/私网/链路本地/CGNAT/IPv4-mapped IPv6；DNS 解析后逐个检查并 pin 到公网地址；限制 3 次重定向、15s、20 MiB、`image/*`/magic。Dart 通过 FFI `fetchImage` 取字节。
+2. **第三方 URL 独立抓取**。`core/session` 的 `media/images.rs` 只接受 http/https；拒绝 localhost/私网/链路本地/CGNAT/IPv4-mapped IPv6；DNS 解析后逐个检查并 pin 到公网地址；限制 3 次重定向、15s、20 MiB、`image/*`/magic。Dart 通过 FFI `fetchImage` 取字节。
 3. **不伪造附件消息**。发送侧不生成 `ts.file.myts`；只支持用户自配图床 + URL。官方客户端是否把第三方 URL 渲染成图片仍未验证，不能承诺。
 4. **富文本先做安全子集**。解析在 Dart UI 层完成，原始文本不动；暂不支持链接点击、脚注、数学排版、mermaid、可揭示 spoiler。
 
 ## 自托管上传
 
-用户配置 HTTP PUT 上传根地址与公开访问根地址，两者经过 Rust 的 `validate_image_host` 验证。上传只由选图或粘贴图片后的发送操作发起，聊天内容不能指定上传目标。地址不带凭据、查询参数或片段；两种地址都复用 `proto::forbidden_host`，HTTPS 是常规传输，本机开发允许 loopback HTTP。
+用户配置 HTTP PUT 上传根地址与公开访问根地址，两者经过 Rust 的 `validate_image_host` 验证。上传只由选图或粘贴图片后的发送操作发起，聊天内容不能指定上传目标。地址不带凭据、查询参数或片段；HTTPS 是常规传输，本机开发允许 loopback HTTP。
 
 `core/session` 的 `upload_image` 生成随机文件名，根据图片字节选择 MIME 与扩展名，限制 20 MiB、60 秒，不使用环境 HTTP 代理，也不跟随重定向。公开 URL 从配置生成，不采用服务端响应里的地址。上传地址、公开地址与可选 Bearer token 一起保存在平台安全存储；普通偏好文件和消息历史不保存令牌。macOS 使用非共享 Keychain，避免分发构建依赖 Keychain Sharing 的配置描述文件。
 
@@ -31,13 +31,13 @@ Status: implemented
 
 ## Alternatives considered
 
-- **接入 myTeamSpeak 附件服务**：需要 myTS token 与一次连接边界放行；自托管客户端不做myTS 账号是仓库级硬规则。
+- **接入 myTeamSpeak 附件服务**：需要 myTS 账号与鉴权 token；FlSpeak 不集成 myTeamSpeak 账号体系是既定边界。
 - **发送侧伪造 `ts.file.myts` JSON**：`file_id` 引用的字节只在 myTS 附件服务里，自托管服务器与接收端都取不到，伪造引用没有意义。
 - **按 TS3 BBCode 解析富文本**：抓到的样本是 Markdown 风格，按 BBCode 处理会渲染错或把标记原样丢给用户。
 
 - **从上传响应读取公开 URL**：可能让服务端响应改变后续抓取目标。公开根地址由用户单独配置，避免将响应内容当成地址授权。
 - **在普通 JSON 偏好中保存令牌**：偏好会被备份或复制，认证资料保存在平台安全存储。
-- **通过官方媒体服务发送本地图片**：仍依赖 myTS 身份与官方上传服务，不符合自托管规则。
+- **通过官方媒体服务发送本地图片**：仍依赖 myTS 账号鉴权与官方上传服务，超出当前账号边界。
 
 ## Consequences
 

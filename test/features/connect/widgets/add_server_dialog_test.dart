@@ -181,7 +181,7 @@ void main() {
         (w) => w is Surface && w.shape == formSheetShape,
       );
       final addressField = find.byKey(const ValueKey('server-address-field'));
-      await tester.enterText(addressField, 'nickname');
+      await tester.enterText(addressField, 'https://bad.example.com');
       await tester.tap(find.byKey(const ValueKey('server-dialog-submit')));
       await tester.pumpAndSettle();
       expect(core.edits, isEmpty);
@@ -299,6 +299,27 @@ void main() {
         container.read(preferencesProvider).serverIcons[_original.id],
         ServerIconChoice.preset(ServerIcon.rocket),
       );
+    },
+  );
+
+  testWidgets(
+    'accepts bare server nickname and uncompressed uppercase IPv6 literal',
+    (tester) async {
+      for (final address in const [
+        'myclan',
+        '[2001:0DB8:0000:0000:0000:0000:0000:0001]:9987',
+      ]) {
+        final core = _Core();
+        await _mount(tester, core);
+        await _openEditor(tester, homeRow: true);
+        final addressField = find.byKey(const ValueKey('server-address-field'));
+        await tester.enterText(addressField, address);
+        await tester.tap(find.byKey(const ValueKey('server-dialog-submit')));
+        await tester.pumpAndSettle();
+        expect(core.edits, [
+          (id: _original.id, label: 'Original', address: address),
+        ]);
+      }
     },
   );
 }

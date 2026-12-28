@@ -409,7 +409,7 @@ impl Actor {
                 timeout_ms: None,
                 transfer: tsclient_rs::S3TransferOptions {
                     http_client: Some(crate::downloads::s3_http_client()),
-                    // 允许自托管 TS6 服务器配置局域网或本地 HTTP S3 存储；客户端已禁用重定向。
+                    // 允许 TS6 服务器配置局域网或本地 HTTP S3 存储；客户端已禁用重定向。
                     allow_insecure_http: Some(true),
                     ..Default::default()
                 },

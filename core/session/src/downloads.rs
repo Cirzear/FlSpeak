@@ -192,7 +192,7 @@ async fn receive_s3_inner(
         seek_position: 0,
         transfer: S3TransferOptions {
             http_client: Some(s3_http_client()),
-            // 调用方已由 validate_s3_presigned_url 校验协议与官方主机边界，允许自托管 HTTP S3。
+            // 调用方已由 validate_s3_presigned_url 校验协议与非空主机，允许局域网或自建 HTTP S3。
             allow_insecure_http: Some(true),
             signal: Some(abort.clone()),
             on_progress: Some(Arc::new(move |progress| {

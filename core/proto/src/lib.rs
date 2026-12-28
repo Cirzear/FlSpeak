@@ -1,29 +1,25 @@
-//! tsclient-rs 的窄封装：`resolve_target` 解析 SRV 与 A 记录，`client` 是唯一的最终连接边界。
+//! tsclient-rs 的窄封装：连接选项装配、显式端口与 Android SRV 适配及传输主机校验。
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use async_trait::async_trait;
-use hickory_resolver::TokioAsyncResolver;
+use hickory_resolver::TokioResolver;
 use hickory_resolver::config::ResolverOpts;
-#[cfg(target_os = "android")]
-use hickory_resolver::config::{LookupIpStrategy, NameServerConfigGroup, ResolverConfig};
-use hickory_resolver::error::{ResolveError, ResolveErrorKind};
+#[cfg(any(target_os = "android", test))]
+use hickory_resolver::config::{ConnectionConfig, NameServerConfig, ResolveHosts, ResolverConfig};
+use hickory_resolver::lookup::Lookup;
+#[cfg(any(target_os = "android", test))]
+use hickory_resolver::net::runtime::TokioRuntimeProvider;
+use hickory_resolver::proto::rr::RData;
 #[cfg(target_os = "android")]
 use parking_lot::Mutex;
 use parking_lot::RwLock;
-use server::{
-    AddressError, ServerProfile, ServerTarget, is_ip_literal, normalize_host, parse_address,
-};
+use server::{AddressError, ServerProfile, ServerTarget, normalize_host};
 use tsclient_rs::{
-    AbortSignal, AddrResolver, Client, ClientOptions, Error as ProtocolError, Identity, Logger,
-    ResolvedAddr,
+    AbortSignal, Client, ClientOptions, Error as ProtocolError, Identity, Logger, Resolver,
+    ResolverOptions, SrvLookupFn, SrvRecord,
 };
-
-/// 官方基础设施主机后缀。连接和图片抓取共用这一份清单。
-pub const FORBIDDEN_HOST_SUFFIXES: &[&str] =
-    &["teamspeak.com", "teamspeak-systems.com", "myteamspeak.com"];
 
 /// Android 在系统 DNS 列表为空或查询异常时使用的备用公共上游。
 pub const ANDROID_FALLBACK_DNS: &[IpAddr] = &[
@@ -55,6 +51,18 @@ static ANDROID_DNS_SERVERS: OnceLock<RwLock<Vec<IpAddr>>> = OnceLock::new();
 fn android_dns_store() -> &'static RwLock<Vec<IpAddr>> {
     ANDROID_DNS_SERVERS.get_or_init(|| RwLock::new(Vec::new()))
 }
+
+#[cfg(target_os = "android")]
+struct CachedAndroidResolver {
+    ips: Vec<IpAddr>,
+    resolver: TokioResolver,
+}
+
+#[cfg(target_os = "android")]
+static ANDROID_SYSTEM_RESOLVER: OnceLock<Mutex<Option<CachedAndroidResolver>>> = OnceLock::new();
+
+#[cfg(target_os = "android")]
+static ANDROID_FALLBACK_RESOLVER: OnceLock<Result<TokioResolver, String>> = OnceLock::new();
 
 fn is_usable_dns_ip(ip: IpAddr) -> bool {
     if ip.is_unspecified() || ip.is_multicast() {
@@ -102,12 +110,6 @@ pub enum ConnectError {
     #[error(transparent)]
     Address(#[from] AddressError),
 
-    #[error("refusing to connect to official infrastructure {host} (matched {matched})")]
-    Blocked { host: String, matched: String },
-
-    #[error("DNS resolution for {host} failed: {reason}")]
-    Dns { host: String, reason: String },
-
     #[error("file transfer host {actual} does not match session host {expected}")]
     TransferHostMismatch { expected: String, actual: String },
 
@@ -115,365 +117,275 @@ pub enum ConnectError {
     Protocol(String),
 }
 
-/// 命中官方基础设施时返回命中的后缀。
-pub fn forbidden_host(host: &str) -> Option<&'static str> {
-    let host = normalize_host(host);
-    FORBIDDEN_HOST_SUFFIXES
-        .iter()
-        .copied()
-        .find(|suffix| host == *suffix || host.ends_with(&format!(".{suffix}")))
+/// 显式指定端口时跳过 `_ts3._udp` 游戏服 SRV，但放行 `_tsdns._tcp` 以保留 TSDNS `:$PORT`。
+fn should_skip_srv(name: &str, explicit_port: bool) -> bool {
+    explicit_port && name.to_ascii_lowercase().starts_with("_ts3._udp.")
 }
 
-fn ensure_allowed_target(host: &str) -> Result<(), ConnectError> {
-    if let Some(matched) = forbidden_host(host) {
-        return Err(ConnectError::Blocked {
-            host: host.to_string(),
-            matched: matched.to_string(),
-        });
-    }
-    Ok(())
-}
-
-/// 拒绝一切地址解析请求。
-///
-/// 无点主机名会被 tsclient-rs 当作昵称并请求官方 `named.myteamspeak.com`。
-/// `server::parse_address` 已拒绝裸昵称；这里再兜住协议库自带的重定向路径。
-pub struct DenyResolver;
-
-#[async_trait]
-impl AddrResolver for DenyResolver {
-    async fn resolve(
-        &self,
-        addr: &str,
-        _signal: Option<&AbortSignal>,
-    ) -> Result<Vec<ResolvedAddr>, ProtocolError> {
-        Err(ProtocolError::Teamspeak(format!(
-            "address resolution is disabled; enter an IP or domain: {addr}"
-        )))
-    }
-}
-
-/// 一条 SRV 记录。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SrvRecord {
-    pub host: String,
-    pub port: u16,
-    pub priority: u16,
-    pub weight: u16,
-}
-
-/// SRV 查询失败原因，区分权威空记录与传输/配置异常。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SrvLookupError {
+enum SrvQueryError {
     NoRecords,
+    Aborted(String),
     Failed(String),
 }
 
-#[async_trait]
-pub trait DnsResolver: Send + Sync {
-    async fn lookup_srv(&self, name: &str) -> Result<Vec<SrvRecord>, SrvLookupError>;
-    async fn lookup_ipv4(&self, host: &str) -> Result<Vec<Ipv4Addr>, String>;
-}
-
-#[cfg(target_os = "android")]
-fn build_android_resolver(ips: &[IpAddr]) -> TokioAsyncResolver {
-    let name_servers = NameServerConfigGroup::from_ips_clear(ips, 53, true);
-    let config = ResolverConfig::from_parts(None, Vec::new(), name_servers);
-    let mut opts = ResolverOpts::default();
-    opts.timeout = ANDROID_DNS_TIMEOUT;
-    opts.attempts = 1;
-    opts.try_tcp_on_error = true;
-    opts.ip_strategy = LookupIpStrategy::Ipv4Only;
-    opts.use_hosts_file = false;
-    TokioAsyncResolver::tokio(config, opts)
-}
-
-fn is_no_records(err: &ResolveError) -> bool {
-    matches!(err.kind(), ResolveErrorKind::NoRecordsFound { .. })
-}
-
-fn map_srv_records(lookup: hickory_resolver::lookup::SrvLookup) -> Vec<SrvRecord> {
+fn map_srv_records(lookup: Lookup) -> Vec<SrvRecord> {
     lookup
+        .answers()
         .iter()
-        .filter(|record| record.port() != 0)
-        .map(|record| SrvRecord {
-            host: record.target().to_utf8(),
-            port: record.port(),
-            priority: record.priority(),
-            weight: record.weight(),
+        .filter_map(|record| {
+            let RData::SRV(srv) = &record.data else {
+                return None;
+            };
+            if srv.port == 0 {
+                return None;
+            }
+            let target = srv.target.to_string();
+            let name = target.trim_end_matches('.');
+            if name.is_empty() {
+                return None;
+            }
+            Some(SrvRecord {
+                name: name.to_string(),
+                port: srv.port,
+                priority: srv.priority,
+                weight: srv.weight,
+            })
         })
         .collect()
 }
 
-fn map_ipv4_records(lookup: hickory_resolver::lookup::Ipv4Lookup) -> Vec<Ipv4Addr> {
-    lookup.iter().map(|record| record.0).collect()
+async fn query_srv_with_abort(
+    resolver: &TokioResolver,
+    name: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<SrvRecord>, SrvQueryError> {
+    if let Some(sig) = signal
+        && sig.is_aborted()
+    {
+        return Err(SrvQueryError::Aborted(
+            sig.reason().unwrap_or_else(|| "aborted".to_string()),
+        ));
+    }
+
+    let fut = resolver.srv_lookup(name.to_string());
+    let outcome = match signal {
+        Some(sig) => {
+            tokio::select! {
+                biased;
+                _ = sig.wait_for_abort() => {
+                    return Err(SrvQueryError::Aborted(
+                        sig.reason().unwrap_or_else(|| "aborted".to_string()),
+                    ));
+                }
+                res = fut => res,
+            }
+        }
+        None => fut.await,
+    };
+
+    match outcome {
+        Ok(lookup) => Ok(map_srv_records(lookup)),
+        Err(err) if err.is_no_records_found() => Err(SrvQueryError::NoRecords),
+        Err(err) => Err(SrvQueryError::Failed(err.to_string())),
+    }
 }
 
-async fn query_ipv4(resolver: &TokioAsyncResolver, host: &str) -> Result<Vec<Ipv4Addr>, String> {
-    let lookup = resolver
-        .ipv4_lookup(host)
-        .await
-        .map_err(|err| err.to_string())?;
-    let ips = map_ipv4_records(lookup);
-    if ips.is_empty() {
-        return Err("no IPv4 A records returned".into());
+#[cfg(any(target_os = "android", test))]
+fn build_upstream_resolver(
+    upstreams: &[(IpAddr, u16)],
+    timeout: Duration,
+    use_tcp: bool,
+) -> Result<TokioResolver, String> {
+    let name_servers: Vec<NameServerConfig> = upstreams
+        .iter()
+        .copied()
+        .map(|(ip, port)| {
+            let mut udp = ConnectionConfig::udp();
+            udp.port = port;
+            let mut connections = vec![udp];
+            if use_tcp {
+                let mut tcp = ConnectionConfig::tcp();
+                tcp.port = port;
+                connections.push(tcp);
+            }
+            NameServerConfig::new(ip, true, connections)
+        })
+        .collect();
+    let config = ResolverConfig::from_parts(None, Vec::new(), name_servers);
+    let mut opts = ResolverOpts::default();
+    opts.timeout = timeout;
+    opts.attempts = 1;
+    opts.try_tcp_on_error = use_tcp;
+    opts.use_hosts_file = ResolveHosts::Never;
+    TokioResolver::builder_with_config(config, TokioRuntimeProvider::default())
+        .with_options(opts)
+        .build()
+        .map_err(|err| err.to_string())
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn query_srv_with_fallback(
+    primary: Option<&TokioResolver>,
+    fallback: &TokioResolver,
+    name: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<SrvRecord>, ProtocolError> {
+    if let Some(resolver) = primary {
+        match query_srv_with_abort(resolver, name, signal).await {
+            Ok(records) => return Ok(records),
+            Err(SrvQueryError::NoRecords) => return Ok(Vec::new()),
+            Err(SrvQueryError::Aborted(reason)) => return Err(ProtocolError::Teamspeak(reason)),
+            Err(SrvQueryError::Failed(err)) => {
+                tracing::warn!(
+                    target: "proto",
+                    query = %name,
+                    error = %err,
+                    "system DNS SRV lookup failed; retrying fallback upstreams"
+                );
+            }
+        }
     }
-    Ok(ips)
+
+    match query_srv_with_abort(fallback, name, signal).await {
+        Ok(records) => Ok(records),
+        Err(SrvQueryError::NoRecords) => Ok(Vec::new()),
+        Err(SrvQueryError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
+        Err(SrvQueryError::Failed(err)) => Err(ProtocolError::Teamspeak(err)),
+    }
 }
 
 #[cfg(target_os = "android")]
-struct CachedResolver {
-    ips: Vec<IpAddr>,
-    resolver: TokioAsyncResolver,
-}
-
-#[cfg(all(test, not(target_os = "android")))]
-type DesktopResolverFactory = Arc<dyn Fn() -> Result<TokioAsyncResolver, String> + Send + Sync>;
-
-/// 基于 `hickory-resolver` 的 DNS 解析器。
-///
-/// Android 使用由宿主网络栈注入的 DNS 服务器，空列表或传输/超时异常时回退到
-/// [`ANDROID_FALLBACK_DNS`]；桌面端每次查询按当前系统配置新建 `TokioAsyncResolver`，
-/// 避免切换网络、VPN 或系统休眠唤醒后沿用陈旧的名称服务器配置。
-#[derive(Default)]
-pub struct HickoryDnsResolver {
-    #[cfg(target_os = "android")]
-    cached_system: Mutex<Option<CachedResolver>>,
-    #[cfg(target_os = "android")]
-    cached_fallback: OnceLock<TokioAsyncResolver>,
-    #[cfg(all(test, not(target_os = "android")))]
-    desktop_factory: Option<DesktopResolverFactory>,
-}
-
-impl HickoryDnsResolver {
-    pub fn new() -> Self {
-        Self::default()
+fn android_system_resolver() -> Option<TokioResolver> {
+    let ips = android_dns_servers();
+    if ips.is_empty() {
+        return None;
     }
-
-    #[cfg(all(test, not(target_os = "android")))]
-    fn with_desktop_factory(
-        factory: impl Fn() -> Result<TokioAsyncResolver, String> + Send + Sync + 'static,
-    ) -> Self {
-        Self {
-            desktop_factory: Some(Arc::new(factory)),
-        }
-    }
-
-    #[cfg(target_os = "android")]
-    fn system_resolver(&self) -> Option<TokioAsyncResolver> {
-        let ips = android_dns_servers();
-        if ips.is_empty() {
-            return None;
-        }
-        let mut guard = self.cached_system.lock();
-        if let Some(cached) = guard.as_ref()
-            && cached.ips == ips
-        {
-            return Some(cached.resolver.clone());
-        }
-        let resolver = build_android_resolver(&ips);
-        *guard = Some(CachedResolver {
-            ips,
-            resolver: resolver.clone(),
-        });
-        Some(resolver)
-    }
-
-    #[cfg(target_os = "android")]
-    fn fallback_resolver(&self) -> &TokioAsyncResolver {
-        self.cached_fallback
-            .get_or_init(|| build_android_resolver(ANDROID_FALLBACK_DNS))
-    }
-
-    #[cfg(not(target_os = "android"))]
-    fn desktop_resolver(&self) -> Result<TokioAsyncResolver, String> {
-        #[cfg(test)]
-        if let Some(factory) = &self.desktop_factory {
-            return factory();
-        }
-        let (config, mut opts) =
-            hickory_resolver::system_conf::read_system_conf().map_err(|err| err.to_string())?;
-        bound_desktop_resolver_opts(&mut opts);
-        Ok(TokioAsyncResolver::tokio(config, opts))
-    }
-}
-
-#[async_trait]
-impl DnsResolver for HickoryDnsResolver {
-    async fn lookup_srv(&self, name: &str) -> Result<Vec<SrvRecord>, SrvLookupError> {
-        #[cfg(target_os = "android")]
-        {
-            if let Some(resolver) = self.system_resolver() {
-                match resolver.srv_lookup(name).await {
-                    Ok(lookup) => return Ok(map_srv_records(lookup)),
-                    Err(err) if is_no_records(&err) => return Err(SrvLookupError::NoRecords),
-                    Err(err) => {
-                        tracing::warn!(
-                            target: "proto",
-                            query = %name,
-                            error = %err,
-                            "system DNS SRV lookup failed; retrying fallback upstreams"
-                        );
-                    }
-                }
-            }
-            match self.fallback_resolver().srv_lookup(name).await {
-                Ok(lookup) => Ok(map_srv_records(lookup)),
-                Err(err) if is_no_records(&err) => Err(SrvLookupError::NoRecords),
-                Err(err) => Err(SrvLookupError::Failed(err.to_string())),
-            }
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            let resolver = self.desktop_resolver().map_err(SrvLookupError::Failed)?;
-            match resolver.srv_lookup(name).await {
-                Ok(lookup) => Ok(map_srv_records(lookup)),
-                Err(err) if is_no_records(&err) => Err(SrvLookupError::NoRecords),
-                Err(err) => Err(SrvLookupError::Failed(err.to_string())),
-            }
-        }
-    }
-
-    async fn lookup_ipv4(&self, host: &str) -> Result<Vec<Ipv4Addr>, String> {
-        #[cfg(target_os = "android")]
-        {
-            if let Some(resolver) = self.system_resolver() {
-                match query_ipv4(&resolver, host).await {
-                    Ok(ips) => return Ok(ips),
-                    Err(err) => {
-                        tracing::warn!(
-                            target: "proto",
-                            host = %host,
-                            error = %err,
-                            "system DNS A lookup failed; retrying fallback upstreams"
-                        );
-                    }
-                }
-            }
-            query_ipv4(self.fallback_resolver(), host).await
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            let resolver = self.desktop_resolver()?;
-            query_ipv4(&resolver, host).await
-        }
-    }
-}
-
-/// 解析后的连接目标；`addr` 为最终用于建连的 IPv4 `SocketAddr`。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedTarget {
-    pub target: ServerTarget,
-    pub addr: SocketAddr,
-    pub via_srv: bool,
-}
-
-async fn resolve_ipv4_socket(
-    target: &ServerTarget,
-    resolver: &dyn DnsResolver,
-) -> Result<SocketAddr, ConnectError> {
-    if let Ok(ipv4) = target.host.parse::<Ipv4Addr>() {
-        return Ok(SocketAddr::new(IpAddr::V4(ipv4), target.port));
-    }
-    if is_ip_literal(&target.host) {
-        return Err(AddressError::Malformed(format!(
-            "IPv6 addresses are not supported: {}",
-            target.host
-        ))
-        .into());
-    }
-    if target.host == "localhost" {
-        return Ok(SocketAddr::new(
-            IpAddr::V4(Ipv4Addr::LOCALHOST),
-            target.port,
-        ));
-    }
-    if !target.host.contains('.') {
-        return Err(AddressError::HostRequired {
-            input: target.host.clone(),
-        }
-        .into());
-    }
-
-    let ips = resolver
-        .lookup_ipv4(&target.host)
-        .await
-        .map_err(|reason| ConnectError::Dns {
-            host: target.host.clone(),
-            reason,
-        })?;
-    let ip = ips.into_iter().next().ok_or_else(|| ConnectError::Dns {
-        host: target.host.clone(),
-        reason: "no IPv4 A records returned".into(),
-    })?;
-    Ok(SocketAddr::new(IpAddr::V4(ip), target.port))
-}
-
-/// 解析用户录入的地址：先拦截裸昵称/非 IPv4 与官方域名，再查 SRV 并一步解析为 IPv4 `SocketAddr`。
-pub async fn resolve_target(
-    profile: &ServerProfile,
-    resolver: &dyn DnsResolver,
-) -> Result<ResolvedTarget, ConnectError> {
-    let original = profile.target()?;
-    ensure_allowed_target(&original.host)?;
-
-    if is_ip_literal(&original.host) || original.host == "localhost" || profile.has_explicit_port()
+    let cache = ANDROID_SYSTEM_RESOLVER.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock();
+    if let Some(cached) = guard.as_ref()
+        && cached.ips == ips
     {
-        let addr = resolve_ipv4_socket(&original, resolver).await?;
-        return Ok(ResolvedTarget {
-            target: original,
-            addr,
-            via_srv: false,
-        });
+        return Some(cached.resolver.clone());
     }
+    let upstreams: Vec<(IpAddr, u16)> = ips.iter().copied().map(|ip| (ip, 53)).collect();
+    let Ok(resolver) = build_upstream_resolver(&upstreams, ANDROID_DNS_TIMEOUT, true) else {
+        return None;
+    };
+    *guard = Some(CachedAndroidResolver {
+        ips,
+        resolver: resolver.clone(),
+    });
+    Some(resolver)
+}
 
-    let query = format!("_ts3._udp.{}", original.host);
-    let srv_target = match resolver.lookup_srv(&query).await {
-        Ok(records) => {
-            let mut records: Vec<SrvRecord> = records
-                .into_iter()
-                .filter(|record| record.port != 0 && record.host != "." && !record.host.is_empty())
-                .collect();
-            records.sort_by_key(|record| (record.priority, u16::MAX - record.weight));
-            if let Some(record) = records.into_iter().next() {
-                let candidate = parse_address(&format!("{}:{}", record.host, record.port))?;
-                ensure_allowed_target(&candidate.host)?;
-                Some(candidate)
-            } else {
-                None
-            }
-        }
-        Err(SrvLookupError::NoRecords) => None,
-        Err(SrvLookupError::Failed(err)) => {
+#[cfg(target_os = "android")]
+fn android_fallback_resolver() -> Result<&'static TokioResolver, String> {
+    let upstreams: Vec<(IpAddr, u16)> = ANDROID_FALLBACK_DNS
+        .iter()
+        .copied()
+        .map(|ip| (ip, 53))
+        .collect();
+    ANDROID_FALLBACK_RESOLVER
+        .get_or_init(|| build_upstream_resolver(&upstreams, ANDROID_DNS_TIMEOUT, true))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+#[cfg(target_os = "android")]
+async fn lookup_android_srv(
+    name: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<SrvRecord>, ProtocolError> {
+    let primary = android_system_resolver();
+    let fallback = android_fallback_resolver().map_err(ProtocolError::Teamspeak)?;
+    query_srv_with_fallback(primary.as_ref(), fallback, name, signal).await
+}
+
+#[cfg(not(target_os = "android"))]
+async fn lookup_desktop_srv(
+    name: &str,
+    signal: Option<&AbortSignal>,
+) -> Result<Vec<SrvRecord>, ProtocolError> {
+    let Ok(mut builder) = TokioResolver::builder_tokio() else {
+        return Ok(Vec::new());
+    };
+    bound_desktop_resolver_opts(builder.options_mut());
+    let Ok(resolver) = builder.build() else {
+        return Ok(Vec::new());
+    };
+    match query_srv_with_abort(&resolver, name, signal).await {
+        Ok(records) => Ok(records),
+        Err(SrvQueryError::NoRecords) => Ok(Vec::new()),
+        Err(SrvQueryError::Aborted(reason)) => Err(ProtocolError::Teamspeak(reason)),
+        Err(SrvQueryError::Failed(err)) => {
             tracing::warn!(
                 target: "proto",
-                query = %query,
+                query = %name,
                 error = %err,
-                "SRV lookup failed, falling back to host"
+                "desktop SRV lookup failed"
             );
-            None
+            Ok(Vec::new())
         }
-    };
+    }
+}
 
-    let (target, via_srv) = match srv_target {
-        Some(target) => (target, true),
-        None => (original, false),
-    };
-    let addr = resolve_ipv4_socket(&target, resolver).await?;
-    Ok(ResolvedTarget {
-        target,
-        addr,
-        via_srv,
+fn wrap_srv_filter(explicit_port: bool, inner: SrvLookupFn) -> SrvLookupFn {
+    Arc::new(move |name, signal| {
+        let inner = Arc::clone(&inner);
+        Box::pin(async move {
+            if should_skip_srv(&name, explicit_port) {
+                return Ok(Vec::new());
+            }
+            inner(name, signal).await
+        })
     })
 }
 
-/// 用档案构造协议库的建连参数。resolver 固定为 deny-all，调用方无法替换。
-pub fn client_options(profile: &ServerProfile, logger: Arc<dyn Logger>) -> ClientOptions {
-    ClientOptions {
+fn build_srv_lookup(explicit_port: bool) -> Option<SrvLookupFn> {
+    #[cfg(target_os = "android")]
+    {
+        let inner: SrvLookupFn = Arc::new(|name, signal| {
+            Box::pin(async move { lookup_android_srv(&name, signal.as_ref()).await })
+        });
+        Some(wrap_srv_filter(explicit_port, inner))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        if !explicit_port {
+            return None;
+        }
+        let inner: SrvLookupFn = Arc::new(|name, signal| {
+            Box::pin(async move { lookup_desktop_srv(&name, signal.as_ref()).await })
+        });
+        Some(wrap_srv_filter(true, inner))
+    }
+}
+
+fn build_resolver(
+    profile: &ServerProfile,
+    http_client: Option<reqwest::Client>,
+) -> Result<Resolver, ConnectError> {
+    Resolver::with_options(ResolverOptions {
+        nickname_lookup: true,
+        resolve_srv: build_srv_lookup(profile.has_explicit_port()),
+        http_client,
+        ..ResolverOptions::default()
+    })
+    .map_err(|err| ConnectError::Protocol(err.to_string()))
+}
+
+/// 用档案构造协议库的建连参数，复用 `tsclient-rs` 的 Nickname、SRV、TSDNS 与双栈解析。
+pub fn client_options(
+    profile: &ServerProfile,
+    logger: Arc<dyn Logger>,
+    http_client: Option<reqwest::Client>,
+) -> Result<ClientOptions, ConnectError> {
+    let resolver = build_resolver(profile, http_client)?;
+    Ok(ClientOptions {
         logger,
-        resolver: Some(Box::new(DenyResolver)),
+        resolver: Some(Box::new(resolver)),
         reconnect: None,
-        nickname_lookup: false,
+        nickname_lookup: true,
         server_password: profile.server_password.clone(),
         default_channel: profile.default_channel.clone(),
         default_channel_password: profile.default_channel_password.clone(),
@@ -483,24 +395,24 @@ pub fn client_options(profile: &ServerProfile, logger: Arc<dyn Logger>) -> Clien
         platform: profile.platform.clone(),
         version_sign: None,
         ..ClientOptions::default()
-    }
+    })
 }
 
-/// 建连。这里是唯一的最终出口检查：目标必须通过官方基础设施拦截，并以解析后的 IPv4 `SocketAddr` 建连。
+/// 构造待建连的协议客户端；地址解析与双栈建连由 `tsclient-rs` 在 `connect` 阶段执行。
 pub fn client(
     identity: Identity,
     profile: &ServerProfile,
-    resolved: &ResolvedTarget,
     nickname: &str,
     logger: Arc<dyn Logger>,
+    http_client: Option<reqwest::Client>,
 ) -> Result<Client, ConnectError> {
-    ensure_allowed_target(&profile.host)?;
-    ensure_allowed_target(&resolved.target.host)?;
+    let target = profile.target()?;
+    let options = client_options(profile, logger, http_client)?;
     Ok(Client::new(
         identity,
-        resolved.addr.to_string(),
+        target.authority(),
         nickname.to_string(),
-        client_options(profile, logger),
+        options,
     ))
 }
 
@@ -511,6 +423,11 @@ pub fn check_transfer_host(target: &ServerTarget, host: &str) -> Result<(), Conn
     if expected == actual {
         return Ok(());
     }
+    if let (Ok(expected_ip), Ok(actual_ip)) = (expected.parse::<IpAddr>(), actual.parse::<IpAddr>())
+        && expected_ip == actual_ip
+    {
+        return Ok(());
+    }
     Err(ConnectError::TransferHostMismatch { expected, actual })
 }
 
@@ -518,26 +435,11 @@ pub fn check_transfer_host(target: &ServerTarget, host: &str) -> Result<(), Conn
 mod tests {
     use super::*;
     use server::ServerRegistry;
-    use std::collections::HashMap;
-
-    struct FakeResolver {
-        srv: Result<Vec<SrvRecord>, SrvLookupError>,
-        a: HashMap<String, Result<Vec<Ipv4Addr>, String>>,
-    }
-
-    #[async_trait]
-    impl DnsResolver for FakeResolver {
-        async fn lookup_srv(&self, _name: &str) -> Result<Vec<SrvRecord>, SrvLookupError> {
-            self.srv.clone()
-        }
-
-        async fn lookup_ipv4(&self, host: &str) -> Result<Vec<Ipv4Addr>, String> {
-            self.a
-                .get(host)
-                .cloned()
-                .unwrap_or_else(|| Err(format!("missing A record for {host}")))
-        }
-    }
+    use std::net::SocketAddr;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, UdpSocket};
+    use tsclient_rs::AddrResolver;
 
     fn profile(address: &str) -> ServerProfile {
         ServerRegistry::new()
@@ -545,116 +447,87 @@ mod tests {
             .expect("the profile should be registrable")
     }
 
-    #[test]
-    fn blocks_official_hosts_but_not_lookalikes() {
-        for host in [
-            FORBIDDEN_HOST_SUFFIXES[0].to_string(),
-            format!("voice.{}", FORBIDDEN_HOST_SUFFIXES[0]),
-            format!("named.{}", FORBIDDEN_HOST_SUFFIXES[2]),
-            format!("a.{}", FORBIDDEN_HOST_SUFFIXES[1]),
-        ] {
-            assert!(forbidden_host(&host).is_some(), "{host}");
-            assert!(matches!(
-                ensure_allowed_target(&host),
-                Err(ConnectError::Blocked { .. })
-            ));
+    fn encode_dns_name(name: &str) -> Vec<u8> {
+        let mut out = Vec::new();
+        for label in name.trim_end_matches('.').split('.') {
+            out.push(label.len() as u8);
+            out.extend_from_slice(label.as_bytes());
         }
-        for host in [
-            format!("{}.evil.net", FORBIDDEN_HOST_SUFFIXES[0]),
-            format!("not{}", FORBIDDEN_HOST_SUFFIXES[0]),
-            format!("{}.evil.net", FORBIDDEN_HOST_SUFFIXES[2]),
-        ] {
-            assert!(forbidden_host(&host).is_none(), "{host}");
-        }
+        out.push(0);
+        out
     }
 
-    #[tokio::test]
-    async fn deny_resolver_never_resolves() {
-        let err = DenyResolver
-            .resolve("ts.example.com", None)
-            .await
-            .unwrap_err();
-        assert!(matches!(err, ProtocolError::Teamspeak(_)));
+    enum MockDnsAnswer {
+        Srv {
+            priority: u16,
+            weight: u16,
+            port: u16,
+            target: String,
+        },
+        NxDomain,
+        Drop,
     }
 
-    #[tokio::test]
-    async fn srv_target_replaces_domain_and_resolves_ipv4_socket() {
-        let resolver = FakeResolver {
-            srv: Ok(vec![SrvRecord {
-                host: "voice.example.com".into(),
-                port: 10000,
-                priority: 10,
-                weight: 5,
-            }]),
-            a: HashMap::from([(
-                "voice.example.com".into(),
-                Ok(vec![Ipv4Addr::new(203, 0, 113, 10)]),
-            )]),
-        };
-        let resolved = resolve_target(&profile("ts.example.com"), &resolver)
-            .await
-            .unwrap();
-        assert!(resolved.via_srv);
-        assert_eq!(resolved.target.host, "voice.example.com");
-        assert_eq!(resolved.target.port, 10000);
-        assert_eq!(
-            resolved.addr,
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 10)), 10000)
-        );
-    }
-
-    #[tokio::test]
-    async fn srv_error_falls_back_to_host_and_resolves_ipv4() {
-        let resolver = FakeResolver {
-            srv: Err(SrvLookupError::Failed("timed out".into())),
-            a: HashMap::from([(
-                "ts.example.com".into(),
-                Ok(vec![Ipv4Addr::new(203, 0, 113, 20)]),
-            )]),
-        };
-        let resolved = resolve_target(&profile("ts.example.com"), &resolver)
-            .await
-            .unwrap();
-        assert!(!resolved.via_srv);
-        assert_eq!(resolved.target.host, "ts.example.com");
-        assert_eq!(
-            resolved.addr,
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 20)), 9987)
-        );
-    }
-
-    #[tokio::test]
-    async fn blocks_srv_redirect_to_official_host_before_ip_resolution() {
-        let resolver = FakeResolver {
-            srv: Ok(vec![SrvRecord {
-                host: format!("voice.{}", FORBIDDEN_HOST_SUFFIXES[0]),
-                port: 9987,
-                priority: 0,
-                weight: 0,
-            }]),
-            a: HashMap::new(),
-        };
-        let err = resolve_target(&profile("evil.example.net"), &resolver)
-            .await
-            .unwrap_err();
-        assert!(matches!(err, ConnectError::Blocked { .. }));
-    }
-
-    #[tokio::test]
-    async fn rejects_ipv6_and_missing_a_record() {
-        let resolver = FakeResolver {
-            srv: Err(SrvLookupError::NoRecords),
-            a: HashMap::from([("v6only.example.com".into(), Err("no A records".into()))]),
-        };
-        let ipv6_err = resolve_target(&profile("[::1]:9987"), &resolver)
-            .await
-            .unwrap_err();
-        assert!(matches!(ipv6_err, ConnectError::Address(_)));
-
-        let dns_err = resolve_target(&profile("v6only.example.com"), &resolver)
-            .await
-            .unwrap_err();
-        assert!(matches!(dns_err, ConnectError::Dns { .. }));
+    async fn spawn_mock_srv_dns(
+        answer: MockDnsAnswer,
+    ) -> (SocketAddr, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+        let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = socket.local_addr().unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_ref = Arc::clone(&calls);
+        let handle = tokio::spawn(async move {
+            let mut buf = [0u8; 512];
+            while let Ok((len, peer)) = socket.recv_from(&mut buf).await {
+                calls_ref.fetch_add(1, Ordering::SeqCst);
+                if len < 12 {
+                    continue;
+                }
+                let mut pos = 12;
+                while pos < len && buf[pos] != 0 {
+                    pos = pos.saturating_add(1 + buf[pos] as usize);
+                }
+                let question_end = pos + 1 + 4;
+                if question_end > len {
+                    continue;
+                }
+                match &answer {
+                    MockDnsAnswer::Drop => continue,
+                    MockDnsAnswer::NxDomain => {
+                        let mut resp = Vec::with_capacity(question_end);
+                        resp.extend_from_slice(&buf[..2]);
+                        // QR=1, RD=1, RA=1, RCODE=3 (NXDOMAIN)
+                        resp.extend_from_slice(&[0x81, 0x83]);
+                        resp.extend_from_slice(&[0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+                        resp.extend_from_slice(&buf[12..question_end]);
+                        let _ = socket.send_to(&resp, peer).await;
+                    }
+                    MockDnsAnswer::Srv {
+                        priority,
+                        weight,
+                        port,
+                        target,
+                    } => {
+                        let encoded_target = encode_dns_name(target);
+                        let rdlen = (6 + encoded_target.len()) as u16;
+                        let mut resp = Vec::with_capacity(question_end + 12 + rdlen as usize);
+                        resp.extend_from_slice(&buf[..2]);
+                        resp.extend_from_slice(&[0x81, 0x80]);
+                        resp.extend_from_slice(&[0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00]);
+                        resp.extend_from_slice(&buf[12..question_end]);
+                        // Pointer to QNAME, TYPE SRV (33), CLASS IN (1), TTL 0
+                        resp.extend_from_slice(&[0xC0, 0x0C, 0x00, 0x21, 0x00, 0x01]);
+                        resp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00]);
+                        resp.extend_from_slice(&rdlen.to_be_bytes());
+                        resp.extend_from_slice(&priority.to_be_bytes());
+                        resp.extend_from_slice(&weight.to_be_bytes());
+                        resp.extend_from_slice(&port.to_be_bytes());
+                        resp.extend_from_slice(&encoded_target);
+                        let _ = socket.send_to(&resp, peer).await;
+                    }
+                }
+            }
+        });
+        (addr, calls, handle)
     }
 
     #[test]
@@ -679,20 +552,43 @@ mod tests {
     }
 
     #[test]
-    fn transfer_host_must_match_session_host() {
-        let target = ServerTarget {
+    fn transfer_host_must_match_session_host_for_domain_ipv4_and_ipv6() {
+        let domain_target = ServerTarget {
             host: "ts.example.com".into(),
             port: 9987,
         };
-        assert!(check_transfer_host(&target, "TS.Example.COM.").is_ok());
+        assert!(check_transfer_host(&domain_target, "TS.Example.COM.").is_ok());
         assert!(matches!(
-            check_transfer_host(&target, "evil.net"),
+            check_transfer_host(&domain_target, "evil.net"),
+            Err(ConnectError::TransferHostMismatch { .. })
+        ));
+
+        let ipv4_target = ServerTarget {
+            host: "203.0.113.10".into(),
+            port: 9987,
+        };
+        assert!(check_transfer_host(&ipv4_target, "203.0.113.10").is_ok());
+        assert!(matches!(
+            check_transfer_host(&ipv4_target, "203.0.113.11"),
+            Err(ConnectError::TransferHostMismatch { .. })
+        ));
+
+        let ipv6_target = ServerTarget {
+            host: "2001:db8::1".into(),
+            port: 9987,
+        };
+        assert!(check_transfer_host(&ipv6_target, "[2001:db8::1]").is_ok());
+        assert!(
+            check_transfer_host(&ipv6_target, "2001:0DB8:0000:0000:0000:0000:0000:0001").is_ok()
+        );
+        assert!(matches!(
+            check_transfer_host(&ipv6_target, "2001:db8::2"),
             Err(ConnectError::TransferHostMismatch { .. })
         ));
     }
 
     #[test]
-    fn client_options_keeps_reconnect_disabled_and_forwards_optional_fields() {
+    fn client_options_enables_nickname_lookup_and_forwards_optional_fields() {
         let mut prof = profile("ts.example.com:9987");
         prof.server_password = Some("plain-server-pw".into());
         prof.default_channel = Some("Lobby".into());
@@ -702,10 +598,10 @@ mod tests {
         prof.version = Some("FlSpeak-Custom".into());
         prof.platform = Some("macOS".into());
 
-        let options = client_options(&prof, Arc::new(tsclient_rs::noopLogger));
+        let options = client_options(&prof, Arc::new(tsclient_rs::noopLogger), None).unwrap();
         assert!(options.reconnect.is_none());
         assert!(options.resolver.is_some());
-        assert!(!options.nickname_lookup);
+        assert!(options.nickname_lookup);
         assert_eq!(options.server_password.as_deref(), Some("plain-server-pw"));
         assert_eq!(options.default_channel.as_deref(), Some("Lobby"));
         assert_eq!(
@@ -719,193 +615,249 @@ mod tests {
         assert!(options.version_sign.is_none());
     }
 
-    #[tokio::test]
-    async fn explicit_port_skips_srv_lookup_for_custom_and_default_ports() {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-
-        struct CountingResolver {
-            srv_calls: AtomicUsize,
-            srv_records: Vec<SrvRecord>,
-            a_records: HashMap<String, Vec<Ipv4Addr>>,
+    #[test]
+    fn client_accepts_bare_nickname_official_domain_and_ipv6_profiles() {
+        let identity = tsclient_rs::generate_identity(0);
+        for addr in [
+            "myclan",
+            "voice.teamspeak.com",
+            "[::1]:9987",
+            "[2001:0db8::1]:10005",
+        ] {
+            let prof = profile(addr);
+            assert!(
+                client(
+                    identity.clone(),
+                    &prof,
+                    "FlSpeak",
+                    Arc::new(tsclient_rs::noopLogger),
+                    None,
+                )
+                .is_ok(),
+                "{addr}"
+            );
         }
-
-        #[async_trait]
-        impl DnsResolver for CountingResolver {
-            async fn lookup_srv(&self, _name: &str) -> Result<Vec<SrvRecord>, SrvLookupError> {
-                self.srv_calls.fetch_add(1, Ordering::SeqCst);
-                Ok(self.srv_records.clone())
-            }
-
-            async fn lookup_ipv4(&self, host: &str) -> Result<Vec<Ipv4Addr>, String> {
-                self.a_records
-                    .get(host)
-                    .cloned()
-                    .ok_or_else(|| format!("missing A record for {host}"))
-            }
-        }
-
-        let resolver = CountingResolver {
-            srv_calls: AtomicUsize::new(0),
-            srv_records: vec![SrvRecord {
-                host: "srv-target.example.com".into(),
-                port: 19999,
-                priority: 10,
-                weight: 5,
-            }],
-            a_records: HashMap::from([
-                (
-                    "ts.example.com".into(),
-                    vec![Ipv4Addr::new(203, 0, 113, 55)],
-                ),
-                (
-                    "srv-target.example.com".into(),
-                    vec![Ipv4Addr::new(203, 0, 113, 99)],
-                ),
-            ]),
-        };
-
-        // 1. Explicit custom port skips SRV.
-        let custom = resolve_target(&profile("ts.example.com:10005"), &resolver)
-            .await
-            .unwrap();
-        assert!(!custom.via_srv);
-        assert_eq!(custom.target.host, "ts.example.com");
-        assert_eq!(custom.target.port, 10005);
-        assert_eq!(
-            custom.addr,
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 55)), 10005)
-        );
-        assert_eq!(resolver.srv_calls.load(Ordering::SeqCst), 0);
-
-        // 2. Explicit default port (:9987) also skips SRV.
-        let pinned_default = resolve_target(&profile("ts.example.com:9987"), &resolver)
-            .await
-            .unwrap();
-        assert!(!pinned_default.via_srv);
-        assert_eq!(pinned_default.target.port, 9987);
-        assert_eq!(
-            pinned_default.addr,
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 55)), 9987)
-        );
-        assert_eq!(resolver.srv_calls.load(Ordering::SeqCst), 0);
-
-        // 3. Legacy profile without explicit_port flag but non-default port also skips SRV.
-        let legacy_custom = ServerProfile {
-            id: "ts.example.com:10008".into(),
-            label: "Legacy".into(),
-            host: "ts.example.com".into(),
-            port: 10008,
-            explicit_port: false,
-            ..ServerProfile::default()
-        };
-        let legacy_resolved = resolve_target(&legacy_custom, &resolver).await.unwrap();
-        assert!(!legacy_resolved.via_srv);
-        assert_eq!(legacy_resolved.target.port, 10008);
-        assert_eq!(resolver.srv_calls.load(Ordering::SeqCst), 0);
-
-        // 4. Bare hostname without explicit port continues to use SRV.
-        let via_srv = resolve_target(&profile("ts.example.com"), &resolver)
-            .await
-            .unwrap();
-        assert!(via_srv.via_srv);
-        assert_eq!(via_srv.target.host, "srv-target.example.com");
-        assert_eq!(via_srv.target.port, 19999);
-        assert_eq!(resolver.srv_calls.load(Ordering::SeqCst), 1);
-
-        // 5. Explicit port never bypasses the official host blocklist.
-        let blocked = format!("voice.{}:10005", FORBIDDEN_HOST_SUFFIXES[0]);
-        assert!(matches!(
-            resolve_target(&profile(&blocked), &resolver).await,
-            Err(ConnectError::Blocked { .. })
-        ));
     }
 
-    #[cfg(not(target_os = "android"))]
     #[tokio::test]
-    async fn desktop_resolver_rebuilds_fresh_per_lookup_and_picks_up_upstream_changes() {
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-        use std::time::Duration;
+    async fn bare_nickname_resolves_through_tsclient_resolver() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_task = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut req = [0u8; 1024];
+            let n = stream.read(&mut req).await.unwrap();
+            let text = String::from_utf8_lossy(&req[..n]);
+            assert!(text.starts_with("GET /lookup?name=myclan "));
+            let body = "203.0.113.10:10020\n";
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(resp.as_bytes()).await.unwrap();
+        });
 
-        use hickory_resolver::config::{
-            LookupIpStrategy, NameServerConfig, Protocol, ResolverConfig, ResolverOpts,
-        };
-        use tokio::net::UdpSocket;
+        let http_client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap();
+        let resolver = Resolver::with_options(ResolverOptions {
+            nickname_lookup: true,
+            nickname_service: Some(format!("http://{addr}/lookup")),
+            http_client: Some(http_client),
+            ..ResolverOptions::default()
+        })
+        .unwrap();
 
-        async fn spawn_mock_a_dns(ip: Ipv4Addr) -> (SocketAddr, tokio::task::JoinHandle<()>) {
-            let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-            let addr = socket.local_addr().unwrap();
-            let handle = tokio::spawn(async move {
-                let mut buf = [0u8; 512];
-                while let Ok((len, peer)) = socket.recv_from(&mut buf).await {
-                    if len < 12 {
-                        continue;
+        let prof = profile("myclan");
+        let target = prof.target().unwrap();
+        let resolved = resolver.resolve(&target.authority(), None).await.unwrap();
+        assert_eq!(resolved[0].addr, "203.0.113.10:10020");
+        server_task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn explicit_port_skips_ts3_srv_while_allowing_tsdns_srv_port_substitution() {
+        let tsdns_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let tsdns_addr = tsdns_listener.local_addr().unwrap();
+        let tsdns_task = tokio::spawn(async move {
+            let (mut stream, _) = tsdns_listener.accept().await.unwrap();
+            let mut buf = [0u8; 256];
+            let n = stream.read(&mut buf).await.unwrap();
+            assert_eq!(String::from_utf8_lossy(&buf[..n]), "ts.example.com\n");
+            stream
+                .write_all(b"voice.example.com:$PORT\n")
+                .await
+                .unwrap();
+        });
+
+        let ts3_calls = Arc::new(AtomicUsize::new(0));
+        let tsdns_calls = Arc::new(AtomicUsize::new(0));
+        let inner: SrvLookupFn = Arc::new({
+            let ts3_calls = Arc::clone(&ts3_calls);
+            let tsdns_calls = Arc::clone(&tsdns_calls);
+            move |name, _signal| {
+                let ts3_calls = Arc::clone(&ts3_calls);
+                let tsdns_calls = Arc::clone(&tsdns_calls);
+                Box::pin(async move {
+                    if name.starts_with("_ts3._udp.") {
+                        ts3_calls.fetch_add(1, Ordering::SeqCst);
+                        return Ok(vec![SrvRecord {
+                            name: "srv-target.example.com".into(),
+                            port: 19999,
+                            priority: 0,
+                            weight: 10,
+                        }]);
                     }
-                    // Locate end of QNAME + QTYPE(2) + QCLASS(2).
-                    let mut pos = 12;
-                    while pos < len && buf[pos] != 0 {
-                        let label_len = buf[pos] as usize;
-                        pos = pos.saturating_add(1 + label_len);
+                    if name == "_tsdns._tcp.ts.example.com" {
+                        tsdns_calls.fetch_add(1, Ordering::SeqCst);
+                        return Ok(vec![SrvRecord {
+                            name: tsdns_addr.ip().to_string(),
+                            port: tsdns_addr.port(),
+                            priority: 0,
+                            weight: 10,
+                        }]);
                     }
-                    let question_end = pos + 1 + 4;
-                    if question_end > len {
-                        continue;
-                    }
-                    let mut resp = Vec::with_capacity(question_end + 16);
-                    resp.extend_from_slice(&buf[..2]); // ID
-                    resp.extend_from_slice(&[0x81, 0x80]); // QR=1, RD=1, RA=1, NOERROR
-                    resp.extend_from_slice(&[0x00, 0x01]); // QDCOUNT=1
-                    resp.extend_from_slice(&[0x00, 0x01]); // ANCOUNT=1
-                    resp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00]); // NSCOUNT=0, ARCOUNT=0
-                    resp.extend_from_slice(&buf[12..question_end]);
-                    // Answer: compression pointer to QNAME (0xC00C), TYPE A (1), CLASS IN (1), TTL 0, RDLEN 4
-                    resp.extend_from_slice(&[0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01]);
-                    resp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00]);
-                    resp.extend_from_slice(&[0x00, 0x04]);
-                    resp.extend_from_slice(&ip.octets());
-                    let _ = socket.send_to(&resp, peer).await;
-                }
-            });
-            (addr, handle)
-        }
-
-        let (dns_before, handle1) = spawn_mock_a_dns(Ipv4Addr::new(198, 51, 100, 10)).await;
-        let (dns_after, handle2) = spawn_mock_a_dns(Ipv4Addr::new(198, 51, 100, 20)).await;
-        let switched = Arc::new(AtomicBool::new(false));
-        let builds = Arc::new(AtomicUsize::new(0));
-
-        let resolver = HickoryDnsResolver::with_desktop_factory({
-            let switched = Arc::clone(&switched);
-            let builds = Arc::clone(&builds);
-            move || {
-                builds.fetch_add(1, Ordering::SeqCst);
-                let upstream = if switched.load(Ordering::SeqCst) {
-                    dns_after
-                } else {
-                    dns_before
-                };
-                let mut config = ResolverConfig::new();
-                config.add_name_server(NameServerConfig::new(upstream, Protocol::Udp));
-                let mut opts = ResolverOpts::default();
-                opts.ip_strategy = LookupIpStrategy::Ipv4Only;
-                opts.attempts = 1;
-                opts.timeout = Duration::from_secs(2);
-                opts.cache_size = 0;
-                Ok(TokioAsyncResolver::tokio(config, opts))
+                    Ok(Vec::new())
+                })
             }
         });
 
-        let first = resolver.lookup_ipv4("voice.example.test").await.unwrap();
-        assert_eq!(first, vec![Ipv4Addr::new(198, 51, 100, 10)]);
-        assert_eq!(builds.load(Ordering::SeqCst), 1);
+        let explicit = profile("ts.example.com:10005");
+        assert!(explicit.has_explicit_port());
+        let resolver_explicit = Resolver::with_options(ResolverOptions {
+            nickname_lookup: true,
+            resolve_srv: Some(wrap_srv_filter(true, Arc::clone(&inner))),
+            ..ResolverOptions::default()
+        })
+        .unwrap();
+        let resolved = resolver_explicit
+            .resolve(&explicit.target().unwrap().authority(), None)
+            .await
+            .unwrap();
+        assert_eq!(resolved[0].addr, "voice.example.com:10005");
+        assert_eq!(ts3_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(tsdns_calls.load(Ordering::SeqCst), 1);
+        tsdns_task.await.unwrap();
 
-        // Simulate network/VPN/sleep DNS nameserver switch on the same long-lived resolver instance.
-        switched.store(true, Ordering::SeqCst);
-        let second = resolver.lookup_ipv4("voice.example.test").await.unwrap();
-        assert_eq!(second, vec![Ipv4Addr::new(198, 51, 100, 20)]);
-        assert_eq!(builds.load(Ordering::SeqCst), 2);
+        let implicit = profile("ts.example.com");
+        assert!(!implicit.has_explicit_port());
+        let resolver_implicit = Resolver::with_options(ResolverOptions {
+            nickname_lookup: true,
+            resolve_srv: Some(wrap_srv_filter(false, inner)),
+            ..ResolverOptions::default()
+        })
+        .unwrap();
+        let via_srv = resolver_implicit
+            .resolve(&implicit.target().unwrap().authority(), None)
+            .await
+            .unwrap();
+        assert_eq!(via_srv[0].addr, "srv-target.example.com:19999");
+        assert_eq!(ts3_calls.load(Ordering::SeqCst), 1);
+    }
 
-        handle1.abort();
-        handle2.abort();
+    #[tokio::test]
+    async fn android_srv_uses_injected_dns_and_falls_back_only_on_transport_error() {
+        let (primary_ok_addr, primary_ok_calls, primary_ok_task) =
+            spawn_mock_srv_dns(MockDnsAnswer::Srv {
+                priority: 10,
+                weight: 5,
+                port: 10010,
+                target: "primary.example.test.".into(),
+            })
+            .await;
+        let (fallback_addr, fallback_calls, fallback_task) =
+            spawn_mock_srv_dns(MockDnsAnswer::Srv {
+                priority: 10,
+                weight: 5,
+                port: 10020,
+                target: "fallback.example.test.".into(),
+            })
+            .await;
+        let fallback = build_upstream_resolver(
+            &[(fallback_addr.ip(), fallback_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+
+        // 1. Primary succeeds: fallback is not queried.
+        let primary_ok = build_upstream_resolver(
+            &[(primary_ok_addr.ip(), primary_ok_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let records = query_srv_with_fallback(
+            Some(&primary_ok),
+            &fallback,
+            "_ts3._udp.ok.example.test",
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].name, "primary.example.test");
+        assert_eq!(records[0].port, 10010);
+        assert_eq!(primary_ok_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(fallback_calls.load(Ordering::SeqCst), 0);
+
+        // 2. Primary returns authoritative NXDOMAIN: returns empty without touching fallback.
+        let (primary_nx_addr, primary_nx_calls, primary_nx_task) =
+            spawn_mock_srv_dns(MockDnsAnswer::NxDomain).await;
+        let primary_nx = build_upstream_resolver(
+            &[(primary_nx_addr.ip(), primary_nx_addr.port())],
+            Duration::from_millis(500),
+            false,
+        )
+        .unwrap();
+        let empty = query_srv_with_fallback(
+            Some(&primary_nx),
+            &fallback,
+            "_ts3._udp.missing.example.test",
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(empty.is_empty());
+        assert_eq!(primary_nx_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(fallback_calls.load(Ordering::SeqCst), 0);
+
+        // 3. Primary drops packets (timeout): retries fallback upstream.
+        let (primary_drop_addr, _, primary_drop_task) =
+            spawn_mock_srv_dns(MockDnsAnswer::Drop).await;
+        let primary_drop = build_upstream_resolver(
+            &[(primary_drop_addr.ip(), primary_drop_addr.port())],
+            Duration::from_millis(150),
+            false,
+        )
+        .unwrap();
+        let retried = query_srv_with_fallback(
+            Some(&primary_drop),
+            &fallback,
+            "_ts3._udp.retry.example.test",
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(retried.len(), 1);
+        assert_eq!(retried[0].name, "fallback.example.test");
+        assert_eq!(retried[0].port, 10020);
+        assert_eq!(fallback_calls.load(Ordering::SeqCst), 1);
+
+        // 4. Empty injected DNS list: queries fallback directly.
+        let direct_fallback =
+            query_srv_with_fallback(None, &fallback, "_ts3._udp.empty-list.example.test", None)
+                .await
+                .unwrap();
+        assert_eq!(direct_fallback[0].name, "fallback.example.test");
+        assert_eq!(fallback_calls.load(Ordering::SeqCst), 2);
+
+        primary_ok_task.abort();
+        primary_nx_task.abort();
+        primary_drop_task.abort();
+        fallback_task.abort();
     }
 
     #[cfg(not(target_os = "android"))]

@@ -130,22 +130,6 @@ mod tests {
         equals({(10, 'rust-no-unwrap'), (11, 'rust-ffi-no-tsclient')}),
       );
     });
-
-    test('handles Rust raw strings ending in backslash and char literals', () {
-      const source = r'''
-const RAW: &str = r#"\""#;
-const QUOTE_CHAR: char = '"';
-const BAD: &str = r#"voice.teamspeak.com"#;
-''';
-      final violations = scanForbiddenHostLiteralsInSource(
-        'core/session/src/demo.rs',
-        source,
-        isDart: false,
-      );
-      expect(violations.length, 1);
-      expect(violations.single.rule, 'forbidden-hosts-single-source');
-      expect(violations.single.line, 3);
-    });
   });
 
   group('scanTestFile', () {
@@ -485,10 +469,6 @@ core/session/src/lib.rs:99
         'use tsclient_rs::Client;\nfn f() { Some(1).unwrap(); }\n',
       );
       write(
-        'core/session/src/demo.rs',
-        'const H: &str = "voice.teamspeak.com";\n',
-      );
-      write(
         'macos/Runner/Release.entitlements',
         '<dict><key>com.apple.security.temporary-exception.sbpl</key></dict>',
       );
@@ -533,7 +513,6 @@ core/session/src/lib.rs:99
       expect(rules, contains('rust-logging-lossy'));
       expect(rules, contains('rust-ffi-no-tsclient'));
       expect(rules, contains('rust-no-unwrap'));
-      expect(rules, contains('forbidden-hosts-single-source'));
       expect(rules, contains('macos-sandbox-entitlements'));
       expect(rules, contains('macos-no-global-monitor'));
       expect(rules, contains('android-permissions-minimal'));
@@ -597,13 +576,16 @@ core/session/src/lib.rs:99
       );
       final lockViolations = checkAppVersionConsistency(tmp);
       expect(lockViolations, hasLength(2));
-      expect(lockViolations.map((v) => v.path), containsAll(['Cargo.lock', 'pubspec.lock']));
-      expect(lockViolations.map((v) => v.rule), everyElement('app-version-sync'));
-
-      write(
-        'Cargo.lock',
-        '[[package]]\nname = "proto"\nversion = "0.2.0"\n',
+      expect(
+        lockViolations.map((v) => v.path),
+        containsAll(['Cargo.lock', 'pubspec.lock']),
       );
+      expect(
+        lockViolations.map((v) => v.rule),
+        everyElement('app-version-sync'),
+      );
+
+      write('Cargo.lock', '[[package]]\nname = "proto"\nversion = "0.2.0"\n');
       write(
         'pubspec.lock',
         'packages:\n  flspeak_ffi:\n    description:\n      path: "plugins/flspeak_ffi"\n    source: path\n    version: "0.2.0"\n',

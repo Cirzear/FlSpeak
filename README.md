@@ -64,4 +64,4 @@ Everything starts somewhere—why not right here. See [CONTRIBUTING.md](CONTRIBU
 
 This project is licensed under the **AGPL-3.0-only** license. See [LICENSE](LICENSE) for details.
 
-> FlSpeak is an unofficial third-party client and is not affiliated with, endorsed by, or associated with TeamSpeak Systems GmbH. "TeamSpeak" is a registered trademark of its respective owner.
+> FlSpeak is an independent, unofficial open-source client and is not affiliated with, endorsed by, or associated with TeamSpeak Systems GmbH. It does not integrate myTeamSpeak accounts or cloud services. "TeamSpeak" is a registered trademark of its respective owner.
