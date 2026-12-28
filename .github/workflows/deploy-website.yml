@@ -37,6 +37,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
+          # workflow_run（release 完成）可能早于 main 推送，显式检出对应发版提交以确保读取到新版本 docs/release/<tag>.md
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Setup Bun
