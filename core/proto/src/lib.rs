@@ -2,15 +2,13 @@
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
-#[cfg(target_os = "android")]
 use std::time::Duration;
 
 use async_trait::async_trait;
 use hickory_resolver::TokioAsyncResolver;
+use hickory_resolver::config::ResolverOpts;
 #[cfg(target_os = "android")]
-use hickory_resolver::config::{
-    LookupIpStrategy, NameServerConfigGroup, ResolverConfig, ResolverOpts,
-};
+use hickory_resolver::config::{LookupIpStrategy, NameServerConfigGroup, ResolverConfig};
 use hickory_resolver::error::{ResolveError, ResolveErrorKind};
 #[cfg(target_os = "android")]
 use parking_lot::Mutex;
@@ -35,6 +33,22 @@ pub const ANDROID_FALLBACK_DNS: &[IpAddr] = &[
 
 #[cfg(target_os = "android")]
 const ANDROID_DNS_TIMEOUT: Duration = Duration::from_secs(2);
+
+#[cfg(not(target_os = "android"))]
+const DESKTOP_DNS_TIMEOUT: Duration = Duration::from_secs(2);
+
+#[cfg(not(target_os = "android"))]
+const DESKTOP_DNS_MAX_ATTEMPTS: usize = 2;
+
+#[cfg(not(target_os = "android"))]
+fn bound_desktop_resolver_opts(opts: &mut ResolverOpts) {
+    if opts.timeout > DESKTOP_DNS_TIMEOUT {
+        opts.timeout = DESKTOP_DNS_TIMEOUT;
+    }
+    if opts.attempts > DESKTOP_DNS_MAX_ATTEMPTS {
+        opts.attempts = DESKTOP_DNS_MAX_ATTEMPTS;
+    }
+}
 
 static ANDROID_DNS_SERVERS: OnceLock<RwLock<Vec<IpAddr>>> = OnceLock::new();
 
@@ -277,7 +291,10 @@ impl HickoryDnsResolver {
         if let Some(factory) = &self.desktop_factory {
             return factory();
         }
-        TokioAsyncResolver::tokio_from_system_conf().map_err(|err| err.to_string())
+        let (config, mut opts) =
+            hickory_resolver::system_conf::read_system_conf().map_err(|err| err.to_string())?;
+        bound_desktop_resolver_opts(&mut opts);
+        Ok(TokioAsyncResolver::tokio(config, opts))
     }
 }
 
@@ -889,5 +906,28 @@ mod tests {
 
         handle1.abort();
         handle2.abort();
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn bound_desktop_resolver_opts_clamps_timeout_and_attempts_without_changing_strategy() {
+        use hickory_resolver::config::LookupIpStrategy;
+
+        let mut defaults = ResolverOpts::default();
+        defaults.timeout = Duration::from_secs(10);
+        defaults.attempts = 4;
+        defaults.ip_strategy = LookupIpStrategy::Ipv4thenIpv6;
+
+        bound_desktop_resolver_opts(&mut defaults);
+        assert_eq!(defaults.timeout, DESKTOP_DNS_TIMEOUT);
+        assert_eq!(defaults.attempts, DESKTOP_DNS_MAX_ATTEMPTS);
+        assert_eq!(defaults.ip_strategy, LookupIpStrategy::Ipv4thenIpv6);
+
+        let mut tighter = ResolverOpts::default();
+        tighter.timeout = Duration::from_secs(1);
+        tighter.attempts = 1;
+        bound_desktop_resolver_opts(&mut tighter);
+        assert_eq!(tighter.timeout, Duration::from_secs(1));
+        assert_eq!(tighter.attempts, 1);
     }
 }

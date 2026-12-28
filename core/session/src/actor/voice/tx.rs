@@ -30,7 +30,11 @@ impl Actor {
         let _ = self.voice.set_ptt_active(self.voice_state.ptt_active);
         if let Err(err) = self.voice.start_capture(self.input_device.clone()) {
             crate::log_warn!(error = err.to_string(); "failed to start audio capture");
-            self.voice_state.message = Some(crate::notices::VOICE_INPUT_UNAVAILABLE.into());
+            let notice = crate::notices::VOICE_INPUT_UNAVAILABLE.to_string();
+            self.voice_state.message = Some(notice.clone());
+            self.hydration.update(|snap| {
+                snap.voice.message = Some(notice);
+            });
             self.capture_active = false;
         } else {
             self.capture_active = true;
@@ -241,7 +245,11 @@ impl Actor {
         let _ = self.voice.set_ptt_active(self.voice_state.ptt_active);
         if let Err(err) = self.voice.start_playback(self.output_device.clone()) {
             crate::log_warn!(error = err.to_string(); "failed to start audio playback");
-            self.voice_state.message = Some(crate::notices::VOICE_OUTPUT_UNAVAILABLE.into());
+            let notice = crate::notices::VOICE_OUTPUT_UNAVAILABLE.to_string();
+            self.voice_state.message = Some(notice.clone());
+            self.hydration.update(|snap| {
+                snap.voice.message = Some(notice);
+            });
             self.playback_active = false;
         } else {
             self.playback_active = true;
@@ -356,7 +364,9 @@ impl Actor {
                 if pressed
                     && matches!(
                         self.state,
-                        SessionState::Connected { .. } | SessionState::Reconnecting { .. }
+                        SessionState::Connected { .. }
+                            | SessionState::Connecting
+                            | SessionState::Reconnecting { .. }
                     )
                 {
                     match self.disconnect().await {
@@ -396,7 +406,9 @@ impl Actor {
             crate::HeadlessTrayAction::Disconnect => {
                 if matches!(
                     self.state,
-                    SessionState::Connected { .. } | SessionState::Reconnecting { .. }
+                    SessionState::Connected { .. }
+                        | SessionState::Connecting
+                        | SessionState::Reconnecting { .. }
                 ) {
                     tracing::info!(target: "session", "headless tray requested disconnect");
                     if let Err(err) = self.disconnect().await {

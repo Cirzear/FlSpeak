@@ -37,6 +37,12 @@ pub fn configure_cache_root(data_dir: PathBuf, cache_dir: PathBuf) {
     if data_dir.as_os_str().is_empty() || cache_dir.as_os_str().is_empty() {
         return;
     }
+    if let Some(existing) = CONFIGURED_CACHE_ROOT.read().as_ref()
+        && existing.data_dir == data_dir
+        && existing.cache_dir == cache_dir
+    {
+        return;
+    }
     let should_cleanup = !paths_match(&data_dir, &cache_dir);
     let mut guard = CONFIGURED_CACHE_ROOT.write();
     *guard = Some(ConfiguredCacheRoot {

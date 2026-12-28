@@ -399,6 +399,12 @@ impl Actor {
         self.recent_messages_server_id = None;
         self.has_more_history = false;
         self.oldest_history_cursor = None;
+        self.hydration.update(|snap| {
+            snap.messages.clear();
+            snap.messages.shrink_to_fit();
+            snap.has_more_history = false;
+            snap.oldest_history_cursor = None;
+        });
     }
 
     pub(super) fn push_recent_message(&mut self, message: TextMessageView) {
@@ -410,7 +416,7 @@ impl Actor {
             self.recent_messages.pop_front();
             evicted = true;
         }
-        self.recent_messages.push_back(message);
+        self.recent_messages.push_back(Arc::new(message));
         if evicted {
             self.has_more_history = true;
             self.oldest_history_cursor = self
@@ -435,7 +441,11 @@ impl Actor {
             && self.recent_messages_server_id.as_deref() == Some(server_id.as_str())
             && !self.recent_messages.is_empty()
         {
-            let messages = self.recent_messages.iter().cloned().collect();
+            let messages = self
+                .recent_messages
+                .iter()
+                .map(|m| m.as_ref().clone())
+                .collect();
             self.emit(SessionEvent::History {
                 messages,
                 has_more: self.has_more_history,
@@ -456,7 +466,8 @@ impl Actor {
             Ok(mut page) => {
                 self.resolve_history_messages(&mut page.messages);
                 self.recent_messages.clear();
-                self.recent_messages.extend(page.messages.iter().cloned());
+                self.recent_messages
+                    .extend(page.messages.iter().cloned().map(Arc::new));
                 self.recent_messages_server_id = Some(server_id);
                 self.has_more_history = page.has_more;
                 self.oldest_history_cursor = page.oldest_cursor;
@@ -467,10 +478,8 @@ impl Actor {
                 });
             }
             Err(message) => {
-                self.recent_messages.clear();
+                self.clear_recent_messages();
                 self.recent_messages_server_id = Some(server_id);
-                self.has_more_history = false;
-                self.oldest_history_cursor = None;
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!("failed to read message history: {message}"),

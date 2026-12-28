@@ -465,6 +465,9 @@ bool HeadlessBridge::Shutdown() {
 
 void HeadlessBridge::ReclaimMemory() {
   _heapmin();
+  if (HANDLE process_heap = ::GetProcessHeap(); process_heap != nullptr) {
+    ::HeapCompact(process_heap, 0);
+  }
   ::SetProcessWorkingSetSizeEx(::GetCurrentProcess(), static_cast<SIZE_T>(-1),
                                static_cast<SIZE_T>(-1), 0);
 }

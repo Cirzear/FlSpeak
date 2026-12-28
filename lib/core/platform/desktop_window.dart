@@ -374,6 +374,20 @@ class WindowChrome {
     }
   }
 
+  /// 通知桌面原生窗口应用已完成首帧建树，可用于无头重建时结束延迟显窗等待。
+  static Future<void> notifyAppReady() async {
+    if (!isDesktopWindowPlatform()) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('readyToShow');
+    } on PlatformException {
+      // 原生侧拒绝或未处于等待显窗态时忽略。
+    } on MissingPluginException {
+      // 没有原生实现。
+    }
+  }
+
   /// 用主题的 surface 色刷新窗口底色。
   Future<void> setBackground(int argb) async {
     try {

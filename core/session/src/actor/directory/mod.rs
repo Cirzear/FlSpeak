@@ -10,6 +10,7 @@ use super::snapshot::*;
 use super::*;
 
 pub(super) type SnapshotPair = (Vec<ChannelView>, Vec<ClientView>);
+pub(super) type SharedSnapshotPair = (Arc<Vec<ChannelView>>, Arc<Vec<ClientView>>);
 
 pub(super) enum SnapshotDiff {
     Full(Vec<ChannelView>, Vec<ClientView>),
@@ -44,7 +45,7 @@ type SubscribeTestHook =
 /// 目录快照、按需订阅队列与成员权限探测缓存状态。
 #[derive(Default)]
 pub(super) struct DirectoryState {
-    last_snapshot: Option<(Vec<ChannelView>, Vec<ClientView>)>,
+    last_snapshot: Option<SharedSnapshotPair>,
     known_clients: HashMap<i32, ClientView>,
     channel_list_allowed: Option<bool>,
     client_list_allowed: Option<bool>,
@@ -239,8 +240,16 @@ impl DirectoryState {
             .unwrap_or((&[], &[]))
     }
 
+    pub(super) fn snapshot_arcs(&self) -> Option<SharedSnapshotPair> {
+        self.last_snapshot
+            .as_ref()
+            .map(|(channels, clients)| (Arc::clone(channels), Arc::clone(clients)))
+    }
+
     pub(super) fn snapshot_clone(&self) -> Option<SnapshotPair> {
-        self.last_snapshot.clone()
+        self.last_snapshot
+            .as_ref()
+            .map(|(channels, clients)| (channels.as_ref().clone(), clients.as_ref().clone()))
     }
 
     pub(super) fn known_client_row(&self, id: i32) -> Option<ClientView> {
@@ -254,6 +263,7 @@ impl DirectoryState {
     pub(super) fn upsert_client(&mut self, client: ClientView) {
         self.known_clients.insert(client.id, client.clone());
         if let Some((_, clients)) = &mut self.last_snapshot {
+            let clients = Arc::make_mut(clients);
             match clients.iter_mut().find(|existing| existing.id == client.id) {
                 Some(existing) => *existing = client,
                 None => clients.push(client),
@@ -264,18 +274,19 @@ impl DirectoryState {
 
     pub(super) fn update_existing_client(&mut self, client: ClientView) {
         self.known_clients.insert(client.id, client.clone());
-        if let Some((_, clients)) = &mut self.last_snapshot
-            && let Some(existing) = clients.iter_mut().find(|existing| existing.id == client.id)
-        {
-            *existing = client;
-            sort_clients(clients);
+        if let Some((_, clients)) = &mut self.last_snapshot {
+            let clients = Arc::make_mut(clients);
+            if let Some(existing) = clients.iter_mut().find(|existing| existing.id == client.id) {
+                *existing = client;
+                sort_clients(clients);
+            }
         }
     }
 
     pub(super) fn remove_client(&mut self, id: i32) {
         self.known_clients.remove(&id);
         if let Some((_, clients)) = &mut self.last_snapshot {
-            clients.retain(|client| client.id != id);
+            Arc::make_mut(clients).retain(|client| client.id != id);
         }
     }
 
@@ -304,7 +315,9 @@ impl DirectoryState {
             apply(row);
         }
         if let Some((_, clients)) = &mut self.last_snapshot
-            && let Some(row) = clients.iter_mut().find(|client| client.id == id)
+            && let Some(row) = Arc::make_mut(clients)
+                .iter_mut()
+                .find(|client| client.id == id)
         {
             apply(row);
         }
@@ -378,15 +391,26 @@ impl DirectoryState {
         let self_uid = self.sync_clients_cache(&clients, self_client_id);
         let emitted = match self.last_snapshot.as_ref() {
             None => {
-                self.last_snapshot = Some((channels.clone(), clients.clone()));
+                self.last_snapshot = Some((Arc::new(channels.clone()), Arc::new(clients.clone())));
                 Some(SnapshotDiff::Full(channels, clients))
             }
             Some((old_channels, old_clients)) => {
-                if force || old_clients != &clients {
-                    self.last_snapshot = Some((channels.clone(), clients.clone()));
+                if force || old_clients.as_ref() != &clients {
+                    let next_channels = if old_channels.as_ref() == &channels {
+                        Arc::clone(old_channels)
+                    } else {
+                        Arc::new(channels.clone())
+                    };
+                    let next_clients = if old_clients.as_ref() == &clients {
+                        Arc::clone(old_clients)
+                    } else {
+                        Arc::new(clients.clone())
+                    };
+                    self.last_snapshot = Some((next_channels, next_clients));
                     Some(SnapshotDiff::Full(channels, clients))
-                } else if old_channels != &channels {
-                    self.last_snapshot = Some((channels.clone(), clients.clone()));
+                } else if old_channels.as_ref() != &channels {
+                    let next_clients = Arc::clone(old_clients);
+                    self.last_snapshot = Some((Arc::new(channels.clone()), next_clients));
                     Some(SnapshotDiff::ChannelsOnly(channels))
                 } else {
                     None
@@ -401,10 +425,10 @@ impl DirectoryState {
         channels: Vec<ChannelView>,
     ) -> Option<Vec<ChannelView>> {
         let (old_channels, _) = self.last_snapshot.as_mut()?;
-        if *old_channels == channels {
+        if old_channels.as_ref() == &channels {
             return None;
         }
-        *old_channels = channels.clone();
+        *old_channels = Arc::new(channels.clone());
         Some(channels)
     }
 
@@ -413,7 +437,7 @@ impl DirectoryState {
             return vec![root_id];
         };
         let mut children_by_parent: HashMap<u64, Vec<u64>> = HashMap::new();
-        for channel in channels {
+        for channel in channels.iter() {
             children_by_parent
                 .entry(channel.parent_id)
                 .or_default()
@@ -452,7 +476,7 @@ impl DirectoryState {
         let next_channels = if let Some(channels) = live_channels {
             Some(channels)
         } else if let Some((existing, _)) = self.last_snapshot.as_ref() {
-            let mut channels = existing.clone();
+            let mut channels = existing.as_ref().clone();
             if let Some(target) = channels.iter().find(|ch| ch.id == root_id).cloned() {
                 for sibling in &mut channels {
                     if sibling.id != root_id
@@ -484,15 +508,16 @@ impl DirectoryState {
                 self_uid: None,
             };
         };
-        if old_clients == &clients {
+        if old_clients.as_ref() == &clients {
             return SnapshotCommit {
                 emitted: None,
                 self_uid: None,
             };
         }
-        let channels = channels.clone();
+        let channels_arc = Arc::clone(channels);
+        let channels = channels_arc.as_ref().clone();
         let self_uid = self.sync_clients_cache(&clients, self_client_id);
-        self.last_snapshot = Some((channels.clone(), clients.clone()));
+        self.last_snapshot = Some((channels_arc, Arc::new(clients.clone())));
         SnapshotCommit {
             emitted: Some(SnapshotDiff::Full(channels, clients)),
             self_uid,
@@ -505,7 +530,7 @@ impl DirectoryState {
         channels: Vec<ChannelView>,
         clients: Vec<ClientView>,
     ) {
-        self.last_snapshot = Some((channels, clients));
+        self.last_snapshot = Some((Arc::new(channels), Arc::new(clients)));
     }
 
     #[cfg(test)]

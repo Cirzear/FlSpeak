@@ -38,7 +38,7 @@ fn directory_snapshot_merges_channels_codecs_and_skips_unchanged_diff() {
         None,
         Instant::now(),
     );
-    actor.directory.last_snapshot = Some((
+    actor.directory.set_snapshot_for_test(
         vec![
             ChannelView {
                 icon_id: Some(77),
@@ -89,7 +89,7 @@ fn directory_snapshot_merges_channels_codecs_and_skips_unchanged_diff() {
                 ..ClientView::default()
             },
         ],
-    ));
+    );
     let mut events = actor.events.subscribe();
 
     // 等价的 ViewStore 快照（保留既有图标；TS6 自身 cid=0）：合并后仅频道 99 被删触发一次通道列表更新。
@@ -184,7 +184,7 @@ fn directory_snapshot_preserves_unsubscribed_channels_only_when_clientlist_activ
     actor.self_channel_id = 5;
     actor.directory.subscribed_all_channels = false;
     actor.directory.client_list_allowed = Some(true);
-    actor.directory.last_snapshot = Some((
+    actor.directory.set_snapshot_for_test(
         vec![
             ChannelView {
                 icon_id: None,
@@ -214,7 +214,7 @@ fn directory_snapshot_preserves_unsubscribed_channels_only_when_clientlist_activ
             ClientView::from(client_info(2, 5, "LeftCurrent")),
             ClientView::from(client_info(3, 9, "UnsubscribedPeer")),
         ],
-    ));
+    );
 
     // channelsubscribeall 失败但 clientlist 可用时：当前频道离场者裁剪，未订阅频道成员保留。
     actor.handle_view_snapshot(

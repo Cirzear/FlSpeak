@@ -59,22 +59,31 @@ impl Actor {
                 id,
                 nickname,
                 options,
+                abort_generation,
                 reply,
             } => {
                 if self.client.is_none() {
                     self.reconnect.begin_manual_connect(&id);
                 }
-                let _ = reply.send(self.connect(&id, &nickname, options, false).await);
+                let _ = reply.send(
+                    self.connect(&id, &nickname, options, false, abort_generation)
+                        .await,
+                );
             }
             SessionCommand::UsePrivilegeKey { token, reply } => {
                 let _ = reply.send(self.use_privilege_key(token).await);
             }
-            SessionCommand::RetryConnect { generation } => {
+            SessionCommand::RetryConnect {
+                generation,
+                abort_generation,
+            } => {
                 if self.client.is_none()
                     && let Some(target) = self.reconnect.retry_target_for_generation(generation)
                 {
                     let auth = target.to_reconnect_auth();
-                    let _ = self.connect(&target.id, &target.nickname, auth, true).await;
+                    let _ = self
+                        .connect(&target.id, &target.nickname, auth, true, abort_generation)
+                        .await;
                 }
             }
             SessionCommand::Disconnect { reply } => {
@@ -354,6 +363,9 @@ impl Actor {
             }
             SessionCommand::CancelIdentityUpgrade { reply } => {
                 self.reconnect.cancel_identity_upgrade();
+                self.hydration.update(|snap| {
+                    snap.identity_upgrade_target = None;
+                });
                 let _ = reply.send(Ok(()));
             }
             SessionCommand::IdentityUpgradeFinished {
@@ -366,12 +378,18 @@ impl Actor {
             {
                 IdentityUpgradeFinish::StaleGeneration => return true,
                 IdentityUpgradeFinish::Succeeded => {
+                    self.hydration.update(|snap| {
+                        snap.identity_upgrade_target = None;
+                    });
                     if let Some(level) = level {
                         self.emit(SessionEvent::IdentityUpgraded { level });
                     }
                     self.schedule_reconnect();
                 }
                 IdentityUpgradeFinish::Failed => {
+                    self.hydration.update(|snap| {
+                        snap.identity_upgrade_target = None;
+                    });
                     let detail = error.unwrap_or_else(|| "identity upgrade failed".into());
                     crate::log_warn!(error = detail; "identity upgrade failed");
                     self.emit(SessionEvent::Failed {
@@ -419,7 +437,8 @@ impl Actor {
                 );
             }
             SessionCommand::RegisterBuiltinSoundCues { assets, reply } => {
-                self.spawn_register_builtin_sound_cues(assets, reply);
+                self.register_builtin_sound_cues(assets);
+                let _ = reply.send(Ok(()));
             }
             SessionCommand::SetSoundCuesConfig {
                 config,

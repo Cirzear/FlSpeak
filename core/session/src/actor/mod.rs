@@ -58,6 +58,290 @@ use streams::StreamCoordinatorState;
 use transfers::*;
 use voice::*;
 
+/// `HydrationMirror` 内部共享状态：对大载荷字段（服务器图标、目录、消息）与 Actor 共享 `Arc`，
+/// 避免常驻双份堆内存，仅在前端实际调用 `hydrate()` 时物化为 `SessionHydrationSnapshot`。
+pub(crate) struct HydrationMirrorState {
+    pub(crate) state: SessionState,
+    pub(crate) connection_epoch: u64,
+    pub(crate) active_server_id: Option<String>,
+    pub(crate) servers: Vec<ServerProfile>,
+    pub(crate) server_icons: Vec<(String, Arc<[u8]>)>,
+    pub(crate) channels: Option<Arc<Vec<ChannelView>>>,
+    pub(crate) clients: Option<Arc<Vec<ClientView>>>,
+    pub(crate) messages: VecDeque<Arc<TextMessageView>>,
+    pub(crate) has_more_history: bool,
+    pub(crate) oldest_history_cursor: Option<u64>,
+    pub(crate) latest_message_seq: u64,
+    pub(crate) voice: VoiceStateView,
+    pub(crate) speaking: Vec<i32>,
+    pub(crate) self_speaking: bool,
+    pub(crate) typing_peers: Vec<crate::TypingPeerView>,
+    pub(crate) streams: Vec<StreamView>,
+    pub(crate) watching_stream_id: Option<String>,
+    pub(crate) network: Option<crate::NetworkTelemetry>,
+    pub(crate) identity_upgrade_target: Option<i32>,
+    pub(crate) power_mode: PowerMode,
+    pub(crate) member_audio: Vec<MemberAudioOverride>,
+    pub(crate) sound_cues: SoundCuesSettings,
+}
+
+impl HydrationMirrorState {
+    fn to_hydration_snapshot(&self, active_transfer_count: u32) -> SessionHydrationSnapshot {
+        SessionHydrationSnapshot {
+            state: self.state.clone(),
+            connection_epoch: self.connection_epoch,
+            active_server_id: self.active_server_id.clone(),
+            servers: self.servers.clone(),
+            secrets_locked: SettingsManager::is_secrets_locked(),
+            server_icons: self
+                .server_icons
+                .iter()
+                .map(|(server_id, bytes)| crate::ServerIconView {
+                    server_id: server_id.clone(),
+                    bytes: bytes.to_vec(),
+                })
+                .collect(),
+            channels: self.channels.as_deref().cloned().unwrap_or_default(),
+            clients: self.clients.as_deref().cloned().unwrap_or_default(),
+            messages: self.messages.iter().map(|m| m.as_ref().clone()).collect(),
+            has_more_history: self.has_more_history,
+            oldest_history_cursor: self.oldest_history_cursor,
+            latest_message_seq: self.latest_message_seq,
+            voice: self.voice.clone(),
+            speaking: self.speaking.clone(),
+            self_speaking: self.self_speaking,
+            typing_peers: self.typing_peers.clone(),
+            streams: self.streams.clone(),
+            watching_stream_id: self.watching_stream_id.clone(),
+            network: self.network.clone(),
+            identity_upgrade_target: self.identity_upgrade_target,
+            power_mode: self.power_mode,
+            active_transfer_count,
+            member_audio: self.member_audio.clone(),
+            sound_cues: self.sound_cues.clone(),
+        }
+    }
+
+    fn to_headless_tray_snapshot(&self) -> crate::HeadlessTraySnapshot {
+        crate::HeadlessTraySnapshot {
+            connection_epoch: self.connection_epoch,
+            state: self.state.clone(),
+            active_server_id: self.active_server_id.clone(),
+            servers: self.servers.clone(),
+            channel_names: self
+                .channels
+                .as_deref()
+                .map(|channels| channels.iter().map(|ch| (ch.id, ch.name.clone())).collect())
+                .unwrap_or_default(),
+            voice: self.voice.clone(),
+        }
+    }
+
+    fn shrink_idle(&mut self) {
+        self.servers.shrink_to_fit();
+        self.server_icons.shrink_to_fit();
+        self.messages.shrink_to_fit();
+        self.speaking.shrink_to_fit();
+        self.typing_peers.shrink_to_fit();
+        self.streams.shrink_to_fit();
+        self.member_audio.shrink_to_fit();
+    }
+}
+
+/// 供 `SessionHandle::hydrate` 无阻塞读取的会话水合镜像。
+///
+/// 由 Actor 在状态变更与广播事件发出前同步更新，避免 UI 引擎重建时排队等待
+/// 后台重连、DNS 解析或慢速协议 `.await`。
+pub(crate) struct HydrationMirror {
+    snapshot: parking_lot::RwLock<Option<HydrationMirrorState>>,
+    ready_tx: watch::Sender<bool>,
+    ready_rx: watch::Receiver<bool>,
+    active_transfers: Arc<AtomicUsize>,
+}
+
+impl HydrationMirror {
+    pub(crate) fn new(active_transfers: Arc<AtomicUsize>) -> Self {
+        let (ready_tx, ready_rx) = watch::channel(false);
+        Self {
+            snapshot: parking_lot::RwLock::new(None),
+            ready_tx,
+            ready_rx,
+            active_transfers,
+        }
+    }
+
+    pub(crate) fn replace(&self, snapshot: HydrationMirrorState) {
+        *self.snapshot.write() = Some(snapshot);
+        let _ = self.ready_tx.send(true);
+    }
+
+    pub(crate) fn update(&self, mutate: impl FnOnce(&mut HydrationMirrorState)) {
+        if let Some(snap) = self.snapshot.write().as_mut() {
+            mutate(snap);
+        }
+    }
+
+    pub(crate) fn shrink_on_deep_sleep(&self) {
+        if let Some(snap) = self.snapshot.write().as_mut() {
+            snap.shrink_idle();
+        }
+    }
+
+    fn read_live(&self) -> Option<SessionHydrationSnapshot> {
+        let guard = self.snapshot.read();
+        let state = guard.as_ref()?;
+        let active_transfer_count =
+            u32::try_from(self.active_transfers.load(Ordering::Relaxed)).unwrap_or(u32::MAX);
+        Some(state.to_hydration_snapshot(active_transfer_count))
+    }
+
+    fn read_tray_live(&self) -> Option<crate::HeadlessTraySnapshot> {
+        let guard = self.snapshot.read();
+        let state = guard.as_ref()?;
+        Some(state.to_headless_tray_snapshot())
+    }
+
+    async fn read_or_wait_with<T>(
+        &self,
+        commands: &mpsc::UnboundedSender<SessionCommand>,
+        read: impl Fn(&Self) -> Option<T>,
+    ) -> Result<T, SessionError> {
+        if let Some(snapshot) = read(self) {
+            if commands.is_closed() {
+                return Err(SessionError::Closed);
+            }
+            return Ok(snapshot);
+        }
+        let mut rx = self.ready_rx.clone();
+        loop {
+            if let Some(snapshot) = read(self) {
+                if commands.is_closed() {
+                    return Err(SessionError::Closed);
+                }
+                return Ok(snapshot);
+            }
+            if commands.is_closed() {
+                return Err(SessionError::Closed);
+            }
+            tokio::select! {
+                changed = rx.changed() => {
+                    if changed.is_err() {
+                        return Err(SessionError::Closed);
+                    }
+                }
+                _ = commands.closed() => {
+                    return Err(SessionError::Closed);
+                }
+            }
+        }
+    }
+
+    pub(crate) async fn read_or_wait(
+        &self,
+        commands: &mpsc::UnboundedSender<SessionCommand>,
+    ) -> Result<SessionHydrationSnapshot, SessionError> {
+        self.read_or_wait_with(commands, Self::read_live).await
+    }
+
+    pub(crate) async fn read_tray_or_wait(
+        &self,
+        commands: &mpsc::UnboundedSender<SessionCommand>,
+    ) -> Result<crate::HeadlessTraySnapshot, SessionError> {
+        self.read_or_wait_with(commands, Self::read_tray_live).await
+    }
+}
+
+/// 供 `SessionHandle` 抢占中止在途 `Actor::connect` 的跨线程协作控制块。
+///
+/// 每次新的手动连接、`disconnect`、`shutdown` 或无头断开都会递增 `generation` 并立即
+/// 触发当前在途连接的 `AbortSignal`，避免前端重开后点击断开或切服排队等待 DNS/握手超时。
+pub(crate) struct ConnectAbortControl {
+    generation: AtomicU64,
+    active: parking_lot::Mutex<Option<(u64, Arc<AbortSignal>)>>,
+}
+
+pub(crate) struct ConnectAbortGuard {
+    control: Option<Arc<ConnectAbortControl>>,
+    generation: u64,
+    signal: Arc<AbortSignal>,
+}
+
+impl ConnectAbortGuard {
+    pub(crate) fn signal(&self) -> &AbortSignal {
+        &self.signal
+    }
+
+    pub(crate) fn is_aborted(&self) -> bool {
+        self.signal.is_aborted()
+    }
+}
+
+impl Drop for ConnectAbortGuard {
+    fn drop(&mut self) {
+        if let Some(control) = self.control.take() {
+            let mut guard = control.active.lock();
+            if guard
+                .as_ref()
+                .is_some_and(|(active_gen, _)| *active_gen == self.generation)
+            {
+                *guard = None;
+            }
+        }
+    }
+}
+
+impl ConnectAbortControl {
+    pub(crate) fn new() -> Self {
+        Self {
+            generation: AtomicU64::new(0),
+            active: parking_lot::Mutex::new(None),
+        }
+    }
+
+    pub(crate) fn begin_connect_request(&self, reason: &'static str) -> u64 {
+        let guard = self.active.lock();
+        let next = self
+            .generation
+            .fetch_add(1, Ordering::SeqCst)
+            .wrapping_add(1);
+        if let Some((_, signal)) = guard.as_ref() {
+            signal.abort_with_reason(reason);
+        }
+        next
+    }
+
+    pub(crate) fn abort_all(&self, reason: &'static str) {
+        let guard = self.active.lock();
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if let Some((_, signal)) = guard.as_ref() {
+            signal.abort_with_reason(reason);
+        }
+    }
+
+    pub(crate) fn current_generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn install(self: &Arc<Self>, expected_generation: u64) -> ConnectAbortGuard {
+        let signal = Arc::new(AbortSignal::new());
+        let mut guard = self.active.lock();
+        if self.generation.load(Ordering::SeqCst) != expected_generation {
+            signal.abort_with_reason("connect superseded before start");
+            return ConnectAbortGuard {
+                control: None,
+                generation: expected_generation,
+                signal,
+            };
+        }
+        *guard = Some((expected_generation, Arc::clone(&signal)));
+        ConnectAbortGuard {
+            control: Some(Arc::clone(self)),
+            generation: expected_generation,
+            signal,
+        }
+    }
+}
+
 /// 音频线程到 actor 的事件队列，溢出时丢的是语音包而不是协议命令。
 pub(crate) const AUDIO_EVENT_CAPACITY: usize = 64;
 
@@ -286,11 +570,13 @@ pub(crate) enum SessionSignal {
         clear_default_on_error: bool,
         emit_voice_state: bool,
     },
-    BuiltinSoundCuesLoaded {
-        decoded: Vec<(audio::cues::SoundCueKind, Arc<[f32]>)>,
-        reply: oneshot::Sender<Result<(), SessionError>>,
+    SoundCueDecoded {
+        kind: audio::cues::SoundCueKind,
+        source_generation: u64,
+        samples: Arc<[f32]>,
+        gain: f32,
+        bypass_deafen: bool,
     },
-    CustomSoundCuesLoaded(Vec<(audio::cues::SoundCueKind, Arc<[f32]>)>),
     CustomSoundCueImported {
         cue_id: String,
         result: Result<(String, Arc<[f32]>), SessionError>,
@@ -448,23 +734,52 @@ pub(crate) struct Actor {
     voice_report: VoiceReportState,
     power: PowerSleepState,
     media: MediaTransferState,
-    recent_messages: VecDeque<TextMessageView>,
+    recent_messages: VecDeque<Arc<TextMessageView>>,
     recent_messages_server_id: Option<String>,
     has_more_history: bool,
     oldest_history_cursor: Option<u64>,
     next_message_seq: u64,
     active_transfers: Arc<AtomicUsize>,
+    hydration: Arc<HydrationMirror>,
+    connect_abort: Arc<ConnectAbortControl>,
     disconnect_tx: watch::Sender<u64>,
     disconnect_rx: watch::Receiver<u64>,
 }
 
 impl Actor {
+    #[cfg(test)]
     pub(crate) fn new(
         store_path: PathBuf,
         registry: ServerRegistry,
         events: broadcast::Sender<SessionEvent>,
         commands: mpsc::UnboundedSender<SessionCommand>,
         audio: SessionAudio,
+    ) -> Self {
+        let active_transfers = Arc::new(AtomicUsize::new(0));
+        let hydration = Arc::new(HydrationMirror::new(Arc::clone(&active_transfers)));
+        let avatar_disk = Arc::new(crate::media::AvatarDiskQueue::new());
+        Self::new_with_shared(
+            store_path,
+            registry,
+            events,
+            commands,
+            audio,
+            avatar_disk,
+            hydration,
+            active_transfers,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new_with_shared(
+        store_path: PathBuf,
+        registry: ServerRegistry,
+        events: broadcast::Sender<SessionEvent>,
+        commands: mpsc::UnboundedSender<SessionCommand>,
+        audio: SessionAudio,
+        avatar_disk: Arc<crate::media::AvatarDiskQueue>,
+        hydration: Arc<HydrationMirror>,
+        active_transfers: Arc<AtomicUsize>,
     ) -> Self {
         let SessionAudio {
             voice,
@@ -482,7 +797,8 @@ impl Actor {
             .iter()
             .map(|profile| profile.id.as_str())
             .collect();
-        let media = MediaTransferState::new(&store_path, &active_server_ids);
+        let media =
+            MediaTransferState::new_with_avatar_disk(&store_path, &active_server_ids, avatar_disk);
         let mut initial_audio = if store_path.as_os_str().is_empty() {
             AudioSettings::default()
         } else {
@@ -517,7 +833,7 @@ impl Actor {
             mic_gain_db: initial_mic_gain_db,
             ..VoiceStateView::default()
         };
-        Self {
+        let actor = Self {
             registry,
             store_path,
             events,
@@ -592,10 +908,18 @@ impl Actor {
             has_more_history: false,
             oldest_history_cursor: None,
             next_message_seq: 1,
-            active_transfers: Arc::new(AtomicUsize::new(0)),
+            active_transfers,
+            hydration,
+            connect_abort: Arc::new(ConnectAbortControl::new()),
             disconnect_tx,
             disconnect_rx,
-        }
+        };
+        actor.publish_hydration_snapshot();
+        actor
+    }
+
+    pub(crate) fn set_connect_abort(&mut self, connect_abort: Arc<ConnectAbortControl>) {
+        self.connect_abort = connect_abort;
     }
 
     pub(crate) fn set_fallback_sync_interval(&mut self, interval: Option<Duration>) {
@@ -625,7 +949,6 @@ impl Actor {
 
         self.sync_voice_gate();
         self.schedule_startup_audio_devices();
-        self.schedule_load_custom_sound_cues();
         let (_, dummy_rx) = mpsc::channel(1);
         let mut audio_rx = std::mem::replace(&mut self.audio_events, dummy_rx);
         let (stop_audio_tx, mut stop_audio_rx) = oneshot::channel::<()>();
@@ -777,32 +1100,211 @@ impl Actor {
     }
 
     pub(super) fn emit(&self, event: SessionEvent) {
+        self.sync_hydration_for_event(&event);
         emit(&self.events, event);
     }
 
-    pub(super) fn build_hydration_snapshot(&self) -> SessionHydrationSnapshot {
+    pub(crate) fn publish_hydration_snapshot(&self) {
+        self.hydration.replace(self.build_hydration_mirror_state());
+    }
+
+    pub(super) fn sync_hydration_directory(&self) {
+        if !matches!(self.state, SessionState::Connected { .. }) {
+            self.hydration.update(|snap| {
+                snap.channels = None;
+                snap.clients = None;
+            });
+            return;
+        }
+        if let Some((channels, clients)) = self.directory.snapshot_arcs() {
+            self.hydration.update(|snap| {
+                snap.channels = Some(channels);
+                snap.clients = Some(clients);
+            });
+        }
+    }
+
+    fn sync_hydration_for_event(&self, event: &SessionEvent) {
+        match event {
+            SessionEvent::State { .. } => {
+                self.publish_hydration_snapshot();
+            }
+            SessionEvent::Servers(servers) => {
+                let servers = servers.clone();
+                let server_icons = self.media.list_server_icon_arcs();
+                self.hydration.update(|snap| {
+                    snap.servers = servers;
+                    snap.server_icons = server_icons;
+                });
+            }
+            SessionEvent::ServerIconUpdated { .. } => {
+                let server_icons = self.media.list_server_icon_arcs();
+                self.hydration.update(|snap| {
+                    snap.server_icons = server_icons;
+                });
+            }
+            SessionEvent::Snapshot { .. }
+            | SessionEvent::Channels { .. }
+            | SessionEvent::ClientJoined(_)
+            | SessionEvent::ClientLeft { .. }
+            | SessionEvent::ClientMoved(_)
+            | SessionEvent::ClientUpdated(_) => {
+                self.sync_hydration_directory();
+            }
+            SessionEvent::History { .. } => {
+                let messages = self.recent_messages.clone();
+                let has_more = self.has_more_history;
+                let oldest = self.oldest_history_cursor;
+                let latest_seq = self.next_message_seq.saturating_sub(1);
+                self.hydration.update(|snap| {
+                    snap.messages = messages;
+                    snap.has_more_history = has_more;
+                    snap.oldest_history_cursor = oldest;
+                    snap.latest_message_seq = latest_seq;
+                });
+            }
+            SessionEvent::TextMessage(msg) => {
+                let shared_msg = self
+                    .recent_messages
+                    .back()
+                    .filter(|last| {
+                        last.seq == msg.seq && last.at == msg.at && last.message == msg.message
+                    })
+                    .cloned()
+                    .unwrap_or_else(|| Arc::new(msg.clone()));
+                let has_more = self.has_more_history;
+                let oldest = self.oldest_history_cursor;
+                let latest_seq = self.next_message_seq.saturating_sub(1);
+                self.hydration.update(|snap| {
+                    while snap.messages.len() >= crate::HISTORY_LIMIT {
+                        snap.messages.pop_front();
+                    }
+                    snap.messages.push_back(shared_msg);
+                    snap.has_more_history = has_more;
+                    snap.oldest_history_cursor = oldest;
+                    snap.latest_message_seq = latest_seq;
+                });
+            }
+            SessionEvent::Voice(voice) => {
+                let voice = voice.clone();
+                let self_speaking = self.power.latest_self_speaking() && self.voice_gate_open();
+                self.hydration.update(|snap| {
+                    snap.voice = voice;
+                    snap.self_speaking = self_speaking;
+                });
+            }
+            SessionEvent::MemberAudioChanged(overrides) => {
+                let overrides = overrides.clone();
+                self.hydration.update(|snap| {
+                    snap.member_audio = overrides;
+                });
+            }
+            SessionEvent::SoundCuesChanged(cues) => {
+                let cues = cues.clone();
+                self.hydration.update(|snap| {
+                    snap.sound_cues = cues;
+                });
+            }
+            SessionEvent::Speaking { client_ids } => {
+                let speaking = if matches!(self.state, SessionState::Connected { .. }) {
+                    client_ids.clone()
+                } else {
+                    Vec::new()
+                };
+                self.hydration.update(|snap| {
+                    snap.speaking = speaking;
+                });
+            }
+            SessionEvent::SelfSpeaking { speaking } => {
+                let speaking = *speaking && self.voice_gate_open();
+                self.hydration.update(|snap| {
+                    snap.self_speaking = speaking;
+                });
+            }
+            SessionEvent::Typing { peers } => {
+                let peers = if matches!(self.state, SessionState::Connected { .. }) {
+                    peers.clone()
+                } else {
+                    Vec::new()
+                };
+                self.hydration.update(|snap| {
+                    snap.typing_peers = peers;
+                });
+            }
+            SessionEvent::Streams { streams, watching } => {
+                let (streams, watching) = if matches!(self.state, SessionState::Connected { .. }) {
+                    (streams.clone(), watching.clone())
+                } else {
+                    (Vec::new(), None)
+                };
+                self.hydration.update(|snap| {
+                    snap.streams = streams;
+                    snap.watching_stream_id = watching;
+                });
+            }
+            SessionEvent::Network(telemetry) => {
+                let telemetry =
+                    matches!(self.state, SessionState::Connected { .. }).then(|| telemetry.clone());
+                self.hydration.update(|snap| {
+                    snap.network = telemetry;
+                });
+            }
+            SessionEvent::IdentityUpgrade { .. } | SessionEvent::IdentityUpgraded { .. } => {
+                let target = self.reconnect.identity_upgrade_target();
+                self.hydration.update(|snap| {
+                    snap.identity_upgrade_target = target;
+                });
+            }
+            SessionEvent::SecretsStoreState { .. }
+            | SessionEvent::ConnectPasswordRequired { .. }
+            | SessionEvent::AvatarUpdated { .. }
+            | SessionEvent::ChannelDescriptionsInvalidated { .. }
+            | SessionEvent::Poked { .. }
+            | SessionEvent::Kicked { .. }
+            | SessionEvent::AudioDevicesReset { .. }
+            | SessionEvent::Levels { .. }
+            | SessionEvent::TransferStarted { .. }
+            | SessionEvent::TransferProgress { .. }
+            | SessionEvent::TransferFinished { .. }
+            | SessionEvent::StreamOffer { .. }
+            | SessionEvent::StreamIceCandidate { .. }
+            | SessionEvent::StreamEnded { .. }
+            | SessionEvent::ScreenSharePublished { .. }
+            | SessionEvent::ScreenShareStopped
+            | SessionEvent::StreamViewerJoinRequested { .. }
+            | SessionEvent::PublisherSignalReceived { .. }
+            | SessionEvent::StreamViewerLeft { .. }
+            | SessionEvent::AccessChanged
+            | SessionEvent::Log { .. }
+            | SessionEvent::Denied { .. }
+            | SessionEvent::Failed { .. } => {}
+        }
+    }
+
+    fn build_hydration_mirror_state(&self) -> HydrationMirrorState {
         let connected = matches!(self.state, SessionState::Connected { .. });
         let (channels, clients) = if connected {
-            let (channels, clients) = self.directory.snapshot_slices();
-            (channels.to_vec(), clients.to_vec())
+            match self.directory.snapshot_arcs() {
+                Some((channels, clients)) => (Some(channels), Some(clients)),
+                None => (None, None),
+            }
         } else {
-            (Vec::new(), Vec::new())
+            (None, None)
         };
         let (streams, watching_stream_id) = if connected {
             self.streams.last_streams_state()
         } else {
             (Vec::new(), None)
         };
-        SessionHydrationSnapshot {
+        HydrationMirrorState {
             state: self.state.clone(),
             connection_epoch: self.connection_epoch,
             active_server_id: self.active_server_id.clone(),
             servers: self.registry.profiles().to_vec(),
-            secrets_locked: SettingsManager::is_secrets_locked(),
-            server_icons: self.media.list_server_icons(),
+            server_icons: self.media.list_server_icon_arcs(),
             channels,
             clients,
-            messages: self.recent_messages.iter().cloned().collect(),
+            messages: self.recent_messages.clone(),
             has_more_history: self.has_more_history,
             oldest_history_cursor: self.oldest_history_cursor,
             latest_message_seq: self.next_message_seq.saturating_sub(1),
@@ -829,11 +1331,16 @@ impl Actor {
             },
             identity_upgrade_target: self.reconnect.identity_upgrade_target(),
             power_mode: self.power.mode(),
-            active_transfer_count: u32::try_from(self.active_transfers.load(Ordering::Relaxed))
-                .unwrap_or(u32::MAX),
             member_audio: self.member_audio.clone(),
             sound_cues: self.sound_cues.clone(),
         }
+    }
+
+    pub(super) fn build_hydration_snapshot(&self) -> SessionHydrationSnapshot {
+        let active_transfer_count =
+            u32::try_from(self.active_transfers.load(Ordering::Relaxed)).unwrap_or(u32::MAX);
+        self.build_hydration_mirror_state()
+            .to_hydration_snapshot(active_transfer_count)
     }
 
     fn apply_self_voice_flags_to_row(&mut self, row: &mut ClientView) {
@@ -1075,5 +1582,177 @@ mod tests {
                 ("error".into(), "allowed actor error".into()),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn connect_abort_control_cancels_active_and_supersedes_stale_generation() {
+        let control = Arc::new(ConnectAbortControl::new());
+        let first_gen = control.begin_connect_request("connect A");
+        let first_guard = control.install(first_gen);
+        assert!(!first_guard.is_aborted());
+
+        let second_gen = control.begin_connect_request("connect B");
+        assert!(first_guard.is_aborted());
+        // Stale generation installed after superseding is immediately aborted.
+        let stale_guard = control.install(first_gen);
+        assert!(stale_guard.is_aborted());
+
+        let second_guard = control.install(second_gen);
+        assert!(!second_guard.is_aborted());
+        // Dropping first_guard must not clear second_guard's active slot.
+        drop(first_guard);
+
+        let wait_task = {
+            let signal = Arc::clone(&second_guard.signal);
+            tokio::spawn(async move {
+                signal.wait_for_abort().await;
+            })
+        };
+        control.abort_all("disconnect");
+        tokio::time::timeout(Duration::from_millis(200), wait_task)
+            .await
+            .expect("abort_all must wake wait_for_abort immediately")
+            .unwrap();
+        assert!(second_guard.is_aborted());
+    }
+
+    #[test]
+    fn hydration_mirror_directory_events_patch_incrementally_in_deep_sleep() {
+        let mut actor = test_support::audio_actor();
+        actor.set_state(SessionState::Connected {
+            client_id: 1,
+            channel_id: 10,
+        });
+        let ch10 = ChannelView {
+            icon_id: None,
+            id: 10,
+            parent_id: 0,
+            order: Some(0),
+            name: "Lobby".into(),
+            description: String::new(),
+            max_clients: None,
+            max_clients_limited: None,
+            password_protected: Some(false),
+        };
+        let c1 = ClientView {
+            id: 1,
+            nickname: "Alice".into(),
+            channel_id: 10,
+            talk_power: 50,
+            ..ClientView::default()
+        };
+        actor.commit_snapshot(vec![ch10], vec![c1], true);
+
+        actor.set_power_mode(PowerMode::DeepSleep);
+
+        let c2 = ClientView {
+            id: 2,
+            nickname: "Bob".into(),
+            channel_id: 10,
+            talk_power: 100,
+            ..ClientView::default()
+        };
+        actor.directory.upsert_client(c2.clone());
+        actor.emit_ui_directory_event(SessionEvent::ClientJoined(c2));
+
+        let snap = actor.hydration.read_live().unwrap();
+        assert_eq!(snap.clients.len(), 2);
+        // Sorted by talk_power descending: Bob(100) then Alice(50).
+        assert_eq!(snap.clients[0].id, 2);
+        assert_eq!(snap.clients[1].id, 1);
+
+        let mut c2_updated = snap.clients[0].clone();
+        c2_updated.nickname = "Bobby".into();
+        c2_updated.talk_power = 10;
+        actor.directory.update_existing_client(c2_updated.clone());
+        actor.emit_ui_directory_event(SessionEvent::ClientUpdated(c2_updated));
+
+        let snap = actor.hydration.read_live().unwrap();
+        assert_eq!(snap.clients[0].id, 1);
+        assert_eq!(snap.clients[1].id, 2);
+        assert_eq!(snap.clients[1].nickname, "Bobby");
+
+        let ch10_renamed = ChannelView {
+            icon_id: None,
+            id: 10,
+            parent_id: 0,
+            order: Some(0),
+            name: "Renamed".into(),
+            description: String::new(),
+            max_clients: None,
+            max_clients_limited: None,
+            password_protected: Some(false),
+        };
+        let emitted_channels = actor
+            .directory
+            .commit_channels_only(vec![ch10_renamed])
+            .unwrap();
+        actor.emit_ui_channels(emitted_channels, false);
+
+        let snap = actor.hydration.read_live().unwrap();
+        assert_eq!(snap.channels[0].name, "Renamed");
+        assert_eq!(snap.clients.len(), 2);
+
+        actor.directory.remove_client(2);
+        actor.emit_ui_directory_event(SessionEvent::ClientLeft { id: 2 });
+        let snap = actor.hydration.read_live().unwrap();
+        assert_eq!(snap.clients.len(), 1);
+        assert_eq!(snap.clients[0].id, 1);
+    }
+
+    #[test]
+    fn hydration_mirror_shares_directory_and_messages_arcs_and_serves_lightweight_tray_snapshot() {
+        let mut actor = test_support::audio_actor();
+        actor.set_state(SessionState::Connected {
+            client_id: 1,
+            channel_id: 10,
+        });
+        let ch10 = ChannelView {
+            icon_id: None,
+            id: 10,
+            parent_id: 0,
+            order: Some(0),
+            name: "Lobby".into(),
+            description: "a".repeat(4096),
+            max_clients: None,
+            max_clients_limited: None,
+            password_protected: Some(false),
+        };
+        let c1 = ClientView {
+            id: 1,
+            nickname: "Alice".into(),
+            channel_id: 10,
+            ..ClientView::default()
+        };
+        actor.commit_snapshot(vec![ch10], vec![c1], true);
+
+        let msg = TextMessageView {
+            seq: actor.alloc_message_seq(),
+            history_cursor: 1,
+            from: "Alice".into(),
+            from_uid: "alice".into(),
+            from_id: 1,
+            message: "hello".into(),
+            target_mode: 2,
+            target_id: 10,
+            peer_uid: String::new(),
+            from_self: false,
+            at: 100,
+        };
+        actor.push_recent_message(msg.clone());
+        actor.emit(SessionEvent::TextMessage(msg));
+
+        let (dir_channels, dir_clients) = actor.directory.snapshot_arcs().unwrap();
+        {
+            let guard = actor.hydration.snapshot.read();
+            let state = guard.as_ref().unwrap();
+            assert!(Arc::ptr_eq(state.channels.as_ref().unwrap(), &dir_channels));
+            assert!(Arc::ptr_eq(state.clients.as_ref().unwrap(), &dir_clients));
+            assert_eq!(state.messages.len(), 1);
+            assert!(Arc::ptr_eq(&state.messages[0], &actor.recent_messages[0]));
+        }
+
+        let tray = actor.hydration.read_tray_live().unwrap();
+        assert_eq!(tray.channel_names, vec![(10, "Lobby".to_string())]);
     }
 }

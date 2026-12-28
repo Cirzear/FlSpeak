@@ -312,9 +312,23 @@ fn negative_cache_remove(loader: &RemoteImageLoader, key: &str) {
     loader.negative_cache.lock().remove(key);
 }
 
+static REMOTE_IMAGE_LOADER: OnceLock<RemoteImageLoader> = OnceLock::new();
+
 fn remote_loader() -> &'static RemoteImageLoader {
-    static LOADER: OnceLock<RemoteImageLoader> = OnceLock::new();
-    LOADER.get_or_init(RemoteImageLoader::new)
+    REMOTE_IMAGE_LOADER.get_or_init(RemoteImageLoader::new)
+}
+
+/// 深休眠时清理已过期第三方图片负缓存并归还空闲容量，不触发懒加载后台线程初始化。
+pub(crate) fn shrink_idle_on_deep_sleep() {
+    let Some(loader) = REMOTE_IMAGE_LOADER.get() else {
+        return;
+    };
+    let now = Instant::now();
+    let mut guard = loader.negative_cache.lock();
+    guard.retain(|_, (expires_at, _)| now < *expires_at);
+    if guard.is_empty() {
+        guard.shrink_to_fit();
+    }
 }
 
 fn cache_file_name(canonical_url: &str) -> String {

@@ -90,11 +90,14 @@ struct _MyApplication {
   // 无界面托盘驻留状态（引擎卸载后保留原生进程、托盘与热键监听）。
   gboolean engine_unloaded;
   gboolean engine_unloading;
+  gboolean pending_reveal_on_first_frame;
   gboolean app_held_for_headless;
   flspeak::HeadlessBridge* headless_bridge;
   std::shared_ptr<HeadlessCallbackState>* headless_state;
   guint unload_idle_id;
   guint reclaim_idle_id;
+  guint reclaim_timeout_id;
+  guint reveal_fallback_timeout_id;
 
   // Screen-share audio loopback capability query channel.
   FlMethodChannel* screen_audio_channel;
@@ -1433,7 +1436,7 @@ static void emit_window_event(MyApplication* self, const gchar* name) {
 }
 
 static gboolean compute_linux_window_visible(MyApplication* self) {
-  if (!self->window_shown_once) {
+  if (!self->window_shown_once || self->pending_reveal_on_first_frame) {
     return TRUE;
   }
   if (self->main_window == nullptr) {
@@ -1635,9 +1638,83 @@ static gboolean deferred_reclaim_memory_idle_cb(gpointer user_data) {
   return G_SOURCE_REMOVE;
 }
 
+static gboolean deferred_reclaim_memory_timeout_cb(gpointer user_data) {
+  auto* self = MY_APPLICATION(user_data);
+  self->reclaim_timeout_id = 0;
+  if (self->engine_unloaded && !self->explicit_quit &&
+      self->headless_bridge != nullptr) {
+    self->headless_bridge->ReclaimMemory();
+  }
+  return G_SOURCE_REMOVE;
+}
+
+static void cancel_pending_linux_reclaim(MyApplication* self) {
+  if (self->reclaim_idle_id != 0) {
+    g_source_remove(self->reclaim_idle_id);
+    self->reclaim_idle_id = 0;
+  }
+  if (self->reclaim_timeout_id != 0) {
+    g_source_remove(self->reclaim_timeout_id);
+    self->reclaim_timeout_id = 0;
+  }
+}
+
+static void cancel_pending_linux_reveal(MyApplication* self) {
+  self->pending_reveal_on_first_frame = FALSE;
+  if (self->reveal_fallback_timeout_id != 0) {
+    g_source_remove(self->reveal_fallback_timeout_id);
+    self->reveal_fallback_timeout_id = 0;
+  }
+}
+
+static void reveal_linux_window_now(MyApplication* self) {
+  cancel_pending_linux_reveal(self);
+  if (self->main_window == nullptr) {
+    return;
+  }
+  gtk_widget_show(GTK_WIDGET(self->main_window));
+  gtk_window_deiconify(self->main_window);
+  gtk_window_present(self->main_window);
+  set_linux_tray_hidden(self, FALSE);
+  sync_linux_window_visibility(self);
+}
+
+static void complete_linux_pending_reveal(MyApplication* self) {
+  if (!self->pending_reveal_on_first_frame) {
+    return;
+  }
+  if (self->tray_hidden || self->explicit_quit || self->main_window == nullptr) {
+    cancel_pending_linux_reveal(self);
+    return;
+  }
+  reveal_linux_window_now(self);
+}
+
+static gboolean reveal_linux_window_fallback_cb(gpointer user_data) {
+  auto* self = MY_APPLICATION(user_data);
+  self->reveal_fallback_timeout_id = 0;
+  complete_linux_pending_reveal(self);
+  return G_SOURCE_REMOVE;
+}
+
+static void cancel_pending_linux_engine_unload(MyApplication* self) {
+  const gboolean was_unloading = self->engine_unloading;
+  self->engine_unloading = FALSE;
+  if (self->unload_idle_id != 0) {
+    g_source_remove(self->unload_idle_id);
+    self->unload_idle_id = 0;
+  }
+  if (was_unloading && !self->engine_unloaded &&
+      self->tray_channel != nullptr) {
+    fl_method_channel_invoke_method(self->tray_channel,
+                                    "onEngineUnloadCancelled", nullptr, nullptr,
+                                    nullptr, nullptr);
+  }
+}
+
 static void perform_linux_engine_unload(MyApplication* self) {
   if (!self->engine_unloading || !can_unload_linux_engine_now(self)) {
-    self->engine_unloading = FALSE;
+    cancel_pending_linux_engine_unload(self);
     return;
   }
 
@@ -1671,13 +1748,13 @@ static void perform_linux_engine_unload(MyApplication* self) {
   refresh_linux_tray_from_headless(self);
 
   self->headless_bridge->ReclaimMemory();
-  if (self->reclaim_idle_id != 0) {
-    g_source_remove(self->reclaim_idle_id);
-    self->reclaim_idle_id = 0;
-  }
+  cancel_pending_linux_reclaim(self);
   self->reclaim_idle_id = g_idle_add_full(
       G_PRIORITY_LOW, deferred_reclaim_memory_idle_cb, g_object_ref(self),
       g_object_unref);
+  self->reclaim_timeout_id = g_timeout_add_full(
+      G_PRIORITY_LOW, 800, deferred_reclaim_memory_timeout_cb,
+      g_object_ref(self), g_object_unref);
 }
 
 static gboolean perform_linux_engine_unload_idle_cb(gpointer user_data) {
@@ -1688,6 +1765,7 @@ static gboolean perform_linux_engine_unload_idle_cb(gpointer user_data) {
 }
 
 static void quit_from_linux_headless_tray(MyApplication* self) {
+  cancel_pending_linux_reveal(self);
   self->explicit_quit = TRUE;
   self->engine_unloading = FALSE;
   self->engine_unloaded = FALSE;
@@ -1695,10 +1773,7 @@ static void quit_from_linux_headless_tray(MyApplication* self) {
     g_source_remove(self->unload_idle_id);
     self->unload_idle_id = 0;
   }
-  if (self->reclaim_idle_id != 0) {
-    g_source_remove(self->reclaim_idle_id);
-    self->reclaim_idle_id = 0;
-  }
+  cancel_pending_linux_reclaim(self);
   unregister_hotkey(self);
   if (self->tray_manager != nullptr) {
     self->tray_manager->Destroy();
@@ -1753,6 +1828,7 @@ static void hide_linux_window_to_tray(MyApplication* self) {
   if (self->main_window == nullptr || !is_linux_tray_available(self)) {
     return;
   }
+  cancel_pending_linux_reveal(self);
   if (self->window_fullscreen) {
     gtk_window_unfullscreen(self->main_window);
   }
@@ -1766,15 +1842,22 @@ static void show_linux_window_from_tray(MyApplication* self) {
     return;
   }
   if (self->engine_unloaded && self->view == nullptr) {
+    self->tray_hidden = FALSE;
+    self->pending_reveal_on_first_frame = TRUE;
+    if (self->reveal_fallback_timeout_id != 0) {
+      g_source_remove(self->reveal_fallback_timeout_id);
+    }
+    self->reveal_fallback_timeout_id = g_timeout_add_full(
+        G_PRIORITY_DEFAULT, 500, reveal_linux_window_fallback_cb,
+        g_object_ref(self), g_object_unref);
     attach_flutter_view(self);
-  } else {
-    self->engine_unloading = FALSE;
+    return;
   }
-  gtk_widget_show(GTK_WIDGET(self->main_window));
-  gtk_window_deiconify(self->main_window);
-  gtk_window_present(self->main_window);
-  set_linux_tray_hidden(self, FALSE);
-  sync_linux_window_visibility(self);
+  cancel_pending_linux_engine_unload(self);
+  if (self->pending_reveal_on_first_frame) {
+    return;
+  }
+  reveal_linux_window_now(self);
 }
 
 static void emit_linux_tray_availability(MyApplication* self, bool available) {
@@ -1941,7 +2024,14 @@ static void tray_method_call_cb(FlMethodChannel*, FlMethodCall* call,
     return;
   }
   if (strcmp(name, "quit") == 0) {
+    cancel_pending_linux_reclaim(self);
+    cancel_pending_linux_reveal(self);
     self->explicit_quit = TRUE;
+    self->engine_unloading = FALSE;
+    if (self->unload_idle_id != 0) {
+      g_source_remove(self->unload_idle_id);
+      self->unload_idle_id = 0;
+    }
     if (self->tray_manager != nullptr) {
       self->tray_manager->Destroy();
     }
@@ -1991,6 +2081,7 @@ static void window_visibility_cb(GtkWidget*, gpointer user_data) {
 
 static void window_destroy_cb(GtkWidget*, gpointer user_data) {
   auto* self = MY_APPLICATION(user_data);
+  cancel_pending_linux_reveal(self);
   self->engine_unloaded = FALSE;
   self->engine_unloading = FALSE;
   invalidate_headless_tray_callback(self);
@@ -2107,6 +2198,20 @@ static void window_method_call_cb(FlMethodChannel*, FlMethodCall* call,
     respond_window_bool(call, TRUE);
     return;
   }
+  if (strcmp(name, "readyToShow") == 0) {
+#ifdef GDK_WINDOWING_WAYLAND
+    // Wayland 下 gtk_widget_hide 会销毁顶层 wl_surface，隐藏态新建 FlView 时
+    // FlViewRendererSubsurface 拿不到 parent_surface 会丢弃首帧而不发 first-frame；
+    // 因此 Wayland 在 Dart runApp() 就绪回调时立即显窗，X11 仍对齐 first-frame。
+    if (self->pending_reveal_on_first_frame && self->main_window != nullptr &&
+        GDK_IS_WAYLAND_DISPLAY(
+            gtk_widget_get_display(GTK_WIDGET(self->main_window)))) {
+      complete_linux_pending_reveal(self);
+    }
+#endif
+    respond_window_bool(call, TRUE);
+    return;
+  }
   if (strcmp(name, "setMinimumSize") == 0) {
     FlValue* args = fl_method_call_get_args(call);
     double width = 0;
@@ -2217,6 +2322,10 @@ static void screen_audio_method_call_cb(FlMethodChannel*, FlMethodCall* call,
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
+  if (self != nullptr && self->pending_reveal_on_first_frame) {
+    complete_linux_pending_reveal(self);
+    return;
+  }
   if (self != nullptr && self->tray_hidden) {
     return;
   }
@@ -2374,10 +2483,7 @@ static void attach_flutter_view(MyApplication* self) {
     g_source_remove(self->unload_idle_id);
     self->unload_idle_id = 0;
   }
-  if (self->reclaim_idle_id != 0) {
-    g_source_remove(self->reclaim_idle_id);
-    self->reclaim_idle_id = 0;
-  }
+  cancel_pending_linux_reclaim(self);
   invalidate_headless_tray_callback(self);
   if (self->headless_bridge != nullptr) {
     self->headless_bridge->SetTrayCallback(nullptr, nullptr);
@@ -2400,8 +2506,8 @@ static void attach_flutter_view(MyApplication* self) {
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
-  g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
-                           self);
+  g_signal_connect_object(view, "first-frame", G_CALLBACK(first_frame_cb),
+                          self, G_CONNECT_SWAPPED);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
@@ -2553,16 +2659,14 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  cancel_pending_linux_reveal(self);
   self->engine_unloading = FALSE;
   self->engine_unloaded = FALSE;
   if (self->unload_idle_id != 0) {
     g_source_remove(self->unload_idle_id);
     self->unload_idle_id = 0;
   }
-  if (self->reclaim_idle_id != 0) {
-    g_source_remove(self->reclaim_idle_id);
-    self->reclaim_idle_id = 0;
-  }
+  cancel_pending_linux_reclaim(self);
   invalidate_headless_tray_callback(self);
   if (self->headless_bridge != nullptr) {
     self->headless_bridge->SetTrayCallback(nullptr, nullptr);

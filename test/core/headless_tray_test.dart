@@ -59,6 +59,7 @@ class _FakeTrayGateway implements DesktopTrayGateway {
     this.unloadResult = true,
     this.onCanUnload,
     this.onUnload,
+    this.unloadImpl,
   });
 
   @override
@@ -69,9 +70,11 @@ class _FakeTrayGateway implements DesktopTrayGateway {
   bool unloadResult;
   final void Function()? onCanUnload;
   final void Function()? onUnload;
+  final Future<bool> Function()? unloadImpl;
 
   void Function(bool available)? _onAvailabilityChanged;
   void Function(bool hidden)? _onTrayHiddenChanged;
+  void Function()? _onEngineUnloadCancelled;
 
   int canUnloadCalls = 0;
   int unloadCalls = 0;
@@ -82,9 +85,11 @@ class _FakeTrayGateway implements DesktopTrayGateway {
     void Function(DesktopTrayAction action)? onAction,
     void Function(bool available)? onAvailabilityChanged,
     void Function(bool hidden)? onTrayHiddenChanged,
+    void Function()? onEngineUnloadCancelled,
   }) {
     _onAvailabilityChanged = onAvailabilityChanged;
     _onTrayHiddenChanged = onTrayHiddenChanged;
+    _onEngineUnloadCancelled = onEngineUnloadCancelled;
   }
 
   @override
@@ -113,6 +118,9 @@ class _FakeTrayGateway implements DesktopTrayGateway {
   Future<bool> unloadEngine() async {
     unloadCalls++;
     onUnload?.call();
+    if (unloadImpl != null) {
+      return unloadImpl!();
+    }
     return unloadResult;
   }
 
@@ -127,6 +135,7 @@ class _FakeTrayGateway implements DesktopTrayGateway {
   void emitAvailability(bool available) =>
       _onAvailabilityChanged?.call(available);
   void emitTrayHidden(bool hidden) => _onTrayHiddenChanged?.call(hidden);
+  void emitEngineUnloadCancelled() => _onEngineUnloadCancelled?.call();
 }
 
 class _FakeCoreSession extends Fake implements CoreSession {
@@ -803,6 +812,101 @@ void main() {
     expect(container.read(sessionViewProvider).muted, isTrue);
   });
 
+  test('recovers event stream, frontend logging, and unloading state when native emits onEngineUnloadCancelled', () async {
+    final tempDir = await Directory.systemTemp.createTemp(
+      'flspeak_headless_cancelled_log_',
+    );
+    addTearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    await initLoggingPipeline(
+      overrideLogDir: tempDir,
+      minimumLevel: LogLevel.info,
+      initRust: (_) async {},
+    );
+
+    var detachCount = 0;
+    var eventsCalls = 0;
+    final trayGateway = _FakeTrayGateway(
+      canUnloadResult: true,
+      unloadResult: true,
+    );
+    final events = StreamController<CoreEvent>.broadcast();
+    addTearDown(events.close);
+    final liveSession = _ResubscribingCoreSession(
+      eventsController: events,
+      onEvents: () => eventsCalls++,
+      onDetach: () => detachCount++,
+      onSaveUiContext: (_) {},
+    );
+    final store = _RecordingPreferencesStore();
+
+    final container = ProviderContainer(
+      overrides: [
+        coreSessionProvider.overrideWithValue(liveSession),
+        desktopTrayGatewayProvider.overrideWithValue(trayGateway),
+        preferencesStoreProvider.overrideWithValue(store),
+        headlessUnloadEnabledProvider.overrideWithValue(true),
+        headlessUnloadDelayProvider.overrideWithValue(Duration.zero),
+        initialAppLifecycleStateProvider.overrideWithValue(
+          AppLifecycleState.resumed,
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.read(desktopTrayProvider);
+    container.read(sessionViewProvider);
+    container.read(headlessTrayUnloadProvider);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(eventsCalls, 1);
+    trayGateway.emitTrayHidden(true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(trayGateway.unloadCalls, 1);
+    expect(detachCount, 1);
+    expect(container.read(headlessTrayUnloadProvider).unloading, isTrue);
+
+    // Simulate user restoring window before the deferred native teardown ran.
+    trayGateway.emitEngineUnloadCancelled();
+    trayGateway.emitTrayHidden(false);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(container.read(headlessTrayUnloadProvider).unloading, isFalse);
+    expect(eventsCalls, 2);
+
+    // Event stream is live again and processes backend events normally.
+    events.add(
+      const CoreEvent.voice(
+        state: CoreVoiceState(
+          muted: true,
+          deafened: false,
+          away: false,
+          pttMode: false,
+          pttActive: false,
+          inputReady: true,
+          outputReady: true,
+        ),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(sessionViewProvider).muted, isTrue);
+
+    // Frontend logging observer was reopened and writes subsequent logs.
+    logInfo('after-cancelled-unload-reopened', target: 'test');
+    await shutdownLoggingPipeline(shutdownRust: false);
+    final files = _frontendLogFiles(tempDir);
+    expect(files, isNotEmpty);
+    expect(
+      files.single.readAsStringSync(),
+      contains('after-cancelled-unload-reopened'),
+    );
+  });
+
   test('separates closeFrontendLoggingObserver and shutdownAppPipelines(shutdownBackend: false) from real exit', () async {
     final tempDir = await Directory.systemTemp.createTemp(
       'flspeak_shutdown_sep_',
@@ -1133,5 +1237,64 @@ void main() {
         expect(store.flushCalls, 1);
       },
     );
+
+    test('recovers when trayHidden becomes false while unloadEngine is still in flight', () async {
+      final unloadCompleter = Completer<bool>();
+      var eventsCalls = 0;
+      var detachCalls = 0;
+      final events = StreamController<CoreEvent>.broadcast();
+      addTearDown(events.close);
+
+      final trayGateway = _FakeTrayGateway(
+        canUnloadResult: true,
+        unloadImpl: () => unloadCompleter.future,
+      );
+      final liveSession = _ResubscribingCoreSession(
+        eventsController: events,
+        onEvents: () => eventsCalls++,
+        onDetach: () => detachCalls++,
+        onSaveUiContext: (_) {},
+      );
+      final store = _RecordingPreferencesStore();
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(liveSession),
+          desktopTrayGatewayProvider.overrideWithValue(trayGateway),
+          preferencesStoreProvider.overrideWithValue(store),
+          headlessUnloadEnabledProvider.overrideWithValue(true),
+          headlessUnloadDelayProvider.overrideWithValue(Duration.zero),
+          initialAppLifecycleStateProvider.overrideWithValue(
+            AppLifecycleState.resumed,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(desktopTrayProvider);
+      container.read(sessionViewProvider);
+      container.read(headlessTrayUnloadProvider);
+      await Future<void>.delayed(Duration.zero);
+      expect(eventsCalls, 1);
+
+      // Hide to tray -> starts unloadEngine() which stays pending on unloadCompleter.
+      trayGateway.emitTrayHidden(true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(trayGateway.unloadCalls, 1);
+      expect(detachCalls, 1);
+      expect(container.read(headlessTrayUnloadProvider).unloading, isTrue);
+
+      // User reopens window before unloadEngine() resolves.
+      trayGateway.emitTrayHidden(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(desktopTrayProvider).trayHidden, isFalse);
+
+      // Now unloadEngine() returns true from native.
+      unloadCompleter.complete(true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(headlessTrayUnloadProvider).unloading, isFalse);
+      expect(eventsCalls, greaterThanOrEqualTo(2));
+    });
   });
 }

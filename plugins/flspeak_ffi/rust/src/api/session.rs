@@ -2725,12 +2725,14 @@ impl From<ConnectError> for CoreError {
     }
 }
 
-/// 初始化全局设置单例（幂等，兼容 Flutter Hot Restart），并可选登记 OS 媒体缓存目录。
+/// 初始化全局设置单例（幂等，兼容 Flutter Hot Restart 与无头重建），并可选登记 OS 媒体缓存目录。
 #[frb(sync)]
 pub fn init_settings(store_path: String, cache_dir: Option<String>) -> Result<(), CoreError> {
     let store_path_buf = PathBuf::from(store_path);
-    session::SettingsManager::init(store_path_buf.clone()).map_err(|e| CoreError::Internal {
-        message: format!("init_settings failed: {e}"),
+    session::SettingsManager::ensure_initialized(store_path_buf.clone()).map_err(|e| {
+        CoreError::Internal {
+            message: format!("init_settings failed: {e}"),
+        }
     })?;
     if let Some(dir) = cache_dir.filter(|d| !d.trim().is_empty()) {
         if let Some(data_dir) = store_path_buf

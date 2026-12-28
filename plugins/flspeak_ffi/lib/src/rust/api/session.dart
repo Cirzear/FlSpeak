@@ -99,7 +99,7 @@ Stream<CoreImageTransferEvent> uploadCloudImageStream({
 Future<CloudImageQuotaView> checkCloudImageQuota({required String cdk}) =>
     RustLib.instance.api.crateApiSessionCheckCloudImageQuota(cdk: cdk);
 
-/// 初始化全局设置单例（幂等，兼容 Flutter Hot Restart），并可选登记 OS 媒体缓存目录。
+/// 初始化全局设置单例（幂等，兼容 Flutter Hot Restart 与无头重建），并可选登记 OS 媒体缓存目录。
 void initSettings({required String storePath, String? cacheDir}) => RustLib
     .instance
     .api

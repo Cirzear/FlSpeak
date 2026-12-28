@@ -344,4 +344,49 @@ void main() {
 
     container.dispose();
   });
+
+  testWidgets(
+    'async initial self avatar load populates preview without blocking and yields to newer refresh',
+    (tester) async {
+      final initialLoad = Completer<Uint8List?>();
+      final core = _Core();
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          sessionViewProvider.overrideWith(SessionController.new),
+          identityAvatarInitialLoadProvider.overrideWithValue(
+            initialLoad.future,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(identityAvatarPreviewProvider), isNull);
+      initialLoad.complete(_preview);
+      await tester.pump();
+      expect(container.read(identityAvatarPreviewProvider), _preview);
+
+      // Newer refresh takes precedence over a slower initial load.
+      final slowInitial = Completer<Uint8List?>();
+      final core2 = _Core()..snapshot = _fresh;
+      final container2 = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core2),
+          sessionViewProvider.overrideWith(SessionController.new),
+          identityAvatarInitialLoadProvider.overrideWithValue(
+            slowInitial.future,
+          ),
+        ],
+      );
+      addTearDown(container2.dispose);
+
+      expect(container2.read(identityAvatarPreviewProvider), isNull);
+      await container2.read(identityAvatarPreviewProvider.notifier).refresh();
+      expect(container2.read(identityAvatarPreviewProvider), _fresh);
+
+      slowInitial.complete(_preview);
+      await tester.pump();
+      expect(container2.read(identityAvatarPreviewProvider), _fresh);
+    },
+  );
 }

@@ -253,6 +253,7 @@ abstract interface class DesktopTrayGateway {
     void Function(DesktopTrayAction action)? onAction,
     void Function(bool available)? onAvailabilityChanged,
     void Function(bool hidden)? onTrayHiddenChanged,
+    void Function()? onEngineUnloadCancelled,
   });
 
   Future<bool> initialize({
@@ -292,13 +293,15 @@ class DesktopTrayChannel implements DesktopTrayGateway {
     void Function(DesktopTrayAction action)? onAction,
     void Function(bool available)? onAvailabilityChanged,
     void Function(bool hidden)? onTrayHiddenChanged,
+    void Function()? onEngineUnloadCancelled,
   }) {
     if (!isSupported) {
       return;
     }
     if (onAction == null &&
         onAvailabilityChanged == null &&
-        onTrayHiddenChanged == null) {
+        onTrayHiddenChanged == null &&
+        onEngineUnloadCancelled == null) {
       _channel.setMethodCallHandler(null);
       return;
     }
@@ -323,6 +326,9 @@ class DesktopTrayChannel implements DesktopTrayGateway {
           if (rawHidden is bool) {
             onTrayHiddenChanged?.call(rawHidden);
           }
+          return null;
+        case 'onEngineUnloadCancelled':
+          onEngineUnloadCancelled?.call();
           return null;
       }
       return null;
@@ -482,12 +488,14 @@ class DesktopTrayState {
     this.trayHidden = false,
     this.closeToTray = true,
     this.quitting = false,
+    this.unloadCancelledSeq = 0,
   });
 
   final bool available;
   final bool trayHidden;
   final bool closeToTray;
   final bool quitting;
+  final int unloadCancelledSeq;
 
   /// 关闭主窗口时是否应拦截并隐藏至托盘；无可达托盘宿主或正在显式退出时绝不拦截。
   bool get shouldInterceptClose => closeToTray && available && !quitting;
@@ -497,12 +505,14 @@ class DesktopTrayState {
     bool? trayHidden,
     bool? closeToTray,
     bool? quitting,
+    int? unloadCancelledSeq,
   }) {
     return DesktopTrayState(
       available: available ?? this.available,
       trayHidden: trayHidden ?? this.trayHidden,
       closeToTray: closeToTray ?? this.closeToTray,
       quitting: quitting ?? this.quitting,
+      unloadCancelledSeq: unloadCancelledSeq ?? this.unloadCancelledSeq,
     );
   }
 
@@ -513,10 +523,17 @@ class DesktopTrayState {
           other.available == available &&
           other.trayHidden == trayHidden &&
           other.closeToTray == closeToTray &&
-          other.quitting == quitting;
+          other.quitting == quitting &&
+          other.unloadCancelledSeq == unloadCancelledSeq;
 
   @override
-  int get hashCode => Object.hash(available, trayHidden, closeToTray, quitting);
+  int get hashCode => Object.hash(
+    available,
+    trayHidden,
+    closeToTray,
+    quitting,
+    unloadCancelledSeq,
+  );
 }
 
 final desktopTrayGatewayProvider = Provider<DesktopTrayGateway>(
@@ -559,6 +576,7 @@ class DesktopTrayController extends Notifier<DesktopTrayState> {
       onAction: _handleAction,
       onAvailabilityChanged: _handleAvailabilityChanged,
       onTrayHiddenChanged: _handleTrayHiddenChanged,
+      onEngineUnloadCancelled: _handleEngineUnloadCancelled,
     );
     WindowChrome.isVisible.addListener(_handleWindowVisibleChanged);
 
@@ -704,6 +722,11 @@ class DesktopTrayController extends Notifier<DesktopTrayState> {
       state = state.copyWith(trayHidden: hidden);
     }
     ref.read(appPowerModeProvider.notifier).setTrayHidden(hidden);
+  }
+
+  void _handleEngineUnloadCancelled() {
+    if (!ref.mounted) return;
+    state = state.copyWith(unloadCancelledSeq: state.unloadCancelledSeq + 1);
   }
 
   void _handleAction(DesktopTrayAction action) {

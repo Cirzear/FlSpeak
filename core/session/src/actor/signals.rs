@@ -627,11 +627,20 @@ impl Actor {
                     emit_voice_state,
                 );
             }
-            SessionSignal::BuiltinSoundCuesLoaded { decoded, reply } => {
-                self.handle_builtin_sound_cues_loaded(decoded, reply);
-            }
-            SessionSignal::CustomSoundCuesLoaded(loaded) => {
-                self.handle_custom_sound_cues_loaded(loaded);
+            SessionSignal::SoundCueDecoded {
+                kind,
+                source_generation,
+                samples,
+                gain,
+                bypass_deafen,
+            } => {
+                self.handle_sound_cue_decoded(
+                    kind,
+                    source_generation,
+                    samples,
+                    gain,
+                    bypass_deafen,
+                );
             }
             SessionSignal::CustomSoundCueImported {
                 cue_id,

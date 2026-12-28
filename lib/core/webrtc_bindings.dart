@@ -39,6 +39,7 @@ void resetWebRtcInitializeForTest() {
 
 Future<void> _runWebRtcInitialize() async {
   try {
+    await const ScreenAudioChannel().preparePeerConnectionFactory();
     await WebRTC.initialize(
       options: <String, dynamic>{
         'bypassVoiceProcessing': true,
@@ -117,6 +118,16 @@ abstract class WebRtcBindings {
   }
 }
 
+/// Ensures [ensureWebRtcInitialized] completes before the native
+/// `createVideoRenderer` call triggers `FlutterWebRTCPlugin`'s lazy factory creation.
+class _InitializedVideoRenderer extends RTCVideoRenderer {
+  @override
+  Future<void> initialize() async {
+    await ensureWebRtcInitialized();
+    return super.initialize();
+  }
+}
+
 /// Default production bindings backed by `flutter_webrtc`.
 class FlutterWebRtcBindings implements WebRtcBindings {
   const FlutterWebRtcBindings({
@@ -139,7 +150,7 @@ class FlutterWebRtcBindings implements WebRtcBindings {
 
   @override
   RTCVideoRenderer createVideoRenderer() {
-    return RTCVideoRenderer();
+    return _InitializedVideoRenderer();
   }
 
   @override

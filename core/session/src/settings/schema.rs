@@ -295,11 +295,12 @@ impl AudioSettings {
         Self::upsert_mic_gain(&mut self.mic_gains, key, gain_db);
     }
 
-    pub fn normalize_mic_gains(&mut self) {
-        let raw = std::mem::take(&mut self.mic_gains);
-        for entry in raw {
+    pub fn normalize_mic_gains(&mut self) -> bool {
+        let original = std::mem::take(&mut self.mic_gains);
+        for entry in &original {
             Self::upsert_mic_gain(&mut self.mic_gains, &entry.key, entry.gain_db);
         }
+        self.mic_gains != original
     }
 
     pub fn lookup_member_audio(
@@ -349,9 +350,9 @@ impl AudioSettings {
         }
     }
 
-    pub fn normalize_member_audio(&mut self) {
-        let raw = std::mem::take(&mut self.member_audio);
-        for entry in raw {
+    pub fn normalize_member_audio(&mut self) -> bool {
+        let original = std::mem::take(&mut self.member_audio);
+        for entry in &original {
             Self::upsert_member_audio(
                 &mut self.member_audio,
                 &entry.uid,
@@ -359,14 +360,25 @@ impl AudioSettings {
                 entry.muted,
             );
         }
+        self.member_audio != original
     }
 
-    pub fn normalize_sound_cues(&mut self) {
-        self.sound_cues.volume_percent = self.sound_cues.volume_percent.min(100);
+    pub fn normalize_sound_cues(&mut self) -> bool {
+        let mut changed = false;
+        let clamped_volume = self.sound_cues.volume_percent.min(100);
+        if self.sound_cues.volume_percent != clamped_volume {
+            self.sound_cues.volume_percent = clamped_volume;
+            changed = true;
+        }
+        let prev_len = self.sound_cues.custom_files.len();
         self.sound_cues.custom_files.retain(|cue_id, filename| {
             audio::cues::SoundCueKind::from_id(cue_id).is_some()
                 && crate::sound_cues::is_safe_cue_filename(filename)
         });
+        if self.sound_cues.custom_files.len() != prev_len {
+            changed = true;
+        }
+        changed
     }
 }
 
@@ -498,14 +510,19 @@ impl UiSettings {
         }
     }
 
-    /// 规范化昵称：去除前后空白字符，若为空值则自动回退为默认昵称。
-    pub fn normalize_nickname(&mut self) {
+    /// 规范化昵称：去除前后空白字符，若为空值则自动回退为默认昵称；字段发生变化时返回 `true`。
+    pub fn normalize_nickname(&mut self) -> bool {
         let trimmed = self.nickname.trim();
-        if trimmed.is_empty() {
-            self.nickname = Self::DEFAULT_NICKNAME.to_string();
+        let target = if trimmed.is_empty() {
+            Self::DEFAULT_NICKNAME
         } else {
-            self.nickname = trimmed.to_string();
+            trimmed
+        };
+        if self.nickname == target {
+            return false;
         }
+        self.nickname = target.to_string();
+        true
     }
 
     pub(crate) fn sanitize_hotkey_modifiers(action: &str, modifiers: u32) -> u32 {
@@ -564,28 +581,40 @@ impl UiSettings {
         Ok(value.as_i64().filter(|&id| id > 0))
     }
 
-    fn sanitize_hotkeys(&mut self) {
+    fn sanitize_hotkeys(&mut self) -> bool {
+        let prev_len = self.hotkeys.len();
         self.hotkeys.retain(|_, binding| binding.key_id > 0);
+        let mut changed = self.hotkeys.len() != prev_len;
         for (action, binding) in &mut self.hotkeys {
-            binding.modifiers = Self::sanitize_hotkey_modifiers(action, binding.modifiers);
+            let sanitized = Self::sanitize_hotkey_modifiers(action, binding.modifiers);
+            if binding.modifiers != sanitized {
+                binding.modifiers = sanitized;
+                changed = true;
+            }
         }
+        changed
     }
 
-    /// 规范化所有快捷键修饰键，并将 `ptt_hotkey` 同步为 `pushToTalk` 绑定键码。
-    pub fn sync_ptt_hotkey(&mut self) {
-        self.sanitize_hotkeys();
-        self.ptt_hotkey = self
+    /// 规范化所有快捷键修饰键，并将 `ptt_hotkey` 同步为 `pushToTalk` 绑定键码；字段发生变化时返回 `true`。
+    pub fn sync_ptt_hotkey(&mut self) -> bool {
+        let mut changed = self.sanitize_hotkeys();
+        let next_ptt = self
             .hotkeys
             .get(Self::PUSH_TO_TALK_ACTION)
             .filter(|binding| binding.modifiers == 0 && binding.key_id > 0)
             .map(|binding| binding.key_id);
+        if self.ptt_hotkey != next_ptt {
+            self.ptt_hotkey = next_ptt;
+            changed = true;
+        }
+        changed
     }
 
     /// 对齐 `hotkeys` 与遗留 `ptt_hotkey`：
     /// 清理无效键码并按动作规则裁剪修饰键；当 `hotkeys` 缺少 `pushToTalk` 且 `ptt_hotkey`
-    /// 为正整数时自动回填，随后同步 `ptt_hotkey`。
-    pub fn normalize_hotkeys(&mut self) {
-        self.sanitize_hotkeys();
+    /// 为正整数时自动回填，随后同步 `ptt_hotkey`；字段发生变化时返回 `true`。
+    pub fn normalize_hotkeys(&mut self) -> bool {
+        let mut changed = self.sanitize_hotkeys();
         if !self.hotkeys.contains_key(Self::PUSH_TO_TALK_ACTION)
             && let Some(key_id) = self.ptt_hotkey.filter(|&id| id > 0)
         {
@@ -596,8 +625,10 @@ impl UiSettings {
                     modifiers: 0,
                 },
             );
+            changed = true;
         }
-        self.sync_ptt_hotkey();
+        changed |= self.sync_ptt_hotkey();
+        changed
     }
 
     pub(crate) fn parse_collapsed_channels_value(
@@ -639,26 +670,27 @@ impl UiSettings {
         Ok(Self::parse_collapsed_channels_value(&value))
     }
 
-    /// 归一化折叠频道映射：过滤空白服务器键、非正数 ID、去重排序并移除空条目。
-    pub fn normalize_collapsed_channels(&mut self) {
-        let raw = std::mem::take(&mut self.collapsed_channels);
-        for (server_id, mut ids) in raw {
+    /// 归一化折叠频道映射：过滤空白服务器键、非正数 ID、去重排序并移除空条目；字段发生变化时返回 `true`。
+    pub fn normalize_collapsed_channels(&mut self) -> bool {
+        let original = std::mem::take(&mut self.collapsed_channels);
+        for (server_id, ids) in &original {
             let trimmed = server_id.trim();
             if trimmed.is_empty() {
                 continue;
             }
-            ids.retain(|&id| id > 0);
-            if ids.is_empty() {
+            let filtered: Vec<u64> = ids.iter().copied().filter(|&id| id > 0).collect();
+            if filtered.is_empty() {
                 continue;
             }
             let entry = self
                 .collapsed_channels
                 .entry(trimmed.to_string())
                 .or_default();
-            entry.extend(ids);
+            entry.extend(filtered);
             entry.sort_unstable();
             entry.dedup();
         }
+        self.collapsed_channels != original
     }
 }
 

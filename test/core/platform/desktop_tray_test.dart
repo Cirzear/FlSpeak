@@ -55,6 +55,7 @@ class _FakeDesktopTrayGateway implements DesktopTrayGateway {
   void Function(DesktopTrayAction action)? _onAction;
   void Function(bool available)? _onAvailabilityChanged;
   void Function(bool hidden)? _onTrayHiddenChanged;
+  void Function()? _onEngineUnloadCancelled;
 
   final List<({bool closeToTray, DesktopTrayMenuState menu})> initializeCalls =
       <({bool closeToTray, DesktopTrayMenuState menu})>[];
@@ -72,10 +73,12 @@ class _FakeDesktopTrayGateway implements DesktopTrayGateway {
     void Function(DesktopTrayAction action)? onAction,
     void Function(bool available)? onAvailabilityChanged,
     void Function(bool hidden)? onTrayHiddenChanged,
+    void Function()? onEngineUnloadCancelled,
   }) {
     _onAction = onAction;
     _onAvailabilityChanged = onAvailabilityChanged;
     _onTrayHiddenChanged = onTrayHiddenChanged;
+    _onEngineUnloadCancelled = onEngineUnloadCancelled;
   }
 
   @override
@@ -126,6 +129,7 @@ class _FakeDesktopTrayGateway implements DesktopTrayGateway {
   void emitAvailability(bool available) =>
       _onAvailabilityChanged?.call(available);
   void emitTrayHidden(bool hidden) => _onTrayHiddenChanged?.call(hidden);
+  void emitEngineUnloadCancelled() => _onEngineUnloadCancelled?.call();
 }
 
 class _StubSessionController extends SessionController {
@@ -790,10 +794,12 @@ void main() {
         final receivedActions = <DesktopTrayAction>[];
         final receivedAvail = <bool>[];
         final receivedHidden = <bool>[];
+        var unloadCancelledCalls = 0;
         tray.setHandler(
           onAction: receivedActions.add,
           onAvailabilityChanged: receivedAvail.add,
           onTrayHiddenChanged: receivedHidden.add,
+          onEngineUnloadCancelled: () => unloadCancelledCalls++,
         );
 
         final menu = buildDesktopTrayMenuState(
@@ -839,6 +845,7 @@ void main() {
         await sendInbound('onAction', {'id': 'toggleAway'});
         await sendInbound('onAvailabilityChanged', {'available': false});
         await sendInbound('onTrayHiddenChanged', {'hidden': true});
+        await sendInbound('onEngineUnloadCancelled', null);
 
         expect(
           receivedActions,
@@ -846,6 +853,7 @@ void main() {
         );
         expect(receivedAvail, equals([false]));
         expect(receivedHidden, equals([true]));
+        expect(unloadCancelledCalls, 1);
 
         tray.setHandler();
       },

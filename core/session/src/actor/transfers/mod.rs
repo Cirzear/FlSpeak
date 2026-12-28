@@ -433,7 +433,7 @@ pub(super) struct MediaTransferState {
     avatar_revisions: HashMap<String, u64>,
     avatars_fetched_without_hash: HashSet<String>,
     in_flight_avatars: HashMap<AvatarFetchKey, AvatarWaiters>,
-    avatar_disk: crate::media::AvatarDiskQueue,
+    avatar_disk: Arc<crate::media::AvatarDiskQueue>,
     icon_disk: crate::media::IconDiskQueue,
     channel_image_disk: crate::media::ChannelImageDiskQueue,
     channel_passwords: HashMap<u64, String>,
@@ -447,9 +447,21 @@ pub(super) struct MediaTransferState {
 }
 
 impl MediaTransferState {
+    #[cfg(test)]
     pub(super) fn new(store_path: &std::path::Path, active_server_ids: &[&str]) -> Self {
+        Self::new_with_avatar_disk(
+            store_path,
+            active_server_ids,
+            Arc::new(crate::media::AvatarDiskQueue::new()),
+        )
+    }
+
+    pub(super) fn new_with_avatar_disk(
+        store_path: &std::path::Path,
+        active_server_ids: &[&str],
+        avatar_disk: Arc<crate::media::AvatarDiskQueue>,
+    ) -> Self {
         let icons = crate::media::IconCache::load_server_icons_only(store_path, active_server_ids);
-        let avatar_disk = crate::media::AvatarDiskQueue::new();
         let icon_disk = crate::media::IconDiskQueue::new();
         let channel_image_disk = crate::media::ChannelImageDiskQueue::new();
         let active_ids: Vec<String> = active_server_ids
@@ -628,6 +640,21 @@ impl MediaTransferState {
         if self.avatars_fetched_without_hash.is_empty() {
             self.avatars_fetched_without_hash.shrink_to_fit();
         }
+        if self.in_flight_channel_images.is_empty() {
+            self.in_flight_channel_images.shrink_to_fit();
+        }
+        if self.pending_channel_images.is_empty() {
+            self.pending_channel_images.shrink_to_fit();
+        }
+        if self.channel_passwords.is_empty() {
+            self.channel_passwords.shrink_to_fit();
+        }
+        if self.channel_image_dirs.is_empty() {
+            self.channel_image_dirs.shrink_to_fit();
+        }
+        if self.tcp_transfer_ids.is_empty() {
+            self.tcp_transfer_ids.shrink_to_fit();
+        }
     }
 
     pub(super) fn can_start_next_image(&self, now: tokio::time::Instant) -> bool {
@@ -744,6 +771,10 @@ impl MediaTransferState {
 
     pub(super) fn list_server_icons(&self) -> Vec<crate::ServerIconView> {
         self.icons.list_server_icons()
+    }
+
+    pub(super) fn list_server_icon_arcs(&self) -> Vec<(String, Arc<[u8]>)> {
+        self.icons.list_server_icon_arcs()
     }
 
     pub(super) fn load_self_avatar_snapshot(

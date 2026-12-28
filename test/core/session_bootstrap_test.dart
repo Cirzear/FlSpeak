@@ -86,6 +86,7 @@ class _FakeTrayGateway implements DesktopTrayGateway {
     void Function(DesktopTrayAction action)? onAction,
     void Function(bool available)? onAvailabilityChanged,
     void Function(bool hidden)? onTrayHiddenChanged,
+    void Function()? onEngineUnloadCancelled,
   }) {}
 
   @override

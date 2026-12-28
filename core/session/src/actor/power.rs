@@ -222,6 +222,9 @@ impl Actor {
             return;
         }
         self.power.set_mode(mode);
+        self.hydration.update(|snap| {
+            snap.power_mode = mode;
+        });
         let meters_active = mode == PowerMode::Foreground;
         self.voice.set_meter_active(meters_active);
         self.levels.set_active(meters_active);
@@ -237,6 +240,16 @@ impl Actor {
             self.media.shrink_idle_on_deep_sleep();
             self.power.shrink_idle_on_deep_sleep();
             self.dm_typing.shrink_idle();
+            self.sound_cue_store.clear_decoded_cache();
+            self.recent_messages.shrink_to_fit();
+            if self.last_member_audio_map.is_empty() {
+                self.last_member_audio_map.shrink_to_fit();
+            }
+            if self.channel_peers_snapshot.is_empty() {
+                self.channel_peers_snapshot.shrink_to_fit();
+            }
+            self.hydration.shrink_on_deep_sleep();
+            crate::media::shrink_remote_images_on_deep_sleep();
         }
 
         if mode == PowerMode::Foreground {
@@ -319,6 +332,15 @@ impl Actor {
         self.power.set_latest_talkers(client_ids.clone());
         if !self.power.is_sleeping() {
             self.emit(SessionEvent::Speaking { client_ids });
+        } else {
+            let speaking = if matches!(self.state, SessionState::Connected { .. }) {
+                client_ids
+            } else {
+                Vec::new()
+            };
+            self.hydration.update(|snap| {
+                snap.speaking = speaking;
+            });
         }
     }
 
@@ -326,6 +348,11 @@ impl Actor {
         self.power.set_latest_self_speaking(speaking);
         if !self.power.is_sleeping() {
             self.emit(SessionEvent::SelfSpeaking { speaking });
+        } else {
+            let effective = speaking && self.voice_gate_open();
+            self.hydration.update(|snap| {
+                snap.self_speaking = effective;
+            });
         }
     }
 
@@ -341,6 +368,7 @@ impl Actor {
             self.emit(SessionEvent::Snapshot { channels, clients });
         } else {
             self.power.mark_directory_dirty();
+            self.sync_hydration_directory();
         }
     }
 
@@ -350,6 +378,7 @@ impl Actor {
             self.emit(SessionEvent::Channels { channels });
         } else {
             self.power.mark_directory_dirty();
+            self.sync_hydration_directory();
         }
     }
 
@@ -367,6 +396,15 @@ impl Actor {
     pub(super) fn emit_typing(&mut self, peers: Vec<crate::TypingPeerView>) {
         if !self.power.is_sleeping() {
             self.emit(SessionEvent::Typing { peers });
+        } else {
+            let peers = if matches!(self.state, SessionState::Connected { .. }) {
+                peers
+            } else {
+                Vec::new()
+            };
+            self.hydration.update(|snap| {
+                snap.typing_peers = peers;
+            });
         }
     }
 
@@ -375,6 +413,7 @@ impl Actor {
             self.emit(event);
         } else {
             self.power.mark_directory_dirty();
+            self.sync_hydration_directory();
         }
     }
 
@@ -391,6 +430,11 @@ impl Actor {
             self.emit(SessionEvent::Network(telemetry));
         } else {
             self.power.mark_network_dirty();
+            let telemetry =
+                matches!(self.state, SessionState::Connected { .. }).then_some(telemetry);
+            self.hydration.update(|snap| {
+                snap.network = telemetry;
+            });
         }
     }
 
