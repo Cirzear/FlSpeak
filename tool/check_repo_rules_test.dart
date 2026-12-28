@@ -599,6 +599,85 @@ core/session/src/lib.rs:99
       expect(tagViolations.single.rule, 'readme-download-version-sync');
     });
 
+    test('checkTsclientDepAlignment flags alignable direct mismatches and ignores transitive-forced versions', () {
+      final tmp = Directory.systemTemp.createTempSync('flspeak_ts_dep_test_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+
+      void write(String rel, String content) {
+        final f = File(p.join(tmp.path, rel));
+        f.parent.createSync(recursive: true);
+        f.writeAsStringSync(content);
+      }
+
+      write(
+        'Cargo.toml',
+        '[workspace]\nmembers = ["core/session"]\n[workspace.package]\nversion = "0.2.0"\nedition = "2024"\n',
+      );
+      write(
+        'core/session/Cargo.toml',
+        '[package]\nname = "session"\nversion.workspace = true\n',
+      );
+      write('Cargo.lock', '''
+[[package]]
+name = "session"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.0",
+ "rand 0.10.0",
+ "serde",
+]
+
+[[package]]
+name = "tsclient-rs"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "base64 0.22.0",
+ "rand 0.8.0",
+ "serde",
+]
+
+[[package]]
+name = "hickory-resolver"
+version = "0.26.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "rand 0.10.0",
+]
+
+[[package]]
+name = "base64"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "base64"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "rand"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "rand"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "serde"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+''');
+
+      final violations = checkTsclientDepAlignment(tmp);
+      expect(violations, hasLength(1));
+      expect(violations.single.rule, 'rust-tsclient-dep-align');
+      expect(violations.single.detail, contains('base64 0.23.0'));
+      expect(violations.single.detail, contains('0.22.0'));
+    });
+
     test('handles multi-backtick inline markdown code spans without false link errors', () {
       final tmp = Directory.systemTemp.createTempSync('flspeak_md_test_');
       addTearDown(() => tmp.deleteSync(recursive: true));

@@ -186,7 +186,177 @@ List<RuleViolation> checkRustBoundaries(Directory root) {
     }
   }
 
+  violations.addAll(checkTsclientDepAlignment(root));
+
   return violations;
+}
+
+/// Checks Cargo.lock for direct dependencies shared between workspace crates
+/// and `tsclient-rs` that resolved to different versions when no third-party
+/// crate forces the workspace version (unavoidable transitive duplicates pass).
+List<RuleViolation> checkTsclientDepAlignment(Directory root) {
+  final lockFile = File(p.join(root.path, 'Cargo.lock'));
+  if (!lockFile.existsSync()) return const [];
+
+  final packages = _parseCargoLockPackages(lockFile.readAsStringSync());
+  final tsPackages = packages.where((pkg) => pkg.name == 'tsclient-rs');
+  if (tsPackages.isEmpty) return const [];
+
+  final rootCargo = File(p.join(root.path, 'Cargo.toml'));
+  final workspaceCrates = rootCargo.existsSync()
+      ? _collectWorkspaceCrateNames(root.path, rootCargo.readAsStringSync())
+      : const <String>{};
+
+  final versionsByName = <String, Set<String>>{};
+  for (final pkg in packages) {
+    versionsByName.putIfAbsent(pkg.name, () => <String>{}).add(pkg.version);
+  }
+
+  (String, String)? resolveDep(String raw) {
+    final parts = raw.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return null;
+    final name = parts.first;
+    if (parts.length >= 2 && !parts[1].startsWith('(')) {
+      return (name, parts[1]);
+    }
+    final versions = versionsByName[name];
+    if (versions != null && versions.length == 1) {
+      return (name, versions.single);
+    }
+    return null;
+  }
+
+  final tsDirectDeps = <String, Set<String>>{};
+  for (final pkg in tsPackages) {
+    for (final raw in pkg.dependencies) {
+      final resolved = resolveDep(raw);
+      if (resolved == null) continue;
+      tsDirectDeps.putIfAbsent(resolved.$1, () => <String>{}).add(resolved.$2);
+    }
+  }
+
+  bool isWorkspaceMember(_LockPackage pkg) =>
+      !pkg.hasSource &&
+      pkg.name != 'tsclient-rs' &&
+      (workspaceCrates.isEmpty || workspaceCrates.contains(pkg.name));
+
+  final forcedByThirdParty = <String>{};
+  for (final pkg in packages) {
+    if (pkg.name == 'tsclient-rs' || isWorkspaceMember(pkg)) continue;
+    for (final raw in pkg.dependencies) {
+      final resolved = resolveDep(raw);
+      if (resolved == null) continue;
+      forcedByThirdParty.add('${resolved.$1}@${resolved.$2}');
+    }
+  }
+
+  final violations = <RuleViolation>[];
+  for (final pkg in packages) {
+    if (!isWorkspaceMember(pkg)) continue;
+    for (final raw in pkg.dependencies) {
+      final resolved = resolveDep(raw);
+      if (resolved == null) continue;
+      final depName = resolved.$1;
+      final memberVersion = resolved.$2;
+      final tsVersions = tsDirectDeps[depName];
+      if (tsVersions == null || tsVersions.contains(memberVersion)) continue;
+      if (forcedByThirdParty.contains('$depName@$memberVersion')) continue;
+      final expected = (tsVersions.toList()..sort()).join(', ');
+      violations.add(
+        RuleViolation(
+          'Cargo.lock',
+          pkg.line,
+          'rust-tsclient-dep-align',
+          'workspace crate "${pkg.name}" depends on "$depName $memberVersion" while tsclient-rs uses "$expected" and no third-party crate requires "$depName $memberVersion"',
+        ),
+      );
+    }
+  }
+
+  return violations;
+}
+
+class _LockPackage {
+  const _LockPackage({
+    required this.name,
+    required this.version,
+    required this.hasSource,
+    required this.dependencies,
+    required this.line,
+  });
+
+  final String name;
+  final String version;
+  final bool hasSource;
+  final List<String> dependencies;
+  final int line;
+}
+
+List<_LockPackage> _parseCargoLockPackages(String lockContent) {
+  final packages = <_LockPackage>[];
+  final lines = lockContent.split('\n');
+  var i = 0;
+  while (i < lines.length) {
+    if (lines[i].trim() != '[[package]]') {
+      i++;
+      continue;
+    }
+    var end = i + 1;
+    while (end < lines.length && !lines[end].trim().startsWith('[')) {
+      end++;
+    }
+    String? name;
+    String? version;
+    var hasSource = false;
+    final deps = <String>[];
+    var inDeps = false;
+    final quoted = RegExp(r'"([^"]+)"');
+    for (var j = i + 1; j < end; j++) {
+      final trimmed = lines[j].trim();
+      if (inDeps) {
+        final closeIdx = trimmed.indexOf(']');
+        final slice = closeIdx >= 0 ? trimmed.substring(0, closeIdx) : trimmed;
+        for (final match in quoted.allMatches(slice)) {
+          deps.add(match.group(1)!);
+        }
+        if (closeIdx >= 0) inDeps = false;
+        continue;
+      }
+      final nameMatch = RegExp(r'^name\s*=\s*"([^"]+)"$').firstMatch(trimmed);
+      if (nameMatch != null) {
+        name = nameMatch.group(1);
+      } else if (trimmed.startsWith('source') && trimmed.contains('=')) {
+        hasSource = true;
+      } else if (RegExp(r'^dependencies\s*=\s*\[').hasMatch(trimmed)) {
+        final rest = trimmed.substring(trimmed.indexOf('[') + 1);
+        final closeIdx = rest.indexOf(']');
+        final slice = closeIdx >= 0 ? rest.substring(0, closeIdx) : rest;
+        for (final match in quoted.allMatches(slice)) {
+          deps.add(match.group(1)!);
+        }
+        inDeps = closeIdx < 0;
+      } else {
+        final verMatch = RegExp(r'^version\s*=\s*"([^"]+)"$')
+            .firstMatch(trimmed);
+        if (verMatch != null) {
+          version = verMatch.group(1);
+        }
+      }
+    }
+    if (name != null && version != null) {
+      packages.add(
+        _LockPackage(
+          name: name,
+          version: version,
+          hasSource: hasSource,
+          dependencies: deps,
+          line: i + 1,
+        ),
+      );
+    }
+    i = end;
+  }
+  return packages;
 }
 
 List<RuleViolation> scanRustFfiFile(String rawRel, String source) {
