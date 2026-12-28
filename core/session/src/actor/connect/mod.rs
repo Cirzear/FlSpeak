@@ -124,8 +124,50 @@ pub(super) enum ReconnectPlan {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum IdentityUpgradeFinish {
     StaleGeneration,
+    Cancelled,
     Succeeded,
-    Failed,
+    Failed { retry: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum IdentityUpgradeStart {
+    Started,
+    AlreadyMaxLevel,
+    FailedToStart,
+}
+
+pub(super) fn should_retry_connect_error(err: &tsclient_rs::Error) -> bool {
+    !err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid)
+        && !err.is_server_error_code(tsclient_rs::ErrorCode::ServerModalQuit)
+        && !err.is_server_error_code(tsclient_rs::ErrorCode::ClientCouldNotValidateIdentity)
+        && tsclient_rs::default_client_should_retry(err)
+}
+
+/// 剥离踢出/封禁理由原文的日志格式化器，仅保留结构化元信息以遵守敏感信息日志红线。
+pub(in crate::actor) fn format_removed_for_log(
+    reason_id: i32,
+    reason_msg: &str,
+    ban_duration_ms: Option<u64>,
+) -> String {
+    let reason_len = reason_msg.len();
+    match ban_duration_ms {
+        Some(ms) => format!(
+            "removed by server (reason_id={reason_id}, reason_len={reason_len}, ban_duration_ms={ms})"
+        ),
+        None => format!("removed by server (reason_id={reason_id}, reason_len={reason_len})"),
+    }
+}
+
+/// 协议错误写入日志前的安全格式化器，避免 `RemovedError::Display` 携带 `reason_msg` 原文。
+pub(in crate::actor) fn format_protocol_error_for_log(err: &tsclient_rs::Error) -> String {
+    match err {
+        tsclient_rs::Error::Removed(removed) => format_removed_for_log(
+            removed.reason_id,
+            &removed.reason_msg,
+            removed.ban_duration_ms,
+        ),
+        other => other.to_string(),
+    }
 }
 
 /// 断线自动重连与握手超时触发的身份安全等级升级状态。
@@ -140,7 +182,11 @@ pub(super) struct ReconnectState {
     consecutive_timeouts: u32,
     identity_upgrade: Option<Arc<AbortSignal>>,
     identity_upgrading: bool,
+    identity_upgrade_cancelled: bool,
+    retry_on_upgrade_failure: bool,
     identity_upgrade_target: Option<i32>,
+    #[cfg(test)]
+    pub(super) identity_max_level_override: Option<i32>,
 }
 
 impl Default for ReconnectState {
@@ -156,7 +202,11 @@ impl Default for ReconnectState {
             consecutive_timeouts: 0,
             identity_upgrade: None,
             identity_upgrading: false,
+            identity_upgrade_cancelled: false,
+            retry_on_upgrade_failure: false,
             identity_upgrade_target: None,
+            #[cfg(test)]
+            identity_max_level_override: None,
         }
     }
 }
@@ -170,6 +220,8 @@ impl ReconnectState {
             signal.abort();
         }
         self.identity_upgrading = false;
+        self.identity_upgrade_cancelled = false;
+        self.retry_on_upgrade_failure = false;
         self.identity_upgrade_target = None;
         self.upgrade_retry_target = None;
         self.auto_reconnect = true;
@@ -190,7 +242,7 @@ impl ReconnectState {
     }
 
     pub(super) fn retry_target_for_generation(&self, generation: u64) -> Option<ConnectTarget> {
-        (self.generation == generation)
+        (self.generation == generation && self.auto_reconnect && !self.identity_upgrading)
             .then(|| self.last_target.clone())
             .flatten()
     }
@@ -220,8 +272,7 @@ impl ReconnectState {
 
     pub(super) fn on_connect_failed(&mut self, err: &tsclient_rs::Error) -> bool {
         self.consecutive_timeouts = 0;
-        let retry = !err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid)
-            && tsclient_rs::default_client_should_retry(err);
+        let retry = should_retry_connect_error(err);
         if !retry {
             self.auto_reconnect = false;
         }
@@ -246,6 +297,8 @@ impl ReconnectState {
             signal.abort();
         }
         self.identity_upgrading = false;
+        self.identity_upgrade_cancelled = false;
+        self.retry_on_upgrade_failure = false;
         self.identity_upgrade_target = None;
         self.reconnect_attempt = 0;
         self.consecutive_timeouts = 0;
@@ -305,10 +358,14 @@ impl ReconnectState {
         &mut self,
         to: i32,
         retry_target: Option<ConnectTarget>,
+        retry_on_failure: bool,
     ) -> (Arc<AbortSignal>, u64) {
+        self.generation = self.generation.wrapping_add(1);
         let signal = Arc::new(AbortSignal::new());
         self.identity_upgrade = Some(Arc::clone(&signal));
         self.identity_upgrading = true;
+        self.identity_upgrade_cancelled = false;
+        self.retry_on_upgrade_failure = retry_on_failure;
         self.identity_upgrade_target = Some(to);
         self.upgrade_retry_target = retry_target;
         (signal, self.generation)
@@ -316,6 +373,8 @@ impl ReconnectState {
 
     pub(super) fn abort_identity_upgrade_start(&mut self) {
         self.identity_upgrading = false;
+        self.identity_upgrade_cancelled = false;
+        self.retry_on_upgrade_failure = false;
         self.identity_upgrade_target = None;
         self.upgrade_retry_target = None;
         self.identity_upgrade = None;
@@ -328,6 +387,10 @@ impl ReconnectState {
             to = ?self.identity_upgrade_target,
             "identity upgrade cancel requested"
         );
+        if self.identity_upgrading {
+            self.identity_upgrade_cancelled = true;
+        }
+        self.retry_on_upgrade_failure = false;
         self.identity_upgrade_target = None;
         self.upgrade_retry_target = None;
         if let Some(signal) = self.identity_upgrade.as_ref() {
@@ -341,6 +404,8 @@ impl ReconnectState {
         succeeded: bool,
     ) -> IdentityUpgradeFinish {
         let retry_target = self.upgrade_retry_target.take();
+        let was_cancelled = std::mem::take(&mut self.identity_upgrade_cancelled);
+        let retry_on_failure = std::mem::take(&mut self.retry_on_upgrade_failure);
         self.identity_upgrading = false;
         self.identity_upgrade_target = None;
         self.identity_upgrade = None;
@@ -354,6 +419,9 @@ impl ReconnectState {
             );
             return IdentityUpgradeFinish::StaleGeneration;
         }
+        if was_cancelled {
+            return IdentityUpgradeFinish::Cancelled;
+        }
         if succeeded {
             self.consecutive_timeouts = 0;
             self.reconnect_attempt = 0;
@@ -362,7 +430,9 @@ impl ReconnectState {
             }
             IdentityUpgradeFinish::Succeeded
         } else {
-            IdentityUpgradeFinish::Failed
+            IdentityUpgradeFinish::Failed {
+                retry: retry_on_failure,
+            }
         }
     }
 
@@ -383,7 +453,25 @@ impl ReconnectState {
     }
 }
 
+pub(super) struct ConnectAttemptContext<'a> {
+    pub(super) id: &'a str,
+    pub(super) nickname: &'a str,
+    pub(super) options: &'a crate::ConnectAuthOptions,
+    pub(super) effective_profile: &'a ServerProfile,
+    pub(super) reconnecting: bool,
+    pub(super) remote_host: Option<String>,
+}
+
 impl Actor {
+    pub(super) fn abandon_reconnect_to_disconnected(&mut self) {
+        self.reconnect.reset_on_disconnect();
+        self.active_server_id = None;
+        self.clear_recent_messages();
+        if !matches!(self.state, SessionState::Disconnected) {
+            self.set_state(SessionState::Disconnected);
+        }
+    }
+
     async fn finish_aborted_connect(
         &mut self,
         id: &str,
@@ -420,7 +508,217 @@ impl Actor {
             reconnecting,
             "connect cancelled"
         );
-        SessionError::Protocol("connect cancelled".into())
+        SessionError::ConnectCancelled
+    }
+
+    pub(super) async fn handle_connect_failure(
+        &mut self,
+        attempt: ConnectAttemptContext<'_>,
+        err: tsclient_rs::Error,
+    ) -> SessionError {
+        let ConnectAttemptContext {
+            id,
+            nickname,
+            options,
+            effective_profile,
+            reconnecting,
+            remote_host,
+        } = attempt;
+        let error_detail = format_protocol_error_for_log(&err);
+        if err.is_server_error_code(tsclient_rs::ErrorCode::ClientCouldNotValidateIdentity) {
+            self.reconnect.on_connect_prepare_failed();
+            self.emit(SessionEvent::Log {
+                level: "warn".into(),
+                message: format!(
+                    "connect failed: target={}:{} remote_host={remote_host:?} reconnecting={reconnecting} should_retry=false error={error_detail}",
+                    effective_profile.host, effective_profile.port
+                ),
+            });
+            if !reconnecting {
+                self.active_server_id = None;
+                self.clear_recent_messages();
+                self.set_state(SessionState::Disconnected);
+            }
+            return match self
+                .start_identity_upgrade(
+                    Some(ConnectTarget::from_auth(id, nickname, options)),
+                    false,
+                )
+                .await
+            {
+                IdentityUpgradeStart::Started => SessionError::IdentityUpgradeStarted,
+                IdentityUpgradeStart::AlreadyMaxLevel => {
+                    self.abandon_reconnect_to_disconnected();
+                    self.emit(SessionEvent::Denied {
+                        message: crate::notices::SESSION_CONNECT_DENIED.into(),
+                    });
+                    SessionError::ConnectRejected
+                }
+                IdentityUpgradeStart::FailedToStart => {
+                    self.abandon_reconnect_to_disconnected();
+                    SessionError::ConnectRejected
+                }
+            };
+        }
+
+        let should_retry = self.reconnect.on_connect_failed(&err);
+        if err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid) {
+            tracing::warn!(
+                target: "session",
+                server_id = %id,
+                code = 3840,
+                reconnecting,
+                "connect aborted: privilege key rejected"
+            );
+        } else if err.is_server_error_code(tsclient_rs::ErrorCode::ServerModalQuit) {
+            tracing::warn!(
+                target: "session",
+                server_id = %id,
+                code = 1036,
+                reconnecting,
+                "connect aborted: server modal quit"
+            );
+        }
+        self.emit(SessionEvent::Log {
+            level: "warn".into(),
+            message: format!(
+                "connect failed: target={}:{} remote_host={remote_host:?} reconnecting={reconnecting} should_retry={should_retry} error={error_detail}",
+                effective_profile.host, effective_profile.port
+            ),
+        });
+        if !should_retry {
+            self.active_server_id = None;
+            self.clear_recent_messages();
+            self.set_state(SessionState::Disconnected);
+            if let tsclient_rs::Error::Removed(ref removed) = err
+                && (removed.reason_id == 5 || removed.reason_id == 6)
+            {
+                let kind = if removed.reason_id == 6 {
+                    crate::KickKind::Ban
+                } else {
+                    crate::KickKind::Server
+                };
+                self.emit(SessionEvent::Kicked {
+                    kind,
+                    invoker_name: removed.invoker_name.clone(),
+                    reason: removed.reason_msg.clone(),
+                    ban_duration_ms: removed.ban_duration_ms,
+                });
+                return SessionError::ConnectRejected;
+            } else if err.is_server_error_code(tsclient_rs::ErrorCode::ConnectFailedBanned) {
+                self.emit(SessionEvent::Kicked {
+                    kind: crate::KickKind::Ban,
+                    invoker_name: String::new(),
+                    reason: String::new(),
+                    ban_duration_ms: None,
+                });
+                return SessionError::ConnectRejected;
+            } else if err.is_server_error_code(tsclient_rs::ErrorCode::ServerModalQuit) {
+                self.reconnect.reset_on_disconnect();
+                self.emit(SessionEvent::Denied {
+                    message: crate::notices::SESSION_CONNECT_DENIED.into(),
+                });
+                return SessionError::ConnectRejected;
+            } else if reconnecting
+                && err.is_server_error_code(tsclient_rs::ErrorCode::ServerInvalidPassword)
+            {
+                tracing::warn!(
+                    target: "session",
+                    server_id = %id,
+                    code = 1028,
+                    "reconnect abandoned: server password rejected"
+                );
+                self.reconnect.reset_on_disconnect();
+                self.emit(SessionEvent::ConnectPasswordRequired {
+                    server_id: id.to_string(),
+                    kind: crate::ConnectPasswordKind::Server,
+                });
+            } else if reconnecting
+                && err.is_server_error_code(tsclient_rs::ErrorCode::ChannelInvalidPassword)
+            {
+                tracing::warn!(
+                    target: "session",
+                    server_id = %id,
+                    code = 781,
+                    "reconnect abandoned: default channel password rejected"
+                );
+                self.reconnect.reset_on_disconnect();
+                self.emit(SessionEvent::ConnectPasswordRequired {
+                    server_id: id.to_string(),
+                    kind: crate::ConnectPasswordKind::DefaultChannel,
+                });
+            } else if reconnecting {
+                self.emit(SessionEvent::Denied {
+                    message: crate::notices::SESSION_CONNECT_DENIED.into(),
+                });
+            }
+        } else if !reconnecting {
+            self.active_server_id = None;
+            self.clear_recent_messages();
+            self.set_state(SessionState::Disconnected);
+        } else {
+            self.emit(SessionEvent::Failed {
+                message: crate::notices::SESSION_CONNECT_FAILED.into(),
+            });
+            self.schedule_reconnect();
+        }
+        protocol_error(err)
+    }
+
+    pub(super) async fn handle_connect_timeout(
+        &mut self,
+        attempt: ConnectAttemptContext<'_>,
+    ) -> SessionError {
+        let ConnectAttemptContext {
+            id,
+            nickname,
+            options,
+            effective_profile,
+            reconnecting,
+            remote_host,
+        } = attempt;
+        let should_upgrade_identity = self.reconnect.on_connect_timeout(id);
+        self.emit(SessionEvent::Log {
+            level: "warn".into(),
+            message: format!(
+                "connect timed out ({}s): target={}:{} remote_host={remote_host:?} reconnecting={reconnecting}",
+                CONNECT_TIMEOUT.as_secs(),
+                effective_profile.host,
+                effective_profile.port,
+            ),
+        });
+        if !reconnecting {
+            self.active_server_id = None;
+            self.clear_recent_messages();
+            self.set_state(SessionState::Disconnected);
+        }
+        if should_upgrade_identity {
+            return match self
+                .start_identity_upgrade(
+                    Some(ConnectTarget::from_auth(id, nickname, options)),
+                    reconnecting,
+                )
+                .await
+            {
+                IdentityUpgradeStart::Started => SessionError::IdentityUpgradeStarted,
+                IdentityUpgradeStart::FailedToStart => SessionError::ConnectRejected,
+                IdentityUpgradeStart::AlreadyMaxLevel => {
+                    if reconnecting {
+                        self.emit(SessionEvent::Failed {
+                            message: crate::notices::SESSION_CONNECT_TIMEOUT.into(),
+                        });
+                    }
+                    SessionError::Timeout
+                }
+            };
+        }
+        if reconnecting {
+            self.emit(SessionEvent::Failed {
+                message: crate::notices::SESSION_CONNECT_TIMEOUT.into(),
+            });
+            self.schedule_reconnect();
+        }
+        SessionError::Timeout
     }
 
     pub(super) async fn connect(
@@ -432,6 +730,14 @@ impl Actor {
         abort_generation: u64,
     ) -> Result<(), SessionError> {
         if self.client.is_some() {
+            tracing::warn!(
+                target: "session",
+                server_id = %id,
+                active_server_id = ?self.active_server_id,
+                reconnecting,
+                code = "already_connected",
+                "connect rejected: already connected"
+            );
             return Err(SessionError::Protocol("already connected".into()));
         }
 
@@ -451,10 +757,10 @@ impl Actor {
                     ),
                 });
                 if reconnecting {
+                    self.abandon_reconnect_to_disconnected();
                     self.emit(SessionEvent::Denied {
                         message: crate::notices::SESSION_CONNECT_DENIED.into(),
                     });
-                    self.schedule_reconnect();
                 }
                 return Err(err.into());
             }
@@ -473,6 +779,12 @@ impl Actor {
                     error = %err,
                     "connect aborted: failed to load identity"
                 );
+                if reconnecting {
+                    self.abandon_reconnect_to_disconnected();
+                    self.emit(SessionEvent::Failed {
+                        message: crate::notices::SESSION_IDENTITY_READ_FAILED.into(),
+                    });
+                }
                 return Err(SessionError::Protocol(err));
             }
         };
@@ -500,6 +812,7 @@ impl Actor {
                 });
                 if reconnecting {
                     if matches!(err, ConnectError::Address(_)) {
+                        self.abandon_reconnect_to_disconnected();
                         self.emit(SessionEvent::Denied {
                             message: crate::notices::SESSION_CONNECT_DENIED.into(),
                         });
@@ -507,8 +820,8 @@ impl Actor {
                         self.emit(SessionEvent::Failed {
                             message: crate::notices::SESSION_CONNECT_FAILED.into(),
                         });
+                        self.schedule_reconnect();
                     }
-                    self.schedule_reconnect();
                 }
                 return Err(err.into());
             }
@@ -717,6 +1030,7 @@ impl Actor {
                 Ok(())
             }
             Ok(Err(err)) => {
+                let remote_host = client.remote_host();
                 self.invalidate_handlers();
                 match tokio::time::timeout(DISCONNECT_TIMEOUT, client.disconnect()).await {
                     Ok(Ok(())) => {}
@@ -737,95 +1051,22 @@ impl Actor {
                         );
                     }
                 }
-                let should_retry = self.reconnect.on_connect_failed(&err);
-                if err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid) {
-                    tracing::warn!(
-                        target: "session",
-                        server_id = %id,
-                        code = 3840,
-                        reconnecting,
-                        "connect aborted: privilege key rejected"
-                    );
-                }
-                self.emit(SessionEvent::Log {
-                    level: "warn".into(),
-                    message: format!(
-                        "connect failed: target={}:{} remote_host={:?} reconnecting={reconnecting} should_retry={should_retry} error={err}",
-                        effective_profile.host, effective_profile.port, client.remote_host()
-                    ),
-                });
-                if !should_retry {
-                    self.active_server_id = None;
-                    self.clear_recent_messages();
-                    self.set_state(SessionState::Disconnected);
-                    if let tsclient_rs::Error::Removed(ref removed) = err
-                        && (removed.reason_id == 5 || removed.reason_id == 6)
-                    {
-                        let kind = if removed.reason_id == 6 {
-                            crate::KickKind::Ban
-                        } else {
-                            crate::KickKind::Server
-                        };
-                        self.emit(SessionEvent::Kicked {
-                            kind,
-                            invoker_name: removed.invoker_name.clone(),
-                            reason: removed.reason_msg.clone(),
-                            ban_duration_ms: removed.ban_duration_ms,
-                        });
-                    } else if err.is_server_error_code(tsclient_rs::ErrorCode::ConnectFailedBanned)
-                    {
-                        self.emit(SessionEvent::Kicked {
-                            kind: crate::KickKind::Ban,
-                            invoker_name: String::new(),
-                            reason: String::new(),
-                            ban_duration_ms: None,
-                        });
-                    } else if reconnecting
-                        && err.is_server_error_code(tsclient_rs::ErrorCode::ServerInvalidPassword)
-                    {
-                        tracing::warn!(
-                            target: "session",
-                            server_id = %id,
-                            code = 1028,
-                            "reconnect abandoned: server password rejected"
-                        );
-                        self.reconnect.reset_on_disconnect();
-                        self.emit(SessionEvent::ConnectPasswordRequired {
-                            server_id: id.to_string(),
-                            kind: crate::ConnectPasswordKind::Server,
-                        });
-                    } else if reconnecting
-                        && err.is_server_error_code(tsclient_rs::ErrorCode::ChannelInvalidPassword)
-                    {
-                        tracing::warn!(
-                            target: "session",
-                            server_id = %id,
-                            code = 781,
-                            "reconnect abandoned: default channel password rejected"
-                        );
-                        self.reconnect.reset_on_disconnect();
-                        self.emit(SessionEvent::ConnectPasswordRequired {
-                            server_id: id.to_string(),
-                            kind: crate::ConnectPasswordKind::DefaultChannel,
-                        });
-                    } else if reconnecting {
-                        self.emit(SessionEvent::Denied {
-                            message: crate::notices::SESSION_CONNECT_DENIED.into(),
-                        });
-                    }
-                } else if !reconnecting {
-                    self.active_server_id = None;
-                    self.clear_recent_messages();
-                    self.set_state(SessionState::Disconnected);
-                } else {
-                    self.emit(SessionEvent::Failed {
-                        message: crate::notices::SESSION_CONNECT_FAILED.into(),
-                    });
-                    self.schedule_reconnect();
-                }
-                Err(protocol_error(err))
+                Err(self
+                    .handle_connect_failure(
+                        ConnectAttemptContext {
+                            id,
+                            nickname,
+                            options: &options,
+                            effective_profile: &effective_profile,
+                            reconnecting,
+                            remote_host,
+                        },
+                        err,
+                    )
+                    .await)
             }
             Err(_) => {
+                let remote_host = client.remote_host();
                 self.invalidate_handlers();
                 match tokio::time::timeout(DISCONNECT_TIMEOUT, client.disconnect()).await {
                     Ok(Ok(())) => {}
@@ -846,35 +1087,16 @@ impl Actor {
                         );
                     }
                 }
-                let should_upgrade_identity = self.reconnect.on_connect_timeout(id);
-                self.emit(SessionEvent::Log {
-                    level: "warn".into(),
-                    message: format!(
-                        "connect timed out ({}s): target={}:{} remote_host={:?} reconnecting={reconnecting}",
-                        CONNECT_TIMEOUT.as_secs(),
-                        effective_profile.host,
-                        effective_profile.port,
-                        client.remote_host()
-                    ),
-                });
-                if !reconnecting {
-                    self.active_server_id = None;
-                    self.clear_recent_messages();
-                    self.set_state(SessionState::Disconnected);
-                } else {
-                    self.emit(SessionEvent::Failed {
-                        message: crate::notices::SESSION_CONNECT_TIMEOUT.into(),
-                    });
-                }
-                if should_upgrade_identity {
-                    self.start_identity_upgrade(Some(ConnectTarget::from_auth(
-                        id, nickname, &options,
-                    )))
-                    .await;
-                } else if reconnecting {
-                    self.schedule_reconnect();
-                }
-                Err(SessionError::Timeout)
+                Err(self
+                    .handle_connect_timeout(ConnectAttemptContext {
+                        id,
+                        nickname,
+                        options: &options,
+                        effective_profile: &effective_profile,
+                        reconnecting,
+                        remote_host,
+                    })
+                    .await)
             }
         }
     }
@@ -995,9 +1217,13 @@ impl Actor {
         });
     }
 
-    pub(super) async fn start_identity_upgrade(&mut self, retry_target: Option<ConnectTarget>) {
+    pub(super) async fn start_identity_upgrade(
+        &mut self,
+        retry_target: Option<ConnectTarget>,
+        allow_reconnect_without_upgrade: bool,
+    ) -> IdentityUpgradeStart {
         if self.reconnect.is_identity_upgrading() {
-            return;
+            return IdentityUpgradeStart::Started;
         }
         let path = identity_path(&self.store_path);
         let identity = match store::load_identity(&path).await {
@@ -1007,22 +1233,37 @@ impl Actor {
                 self.emit(SessionEvent::Failed {
                     message: crate::notices::SESSION_IDENTITY_READ_FAILED.into(),
                 });
-                self.schedule_reconnect();
-                return;
+                if matches!(self.state, SessionState::Reconnecting { .. }) {
+                    self.abandon_reconnect_to_disconnected();
+                }
+                return IdentityUpgradeStart::FailedToStart;
             }
         };
         let from = identity.security_level();
-        if from >= IDENTITY_MAX_LEVEL {
+        #[cfg(test)]
+        let max_level = self
+            .reconnect
+            .identity_max_level_override
+            .unwrap_or(IDENTITY_MAX_LEVEL);
+        #[cfg(not(test))]
+        let max_level = IDENTITY_MAX_LEVEL;
+        if from >= max_level {
             tracing::info!(
                 target: "session",
                 level = from,
                 "identity already at maximum security level; skipping upgrade"
             );
-            self.schedule_reconnect();
-            return;
+            if allow_reconnect_without_upgrade {
+                self.schedule_reconnect();
+            }
+            return IdentityUpgradeStart::AlreadyMaxLevel;
         }
-        let to = (from + IDENTITY_STEP).min(IDENTITY_MAX_LEVEL);
-        let (signal, generation) = self.reconnect.begin_identity_upgrade(to, retry_target);
+        let to = (from + IDENTITY_STEP).min(max_level);
+        let (signal, generation) = self.reconnect.begin_identity_upgrade(
+            to,
+            retry_target,
+            allow_reconnect_without_upgrade,
+        );
         tracing::info!(
             target: "session",
             from,
@@ -1079,8 +1320,14 @@ impl Actor {
             self.emit(SessionEvent::Failed {
                 message: crate::notices::SESSION_IDENTITY_THREAD_FAILED.into(),
             });
-            self.schedule_reconnect();
+            if allow_reconnect_without_upgrade {
+                self.schedule_reconnect();
+            } else if matches!(self.state, SessionState::Reconnecting { .. }) {
+                self.abandon_reconnect_to_disconnected();
+            }
+            return IdentityUpgradeStart::FailedToStart;
         }
+        IdentityUpgradeStart::Started
     }
 
     pub(super) fn schedule_reconnect(&mut self) {

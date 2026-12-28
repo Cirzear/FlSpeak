@@ -1102,6 +1102,20 @@ sealed class CoreError with _$CoreError implements FrbException {
   const factory CoreError.connection({required String message}) =
       CoreError_Connection;
 
+  /// 建连或协议操作超时。
+  const factory CoreError.timeout({required String message}) =
+      CoreError_Timeout;
+
+  /// 建连已被主动取消。
+  const factory CoreError.connectCancelled() = CoreError_ConnectCancelled;
+
+  /// 连接被服务器明确拒绝（详细原因已通过独立会话事件推送）。
+  const factory CoreError.connectRejected() = CoreError_ConnectRejected;
+
+  /// 已转入身份安全等级提升流程，由升级进度事件与横幅接管提示。
+  const factory CoreError.identityUpgradeStarted() =
+      CoreError_IdentityUpgradeStarted;
+
   /// 服务器要求密码或密码错误（TS 错误码 `1028`）。
   const factory CoreError.serverPasswordRequired({required String message}) =
       CoreError_ServerPasswordRequired;

@@ -28,6 +28,10 @@ String _describeImageHostError(
   CoreError_InvalidAddress() => l10n.imageHostErrorInvalid,
   CoreError_BlockedAddress() => l10n.imageHostErrorBlocked,
   CoreError_Connection() => l10n.imageHostErrorConnection,
+  CoreError_Timeout() => l10n.noticeConnectTimeout,
+  CoreError_ConnectCancelled() ||
+  CoreError_ConnectRejected() ||
+  CoreError_IdentityUpgradeStarted() => l10n.imageHostErrorConnection,
   CoreError_ServerPasswordRequired() => l10n.serverPasswordWrong,
   CoreError_ChannelPasswordRequired() => l10n.channelPasswordWrong,
   CoreError_PrivilegeKeyInvalid() => l10n.privilegeKeyInvalid,

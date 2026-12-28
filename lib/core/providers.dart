@@ -368,6 +368,11 @@ abstract class _SessionControllerBase extends Notifier<SessionView> {
               error is CoreError_ServerPasswordRequired)) {
         rethrow;
       }
+      if (error is CoreError_ConnectCancelled ||
+          error is CoreError_ConnectRejected ||
+          error is CoreError_IdentityUpgradeStarted) {
+        return false;
+      }
       if (ref.mounted) {
         if (recordFailure) {
           _notifyFailure(

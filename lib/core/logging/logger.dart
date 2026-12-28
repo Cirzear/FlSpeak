@@ -148,7 +148,7 @@ Future<void> syncLogLevel(
       await setLogLevel(level: rustLevelId);
     }
   } on Object catch (error) {
-    logError('failed to sync backend log level', error: error);
+    logError('failed to sync backend log level', target: 'app', error: error);
   }
 }
 

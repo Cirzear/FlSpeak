@@ -1484,6 +1484,9 @@ pub(super) fn command_error_code(err: &SessionError) -> String {
         SessionError::PrivilegeKeyInvalid => "3840".into(),
         SessionError::PrivilegeKeyPermissionDenied => "2568".into(),
         SessionError::Timeout => "timeout".into(),
+        SessionError::ConnectCancelled => "cancelled".into(),
+        SessionError::ConnectRejected => "rejected".into(),
+        SessionError::IdentityUpgradeStarted => "identity_upgrade_started".into(),
         SessionError::NotConnected => "not_connected".into(),
         SessionError::Closed => "closed".into(),
         SessionError::Protocol(text) => text

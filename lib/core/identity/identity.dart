@@ -80,7 +80,11 @@ class IdentityAvatarPreviewController extends Notifier<Uint8List?> {
     try {
       bytes = await ref.read(coreSessionProvider).loadSelfAvatarSnapshot();
     } on Object catch (error) {
-      logWarn('failed to load the self avatar snapshot over FFI', error: error);
+      logWarn(
+        'failed to load the self avatar snapshot over FFI',
+        target: 'app',
+        error: error,
+      );
       return;
     }
     if (!ref.mounted || request != _request) {

@@ -56,13 +56,17 @@ extension CoreErrorPatterns on CoreError {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CoreError_InvalidAddress value)?  invalidAddress,TResult Function( CoreError_BlockedAddress value)?  blockedAddress,TResult Function( CoreError_Connection value)?  connection,TResult Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult Function( CoreError_SecretsLocked value)?  secretsLocked,TResult Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult Function( CoreError_FileNotFound value)?  fileNotFound,TResult Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult Function( CoreError_TransferCancelled value)?  transferCancelled,TResult Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult Function( CoreError_Internal value)?  internal,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CoreError_InvalidAddress value)?  invalidAddress,TResult Function( CoreError_BlockedAddress value)?  blockedAddress,TResult Function( CoreError_Connection value)?  connection,TResult Function( CoreError_Timeout value)?  timeout,TResult Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult Function( CoreError_ConnectRejected value)?  connectRejected,TResult Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult Function( CoreError_SecretsLocked value)?  secretsLocked,TResult Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult Function( CoreError_FileNotFound value)?  fileNotFound,TResult Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult Function( CoreError_TransferCancelled value)?  transferCancelled,TResult Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult Function( CoreError_Internal value)?  internal,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that);case CoreError_BlockedAddress() when blockedAddress != null:
 return blockedAddress(_that);case CoreError_Connection() when connection != null:
-return connection(_that);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
+return connection(_that);case CoreError_Timeout() when timeout != null:
+return timeout(_that);case CoreError_ConnectCancelled() when connectCancelled != null:
+return connectCancelled(_that);case CoreError_ConnectRejected() when connectRejected != null:
+return connectRejected(_that);case CoreError_IdentityUpgradeStarted() when identityUpgradeStarted != null:
+return identityUpgradeStarted(_that);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
 return serverPasswordRequired(_that);case CoreError_ChannelPasswordRequired() when channelPasswordRequired != null:
 return channelPasswordRequired(_that);case CoreError_PrivilegeKeyInvalid() when privilegeKeyInvalid != null:
 return privilegeKeyInvalid(_that);case CoreError_PrivilegeKeyPermissionDenied() when privilegeKeyPermissionDenied != null:
@@ -106,13 +110,17 @@ return internal(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CoreError_InvalidAddress value)  invalidAddress,required TResult Function( CoreError_BlockedAddress value)  blockedAddress,required TResult Function( CoreError_Connection value)  connection,required TResult Function( CoreError_ServerPasswordRequired value)  serverPasswordRequired,required TResult Function( CoreError_ChannelPasswordRequired value)  channelPasswordRequired,required TResult Function( CoreError_PrivilegeKeyInvalid value)  privilegeKeyInvalid,required TResult Function( CoreError_PrivilegeKeyPermissionDenied value)  privilegeKeyPermissionDenied,required TResult Function( CoreError_SecretsLocked value)  secretsLocked,required TResult Function( CoreError_AvatarTooLarge value)  avatarTooLarge,required TResult Function( CoreError_AvatarPermissionDenied value)  avatarPermissionDenied,required TResult Function( CoreError_AvatarUnsupportedFormat value)  avatarUnsupportedFormat,required TResult Function( CoreError_AvatarUnavailable value)  avatarUnavailable,required TResult Function( CoreError_ImageTooLarge value)  imageTooLarge,required TResult Function( CoreError_ImageUnsupportedFormat value)  imageUnsupportedFormat,required TResult Function( CoreError_ExternalImageConfirmationRequired value)  externalImageConfirmationRequired,required TResult Function( CoreError_CloudCdkInvalid value)  cloudCdkInvalid,required TResult Function( CoreError_CloudCdkExpired value)  cloudCdkExpired,required TResult Function( CoreError_CloudCdkBlocked value)  cloudCdkBlocked,required TResult Function( CoreError_FileAlreadyExists value)  fileAlreadyExists,required TResult Function( CoreError_FileNotFound value)  fileNotFound,required TResult Function( CoreError_FilePermissionDenied value)  filePermissionDenied,required TResult Function( CoreError_FileQuotaExceeded value)  fileQuotaExceeded,required TResult Function( CoreError_FileInvalidPath value)  fileInvalidPath,required TResult Function( CoreError_OperationUnsupported value)  operationUnsupported,required TResult Function( CoreError_TransferCancelled value)  transferCancelled,required TResult Function( CoreError_SoundCueTooLarge value)  soundCueTooLarge,required TResult Function( CoreError_SoundCueTooLong value)  soundCueTooLong,required TResult Function( CoreError_SoundCueUnsupportedFormat value)  soundCueUnsupportedFormat,required TResult Function( CoreError_Internal value)  internal,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CoreError_InvalidAddress value)  invalidAddress,required TResult Function( CoreError_BlockedAddress value)  blockedAddress,required TResult Function( CoreError_Connection value)  connection,required TResult Function( CoreError_Timeout value)  timeout,required TResult Function( CoreError_ConnectCancelled value)  connectCancelled,required TResult Function( CoreError_ConnectRejected value)  connectRejected,required TResult Function( CoreError_IdentityUpgradeStarted value)  identityUpgradeStarted,required TResult Function( CoreError_ServerPasswordRequired value)  serverPasswordRequired,required TResult Function( CoreError_ChannelPasswordRequired value)  channelPasswordRequired,required TResult Function( CoreError_PrivilegeKeyInvalid value)  privilegeKeyInvalid,required TResult Function( CoreError_PrivilegeKeyPermissionDenied value)  privilegeKeyPermissionDenied,required TResult Function( CoreError_SecretsLocked value)  secretsLocked,required TResult Function( CoreError_AvatarTooLarge value)  avatarTooLarge,required TResult Function( CoreError_AvatarPermissionDenied value)  avatarPermissionDenied,required TResult Function( CoreError_AvatarUnsupportedFormat value)  avatarUnsupportedFormat,required TResult Function( CoreError_AvatarUnavailable value)  avatarUnavailable,required TResult Function( CoreError_ImageTooLarge value)  imageTooLarge,required TResult Function( CoreError_ImageUnsupportedFormat value)  imageUnsupportedFormat,required TResult Function( CoreError_ExternalImageConfirmationRequired value)  externalImageConfirmationRequired,required TResult Function( CoreError_CloudCdkInvalid value)  cloudCdkInvalid,required TResult Function( CoreError_CloudCdkExpired value)  cloudCdkExpired,required TResult Function( CoreError_CloudCdkBlocked value)  cloudCdkBlocked,required TResult Function( CoreError_FileAlreadyExists value)  fileAlreadyExists,required TResult Function( CoreError_FileNotFound value)  fileNotFound,required TResult Function( CoreError_FilePermissionDenied value)  filePermissionDenied,required TResult Function( CoreError_FileQuotaExceeded value)  fileQuotaExceeded,required TResult Function( CoreError_FileInvalidPath value)  fileInvalidPath,required TResult Function( CoreError_OperationUnsupported value)  operationUnsupported,required TResult Function( CoreError_TransferCancelled value)  transferCancelled,required TResult Function( CoreError_SoundCueTooLarge value)  soundCueTooLarge,required TResult Function( CoreError_SoundCueTooLong value)  soundCueTooLong,required TResult Function( CoreError_SoundCueUnsupportedFormat value)  soundCueUnsupportedFormat,required TResult Function( CoreError_Internal value)  internal,}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress():
 return invalidAddress(_that);case CoreError_BlockedAddress():
 return blockedAddress(_that);case CoreError_Connection():
-return connection(_that);case CoreError_ServerPasswordRequired():
+return connection(_that);case CoreError_Timeout():
+return timeout(_that);case CoreError_ConnectCancelled():
+return connectCancelled(_that);case CoreError_ConnectRejected():
+return connectRejected(_that);case CoreError_IdentityUpgradeStarted():
+return identityUpgradeStarted(_that);case CoreError_ServerPasswordRequired():
 return serverPasswordRequired(_that);case CoreError_ChannelPasswordRequired():
 return channelPasswordRequired(_that);case CoreError_PrivilegeKeyInvalid():
 return privilegeKeyInvalid(_that);case CoreError_PrivilegeKeyPermissionDenied():
@@ -152,13 +160,17 @@ return internal(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CoreError_InvalidAddress value)?  invalidAddress,TResult? Function( CoreError_BlockedAddress value)?  blockedAddress,TResult? Function( CoreError_Connection value)?  connection,TResult? Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult? Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult? Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult? Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult? Function( CoreError_SecretsLocked value)?  secretsLocked,TResult? Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult? Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult? Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult? Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult? Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult? Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult? Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult? Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult? Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult? Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult? Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult? Function( CoreError_FileNotFound value)?  fileNotFound,TResult? Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult? Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult? Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult? Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult? Function( CoreError_TransferCancelled value)?  transferCancelled,TResult? Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult? Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult? Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult? Function( CoreError_Internal value)?  internal,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CoreError_InvalidAddress value)?  invalidAddress,TResult? Function( CoreError_BlockedAddress value)?  blockedAddress,TResult? Function( CoreError_Connection value)?  connection,TResult? Function( CoreError_Timeout value)?  timeout,TResult? Function( CoreError_ConnectCancelled value)?  connectCancelled,TResult? Function( CoreError_ConnectRejected value)?  connectRejected,TResult? Function( CoreError_IdentityUpgradeStarted value)?  identityUpgradeStarted,TResult? Function( CoreError_ServerPasswordRequired value)?  serverPasswordRequired,TResult? Function( CoreError_ChannelPasswordRequired value)?  channelPasswordRequired,TResult? Function( CoreError_PrivilegeKeyInvalid value)?  privilegeKeyInvalid,TResult? Function( CoreError_PrivilegeKeyPermissionDenied value)?  privilegeKeyPermissionDenied,TResult? Function( CoreError_SecretsLocked value)?  secretsLocked,TResult? Function( CoreError_AvatarTooLarge value)?  avatarTooLarge,TResult? Function( CoreError_AvatarPermissionDenied value)?  avatarPermissionDenied,TResult? Function( CoreError_AvatarUnsupportedFormat value)?  avatarUnsupportedFormat,TResult? Function( CoreError_AvatarUnavailable value)?  avatarUnavailable,TResult? Function( CoreError_ImageTooLarge value)?  imageTooLarge,TResult? Function( CoreError_ImageUnsupportedFormat value)?  imageUnsupportedFormat,TResult? Function( CoreError_ExternalImageConfirmationRequired value)?  externalImageConfirmationRequired,TResult? Function( CoreError_CloudCdkInvalid value)?  cloudCdkInvalid,TResult? Function( CoreError_CloudCdkExpired value)?  cloudCdkExpired,TResult? Function( CoreError_CloudCdkBlocked value)?  cloudCdkBlocked,TResult? Function( CoreError_FileAlreadyExists value)?  fileAlreadyExists,TResult? Function( CoreError_FileNotFound value)?  fileNotFound,TResult? Function( CoreError_FilePermissionDenied value)?  filePermissionDenied,TResult? Function( CoreError_FileQuotaExceeded value)?  fileQuotaExceeded,TResult? Function( CoreError_FileInvalidPath value)?  fileInvalidPath,TResult? Function( CoreError_OperationUnsupported value)?  operationUnsupported,TResult? Function( CoreError_TransferCancelled value)?  transferCancelled,TResult? Function( CoreError_SoundCueTooLarge value)?  soundCueTooLarge,TResult? Function( CoreError_SoundCueTooLong value)?  soundCueTooLong,TResult? Function( CoreError_SoundCueUnsupportedFormat value)?  soundCueUnsupportedFormat,TResult? Function( CoreError_Internal value)?  internal,}){
 final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that);case CoreError_BlockedAddress() when blockedAddress != null:
 return blockedAddress(_that);case CoreError_Connection() when connection != null:
-return connection(_that);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
+return connection(_that);case CoreError_Timeout() when timeout != null:
+return timeout(_that);case CoreError_ConnectCancelled() when connectCancelled != null:
+return connectCancelled(_that);case CoreError_ConnectRejected() when connectRejected != null:
+return connectRejected(_that);case CoreError_IdentityUpgradeStarted() when identityUpgradeStarted != null:
+return identityUpgradeStarted(_that);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
 return serverPasswordRequired(_that);case CoreError_ChannelPasswordRequired() when channelPasswordRequired != null:
 return channelPasswordRequired(_that);case CoreError_PrivilegeKeyInvalid() when privilegeKeyInvalid != null:
 return privilegeKeyInvalid(_that);case CoreError_PrivilegeKeyPermissionDenied() when privilegeKeyPermissionDenied != null:
@@ -201,12 +213,16 @@ return internal(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String message)?  invalidAddress,TResult Function( String message)?  blockedAddress,TResult Function( String message)?  connection,TResult Function( String message)?  serverPasswordRequired,TResult Function( String message)?  channelPasswordRequired,TResult Function( String message)?  privilegeKeyInvalid,TResult Function( String message)?  privilegeKeyPermissionDenied,TResult Function( String message)?  secretsLocked,TResult Function( int? maxBytes)?  avatarTooLarge,TResult Function()?  avatarPermissionDenied,TResult Function()?  avatarUnsupportedFormat,TResult Function()?  avatarUnavailable,TResult Function( int maxBytes)?  imageTooLarge,TResult Function()?  imageUnsupportedFormat,TResult Function()?  externalImageConfirmationRequired,TResult Function()?  cloudCdkInvalid,TResult Function()?  cloudCdkExpired,TResult Function()?  cloudCdkBlocked,TResult Function()?  fileAlreadyExists,TResult Function()?  fileNotFound,TResult Function()?  filePermissionDenied,TResult Function()?  fileQuotaExceeded,TResult Function()?  fileInvalidPath,TResult Function()?  operationUnsupported,TResult Function()?  transferCancelled,TResult Function( int maxBytes)?  soundCueTooLarge,TResult Function( int maxSecs)?  soundCueTooLong,TResult Function()?  soundCueUnsupportedFormat,TResult Function( String message)?  internal,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String message)?  invalidAddress,TResult Function( String message)?  blockedAddress,TResult Function( String message)?  connection,TResult Function( String message)?  timeout,TResult Function()?  connectCancelled,TResult Function()?  connectRejected,TResult Function()?  identityUpgradeStarted,TResult Function( String message)?  serverPasswordRequired,TResult Function( String message)?  channelPasswordRequired,TResult Function( String message)?  privilegeKeyInvalid,TResult Function( String message)?  privilegeKeyPermissionDenied,TResult Function( String message)?  secretsLocked,TResult Function( int? maxBytes)?  avatarTooLarge,TResult Function()?  avatarPermissionDenied,TResult Function()?  avatarUnsupportedFormat,TResult Function()?  avatarUnavailable,TResult Function( int maxBytes)?  imageTooLarge,TResult Function()?  imageUnsupportedFormat,TResult Function()?  externalImageConfirmationRequired,TResult Function()?  cloudCdkInvalid,TResult Function()?  cloudCdkExpired,TResult Function()?  cloudCdkBlocked,TResult Function()?  fileAlreadyExists,TResult Function()?  fileNotFound,TResult Function()?  filePermissionDenied,TResult Function()?  fileQuotaExceeded,TResult Function()?  fileInvalidPath,TResult Function()?  operationUnsupported,TResult Function()?  transferCancelled,TResult Function( int maxBytes)?  soundCueTooLarge,TResult Function( int maxSecs)?  soundCueTooLong,TResult Function()?  soundCueUnsupportedFormat,TResult Function( String message)?  internal,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that.message);case CoreError_BlockedAddress() when blockedAddress != null:
 return blockedAddress(_that.message);case CoreError_Connection() when connection != null:
-return connection(_that.message);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
+return connection(_that.message);case CoreError_Timeout() when timeout != null:
+return timeout(_that.message);case CoreError_ConnectCancelled() when connectCancelled != null:
+return connectCancelled();case CoreError_ConnectRejected() when connectRejected != null:
+return connectRejected();case CoreError_IdentityUpgradeStarted() when identityUpgradeStarted != null:
+return identityUpgradeStarted();case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
 return serverPasswordRequired(_that.message);case CoreError_ChannelPasswordRequired() when channelPasswordRequired != null:
 return channelPasswordRequired(_that.message);case CoreError_PrivilegeKeyInvalid() when privilegeKeyInvalid != null:
 return privilegeKeyInvalid(_that.message);case CoreError_PrivilegeKeyPermissionDenied() when privilegeKeyPermissionDenied != null:
@@ -250,12 +266,16 @@ return internal(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String message)  invalidAddress,required TResult Function( String message)  blockedAddress,required TResult Function( String message)  connection,required TResult Function( String message)  serverPasswordRequired,required TResult Function( String message)  channelPasswordRequired,required TResult Function( String message)  privilegeKeyInvalid,required TResult Function( String message)  privilegeKeyPermissionDenied,required TResult Function( String message)  secretsLocked,required TResult Function( int? maxBytes)  avatarTooLarge,required TResult Function()  avatarPermissionDenied,required TResult Function()  avatarUnsupportedFormat,required TResult Function()  avatarUnavailable,required TResult Function( int maxBytes)  imageTooLarge,required TResult Function()  imageUnsupportedFormat,required TResult Function()  externalImageConfirmationRequired,required TResult Function()  cloudCdkInvalid,required TResult Function()  cloudCdkExpired,required TResult Function()  cloudCdkBlocked,required TResult Function()  fileAlreadyExists,required TResult Function()  fileNotFound,required TResult Function()  filePermissionDenied,required TResult Function()  fileQuotaExceeded,required TResult Function()  fileInvalidPath,required TResult Function()  operationUnsupported,required TResult Function()  transferCancelled,required TResult Function( int maxBytes)  soundCueTooLarge,required TResult Function( int maxSecs)  soundCueTooLong,required TResult Function()  soundCueUnsupportedFormat,required TResult Function( String message)  internal,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String message)  invalidAddress,required TResult Function( String message)  blockedAddress,required TResult Function( String message)  connection,required TResult Function( String message)  timeout,required TResult Function()  connectCancelled,required TResult Function()  connectRejected,required TResult Function()  identityUpgradeStarted,required TResult Function( String message)  serverPasswordRequired,required TResult Function( String message)  channelPasswordRequired,required TResult Function( String message)  privilegeKeyInvalid,required TResult Function( String message)  privilegeKeyPermissionDenied,required TResult Function( String message)  secretsLocked,required TResult Function( int? maxBytes)  avatarTooLarge,required TResult Function()  avatarPermissionDenied,required TResult Function()  avatarUnsupportedFormat,required TResult Function()  avatarUnavailable,required TResult Function( int maxBytes)  imageTooLarge,required TResult Function()  imageUnsupportedFormat,required TResult Function()  externalImageConfirmationRequired,required TResult Function()  cloudCdkInvalid,required TResult Function()  cloudCdkExpired,required TResult Function()  cloudCdkBlocked,required TResult Function()  fileAlreadyExists,required TResult Function()  fileNotFound,required TResult Function()  filePermissionDenied,required TResult Function()  fileQuotaExceeded,required TResult Function()  fileInvalidPath,required TResult Function()  operationUnsupported,required TResult Function()  transferCancelled,required TResult Function( int maxBytes)  soundCueTooLarge,required TResult Function( int maxSecs)  soundCueTooLong,required TResult Function()  soundCueUnsupportedFormat,required TResult Function( String message)  internal,}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress():
 return invalidAddress(_that.message);case CoreError_BlockedAddress():
 return blockedAddress(_that.message);case CoreError_Connection():
-return connection(_that.message);case CoreError_ServerPasswordRequired():
+return connection(_that.message);case CoreError_Timeout():
+return timeout(_that.message);case CoreError_ConnectCancelled():
+return connectCancelled();case CoreError_ConnectRejected():
+return connectRejected();case CoreError_IdentityUpgradeStarted():
+return identityUpgradeStarted();case CoreError_ServerPasswordRequired():
 return serverPasswordRequired(_that.message);case CoreError_ChannelPasswordRequired():
 return channelPasswordRequired(_that.message);case CoreError_PrivilegeKeyInvalid():
 return privilegeKeyInvalid(_that.message);case CoreError_PrivilegeKeyPermissionDenied():
@@ -295,12 +315,16 @@ return internal(_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String message)?  invalidAddress,TResult? Function( String message)?  blockedAddress,TResult? Function( String message)?  connection,TResult? Function( String message)?  serverPasswordRequired,TResult? Function( String message)?  channelPasswordRequired,TResult? Function( String message)?  privilegeKeyInvalid,TResult? Function( String message)?  privilegeKeyPermissionDenied,TResult? Function( String message)?  secretsLocked,TResult? Function( int? maxBytes)?  avatarTooLarge,TResult? Function()?  avatarPermissionDenied,TResult? Function()?  avatarUnsupportedFormat,TResult? Function()?  avatarUnavailable,TResult? Function( int maxBytes)?  imageTooLarge,TResult? Function()?  imageUnsupportedFormat,TResult? Function()?  externalImageConfirmationRequired,TResult? Function()?  cloudCdkInvalid,TResult? Function()?  cloudCdkExpired,TResult? Function()?  cloudCdkBlocked,TResult? Function()?  fileAlreadyExists,TResult? Function()?  fileNotFound,TResult? Function()?  filePermissionDenied,TResult? Function()?  fileQuotaExceeded,TResult? Function()?  fileInvalidPath,TResult? Function()?  operationUnsupported,TResult? Function()?  transferCancelled,TResult? Function( int maxBytes)?  soundCueTooLarge,TResult? Function( int maxSecs)?  soundCueTooLong,TResult? Function()?  soundCueUnsupportedFormat,TResult? Function( String message)?  internal,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String message)?  invalidAddress,TResult? Function( String message)?  blockedAddress,TResult? Function( String message)?  connection,TResult? Function( String message)?  timeout,TResult? Function()?  connectCancelled,TResult? Function()?  connectRejected,TResult? Function()?  identityUpgradeStarted,TResult? Function( String message)?  serverPasswordRequired,TResult? Function( String message)?  channelPasswordRequired,TResult? Function( String message)?  privilegeKeyInvalid,TResult? Function( String message)?  privilegeKeyPermissionDenied,TResult? Function( String message)?  secretsLocked,TResult? Function( int? maxBytes)?  avatarTooLarge,TResult? Function()?  avatarPermissionDenied,TResult? Function()?  avatarUnsupportedFormat,TResult? Function()?  avatarUnavailable,TResult? Function( int maxBytes)?  imageTooLarge,TResult? Function()?  imageUnsupportedFormat,TResult? Function()?  externalImageConfirmationRequired,TResult? Function()?  cloudCdkInvalid,TResult? Function()?  cloudCdkExpired,TResult? Function()?  cloudCdkBlocked,TResult? Function()?  fileAlreadyExists,TResult? Function()?  fileNotFound,TResult? Function()?  filePermissionDenied,TResult? Function()?  fileQuotaExceeded,TResult? Function()?  fileInvalidPath,TResult? Function()?  operationUnsupported,TResult? Function()?  transferCancelled,TResult? Function( int maxBytes)?  soundCueTooLarge,TResult? Function( int maxSecs)?  soundCueTooLong,TResult? Function()?  soundCueUnsupportedFormat,TResult? Function( String message)?  internal,}) {final _that = this;
 switch (_that) {
 case CoreError_InvalidAddress() when invalidAddress != null:
 return invalidAddress(_that.message);case CoreError_BlockedAddress() when blockedAddress != null:
 return blockedAddress(_that.message);case CoreError_Connection() when connection != null:
-return connection(_that.message);case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
+return connection(_that.message);case CoreError_Timeout() when timeout != null:
+return timeout(_that.message);case CoreError_ConnectCancelled() when connectCancelled != null:
+return connectCancelled();case CoreError_ConnectRejected() when connectRejected != null:
+return connectRejected();case CoreError_IdentityUpgradeStarted() when identityUpgradeStarted != null:
+return identityUpgradeStarted();case CoreError_ServerPasswordRequired() when serverPasswordRequired != null:
 return serverPasswordRequired(_that.message);case CoreError_ChannelPasswordRequired() when channelPasswordRequired != null:
 return channelPasswordRequired(_that.message);case CoreError_PrivilegeKeyInvalid() when privilegeKeyInvalid != null:
 return privilegeKeyInvalid(_that.message);case CoreError_PrivilegeKeyPermissionDenied() when privilegeKeyPermissionDenied != null:
@@ -537,6 +561,170 @@ as String,
 
 
 }
+
+/// @nodoc
+
+
+class CoreError_Timeout extends CoreError {
+  const CoreError_Timeout({required this.message}): super._();
+  
+
+ final  String message;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CoreError_TimeoutCopyWith<CoreError_Timeout> get copyWith => _$CoreError_TimeoutCopyWithImpl<CoreError_Timeout>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_Timeout&&(identical(other.message, message) || other.message == message));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,message);
+}
+
+@override
+String toString() {
+    return 'CoreError.timeout(message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CoreError_TimeoutCopyWith<$Res> implements $CoreErrorCopyWith<$Res> {
+  factory $CoreError_TimeoutCopyWith(CoreError_Timeout value, $Res Function(CoreError_Timeout) _then) = _$CoreError_TimeoutCopyWithImpl;
+@useResult
+$Res call({
+ String message
+});
+
+
+
+
+}
+/// @nodoc
+class _$CoreError_TimeoutCopyWithImpl<$Res>
+    implements $CoreError_TimeoutCopyWith<$Res> {
+  _$CoreError_TimeoutCopyWithImpl(this._self, this._then);
+
+  final CoreError_Timeout _self;
+  final $Res Function(CoreError_Timeout) _then;
+
+/// Create a copy of CoreError
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? message = null,}) {
+  return _then(CoreError_Timeout(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CoreError_ConnectCancelled extends CoreError {
+  const CoreError_ConnectCancelled(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_ConnectCancelled);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CoreError.connectCancelled()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class CoreError_ConnectRejected extends CoreError {
+  const CoreError_ConnectRejected(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_ConnectRejected);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CoreError.connectRejected()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class CoreError_IdentityUpgradeStarted extends CoreError {
+  const CoreError_IdentityUpgradeStarted(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreError_IdentityUpgradeStarted);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CoreError.identityUpgradeStarted()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 

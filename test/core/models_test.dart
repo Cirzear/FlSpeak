@@ -28,6 +28,18 @@ void main() {
       en.errorConnectionFailed,
     );
     expect(
+      describeCoreError(const CoreError.timeout(message: 'detail'), en),
+      en.noticeConnectTimeout,
+    );
+    expect(
+      describeCoreError(const CoreError.timeout(message: 'detail'), zh),
+      zh.noticeConnectTimeout,
+    );
+    expect(
+      describeCoreError(const CoreError.connectRejected(), zh),
+      zh.noticeConnectDenied,
+    );
+    expect(
       describeCoreError(const CoreError.blockedAddress(message: 'detail'), zh),
       zh.errorBlockedAddress,
     );

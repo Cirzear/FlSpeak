@@ -5440,70 +5440,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return CoreError_Connection(message: dco_decode_String(raw[1]));
       case 3:
+        return CoreError_Timeout(message: dco_decode_String(raw[1]));
+      case 4:
+        return CoreError_ConnectCancelled();
+      case 5:
+        return CoreError_ConnectRejected();
+      case 6:
+        return CoreError_IdentityUpgradeStarted();
+      case 7:
         return CoreError_ServerPasswordRequired(
           message: dco_decode_String(raw[1]),
         );
-      case 4:
+      case 8:
         return CoreError_ChannelPasswordRequired(
           message: dco_decode_String(raw[1]),
         );
-      case 5:
+      case 9:
         return CoreError_PrivilegeKeyInvalid(
           message: dco_decode_String(raw[1]),
         );
-      case 6:
+      case 10:
         return CoreError_PrivilegeKeyPermissionDenied(
           message: dco_decode_String(raw[1]),
         );
-      case 7:
+      case 11:
         return CoreError_SecretsLocked(message: dco_decode_String(raw[1]));
-      case 8:
+      case 12:
         return CoreError_AvatarTooLarge(
           maxBytes: dco_decode_opt_CastedPrimitive_u_64(raw[1]),
         );
-      case 9:
+      case 13:
         return CoreError_AvatarPermissionDenied();
-      case 10:
+      case 14:
         return CoreError_AvatarUnsupportedFormat();
-      case 11:
+      case 15:
         return CoreError_AvatarUnavailable();
-      case 12:
+      case 16:
         return CoreError_ImageTooLarge(
           maxBytes: dco_decode_CastedPrimitive_u_64(raw[1]),
         );
-      case 13:
-        return CoreError_ImageUnsupportedFormat();
-      case 14:
-        return CoreError_ExternalImageConfirmationRequired();
-      case 15:
-        return CoreError_CloudCdkInvalid();
-      case 16:
-        return CoreError_CloudCdkExpired();
       case 17:
-        return CoreError_CloudCdkBlocked();
+        return CoreError_ImageUnsupportedFormat();
       case 18:
-        return CoreError_FileAlreadyExists();
+        return CoreError_ExternalImageConfirmationRequired();
       case 19:
-        return CoreError_FileNotFound();
+        return CoreError_CloudCdkInvalid();
       case 20:
-        return CoreError_FilePermissionDenied();
+        return CoreError_CloudCdkExpired();
       case 21:
-        return CoreError_FileQuotaExceeded();
+        return CoreError_CloudCdkBlocked();
       case 22:
-        return CoreError_FileInvalidPath();
+        return CoreError_FileAlreadyExists();
       case 23:
-        return CoreError_OperationUnsupported();
+        return CoreError_FileNotFound();
       case 24:
-        return CoreError_TransferCancelled();
+        return CoreError_FilePermissionDenied();
       case 25:
+        return CoreError_FileQuotaExceeded();
+      case 26:
+        return CoreError_FileInvalidPath();
+      case 27:
+        return CoreError_OperationUnsupported();
+      case 28:
+        return CoreError_TransferCancelled();
+      case 29:
         return CoreError_SoundCueTooLarge(
           maxBytes: dco_decode_CastedPrimitive_u_64(raw[1]),
         );
-      case 26:
+      case 30:
         return CoreError_SoundCueTooLong(maxSecs: dco_decode_u_32(raw[1]));
-      case 27:
+      case 31:
         return CoreError_SoundCueUnsupportedFormat();
-      case 28:
+      case 32:
         return CoreError_Internal(message: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
@@ -6977,64 +6985,73 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return CoreError_Connection(message: var_message);
       case 3:
         var var_message = sse_decode_String(deserializer);
-        return CoreError_ServerPasswordRequired(message: var_message);
+        return CoreError_Timeout(message: var_message);
       case 4:
-        var var_message = sse_decode_String(deserializer);
-        return CoreError_ChannelPasswordRequired(message: var_message);
+        return CoreError_ConnectCancelled();
       case 5:
-        var var_message = sse_decode_String(deserializer);
-        return CoreError_PrivilegeKeyInvalid(message: var_message);
+        return CoreError_ConnectRejected();
       case 6:
-        var var_message = sse_decode_String(deserializer);
-        return CoreError_PrivilegeKeyPermissionDenied(message: var_message);
+        return CoreError_IdentityUpgradeStarted();
       case 7:
         var var_message = sse_decode_String(deserializer);
-        return CoreError_SecretsLocked(message: var_message);
+        return CoreError_ServerPasswordRequired(message: var_message);
       case 8:
+        var var_message = sse_decode_String(deserializer);
+        return CoreError_ChannelPasswordRequired(message: var_message);
+      case 9:
+        var var_message = sse_decode_String(deserializer);
+        return CoreError_PrivilegeKeyInvalid(message: var_message);
+      case 10:
+        var var_message = sse_decode_String(deserializer);
+        return CoreError_PrivilegeKeyPermissionDenied(message: var_message);
+      case 11:
+        var var_message = sse_decode_String(deserializer);
+        return CoreError_SecretsLocked(message: var_message);
+      case 12:
         var var_maxBytes = sse_decode_opt_CastedPrimitive_u_64(deserializer);
         return CoreError_AvatarTooLarge(maxBytes: var_maxBytes);
-      case 9:
+      case 13:
         return CoreError_AvatarPermissionDenied();
-      case 10:
+      case 14:
         return CoreError_AvatarUnsupportedFormat();
-      case 11:
+      case 15:
         return CoreError_AvatarUnavailable();
-      case 12:
+      case 16:
         var var_maxBytes = sse_decode_CastedPrimitive_u_64(deserializer);
         return CoreError_ImageTooLarge(maxBytes: var_maxBytes);
-      case 13:
-        return CoreError_ImageUnsupportedFormat();
-      case 14:
-        return CoreError_ExternalImageConfirmationRequired();
-      case 15:
-        return CoreError_CloudCdkInvalid();
-      case 16:
-        return CoreError_CloudCdkExpired();
       case 17:
-        return CoreError_CloudCdkBlocked();
+        return CoreError_ImageUnsupportedFormat();
       case 18:
-        return CoreError_FileAlreadyExists();
+        return CoreError_ExternalImageConfirmationRequired();
       case 19:
-        return CoreError_FileNotFound();
+        return CoreError_CloudCdkInvalid();
       case 20:
-        return CoreError_FilePermissionDenied();
+        return CoreError_CloudCdkExpired();
       case 21:
-        return CoreError_FileQuotaExceeded();
+        return CoreError_CloudCdkBlocked();
       case 22:
-        return CoreError_FileInvalidPath();
+        return CoreError_FileAlreadyExists();
       case 23:
-        return CoreError_OperationUnsupported();
+        return CoreError_FileNotFound();
       case 24:
-        return CoreError_TransferCancelled();
+        return CoreError_FilePermissionDenied();
       case 25:
+        return CoreError_FileQuotaExceeded();
+      case 26:
+        return CoreError_FileInvalidPath();
+      case 27:
+        return CoreError_OperationUnsupported();
+      case 28:
+        return CoreError_TransferCancelled();
+      case 29:
         var var_maxBytes = sse_decode_CastedPrimitive_u_64(deserializer);
         return CoreError_SoundCueTooLarge(maxBytes: var_maxBytes);
-      case 26:
+      case 30:
         var var_maxSecs = sse_decode_u_32(deserializer);
         return CoreError_SoundCueTooLong(maxSecs: var_maxSecs);
-      case 27:
+      case 31:
         return CoreError_SoundCueUnsupportedFormat();
-      case 28:
+      case 32:
         var var_message = sse_decode_String(deserializer);
         return CoreError_Internal(message: var_message);
       default:
@@ -8815,67 +8832,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case CoreError_Connection(message: final message):
         sse_encode_i_32(2, serializer);
         sse_encode_String(message, serializer);
-      case CoreError_ServerPasswordRequired(message: final message):
+      case CoreError_Timeout(message: final message):
         sse_encode_i_32(3, serializer);
         sse_encode_String(message, serializer);
-      case CoreError_ChannelPasswordRequired(message: final message):
+      case CoreError_ConnectCancelled():
         sse_encode_i_32(4, serializer);
-        sse_encode_String(message, serializer);
-      case CoreError_PrivilegeKeyInvalid(message: final message):
+      case CoreError_ConnectRejected():
         sse_encode_i_32(5, serializer);
-        sse_encode_String(message, serializer);
-      case CoreError_PrivilegeKeyPermissionDenied(message: final message):
+      case CoreError_IdentityUpgradeStarted():
         sse_encode_i_32(6, serializer);
-        sse_encode_String(message, serializer);
-      case CoreError_SecretsLocked(message: final message):
+      case CoreError_ServerPasswordRequired(message: final message):
         sse_encode_i_32(7, serializer);
         sse_encode_String(message, serializer);
-      case CoreError_AvatarTooLarge(maxBytes: final maxBytes):
+      case CoreError_ChannelPasswordRequired(message: final message):
         sse_encode_i_32(8, serializer);
+        sse_encode_String(message, serializer);
+      case CoreError_PrivilegeKeyInvalid(message: final message):
+        sse_encode_i_32(9, serializer);
+        sse_encode_String(message, serializer);
+      case CoreError_PrivilegeKeyPermissionDenied(message: final message):
+        sse_encode_i_32(10, serializer);
+        sse_encode_String(message, serializer);
+      case CoreError_SecretsLocked(message: final message):
+        sse_encode_i_32(11, serializer);
+        sse_encode_String(message, serializer);
+      case CoreError_AvatarTooLarge(maxBytes: final maxBytes):
+        sse_encode_i_32(12, serializer);
         sse_encode_opt_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_AvatarPermissionDenied():
-        sse_encode_i_32(9, serializer);
+        sse_encode_i_32(13, serializer);
       case CoreError_AvatarUnsupportedFormat():
-        sse_encode_i_32(10, serializer);
+        sse_encode_i_32(14, serializer);
       case CoreError_AvatarUnavailable():
-        sse_encode_i_32(11, serializer);
+        sse_encode_i_32(15, serializer);
       case CoreError_ImageTooLarge(maxBytes: final maxBytes):
-        sse_encode_i_32(12, serializer);
+        sse_encode_i_32(16, serializer);
         sse_encode_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_ImageUnsupportedFormat():
-        sse_encode_i_32(13, serializer);
-      case CoreError_ExternalImageConfirmationRequired():
-        sse_encode_i_32(14, serializer);
-      case CoreError_CloudCdkInvalid():
-        sse_encode_i_32(15, serializer);
-      case CoreError_CloudCdkExpired():
-        sse_encode_i_32(16, serializer);
-      case CoreError_CloudCdkBlocked():
         sse_encode_i_32(17, serializer);
-      case CoreError_FileAlreadyExists():
+      case CoreError_ExternalImageConfirmationRequired():
         sse_encode_i_32(18, serializer);
-      case CoreError_FileNotFound():
+      case CoreError_CloudCdkInvalid():
         sse_encode_i_32(19, serializer);
-      case CoreError_FilePermissionDenied():
+      case CoreError_CloudCdkExpired():
         sse_encode_i_32(20, serializer);
-      case CoreError_FileQuotaExceeded():
+      case CoreError_CloudCdkBlocked():
         sse_encode_i_32(21, serializer);
-      case CoreError_FileInvalidPath():
+      case CoreError_FileAlreadyExists():
         sse_encode_i_32(22, serializer);
-      case CoreError_OperationUnsupported():
+      case CoreError_FileNotFound():
         sse_encode_i_32(23, serializer);
-      case CoreError_TransferCancelled():
+      case CoreError_FilePermissionDenied():
         sse_encode_i_32(24, serializer);
-      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+      case CoreError_FileQuotaExceeded():
         sse_encode_i_32(25, serializer);
+      case CoreError_FileInvalidPath():
+        sse_encode_i_32(26, serializer);
+      case CoreError_OperationUnsupported():
+        sse_encode_i_32(27, serializer);
+      case CoreError_TransferCancelled():
+        sse_encode_i_32(28, serializer);
+      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+        sse_encode_i_32(29, serializer);
         sse_encode_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_SoundCueTooLong(maxSecs: final maxSecs):
-        sse_encode_i_32(26, serializer);
+        sse_encode_i_32(30, serializer);
         sse_encode_u_32(maxSecs, serializer);
       case CoreError_SoundCueUnsupportedFormat():
-        sse_encode_i_32(27, serializer);
+        sse_encode_i_32(31, serializer);
       case CoreError_Internal(message: final message):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(32, serializer);
         sse_encode_String(message, serializer);
     }
   }

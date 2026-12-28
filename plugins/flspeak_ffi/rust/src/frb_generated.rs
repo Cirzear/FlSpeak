@@ -6593,107 +6593,122 @@ impl SseDecode for crate::api::session::CoreError {
             }
             3 => {
                 let mut var_message = <String>::sse_decode(deserializer);
-                return crate::api::session::CoreError::ServerPasswordRequired {
+                return crate::api::session::CoreError::Timeout {
                     message: var_message,
                 };
             }
             4 => {
+                return crate::api::session::CoreError::ConnectCancelled;
+            }
+            5 => {
+                return crate::api::session::CoreError::ConnectRejected;
+            }
+            6 => {
+                return crate::api::session::CoreError::IdentityUpgradeStarted;
+            }
+            7 => {
+                let mut var_message = <String>::sse_decode(deserializer);
+                return crate::api::session::CoreError::ServerPasswordRequired {
+                    message: var_message,
+                };
+            }
+            8 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::ChannelPasswordRequired {
                     message: var_message,
                 };
             }
-            5 => {
+            9 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::PrivilegeKeyInvalid {
                     message: var_message,
                 };
             }
-            6 => {
+            10 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::PrivilegeKeyPermissionDenied {
                     message: var_message,
                 };
             }
-            7 => {
+            11 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::SecretsLocked {
                     message: var_message,
                 };
             }
-            8 => {
+            12 => {
                 let mut var_maxBytes = <Option<u64>>::sse_decode(deserializer);
                 return crate::api::session::CoreError::AvatarTooLarge {
                     max_bytes: var_maxBytes,
                 };
             }
-            9 => {
+            13 => {
                 return crate::api::session::CoreError::AvatarPermissionDenied;
             }
-            10 => {
+            14 => {
                 return crate::api::session::CoreError::AvatarUnsupportedFormat;
             }
-            11 => {
+            15 => {
                 return crate::api::session::CoreError::AvatarUnavailable;
             }
-            12 => {
+            16 => {
                 let mut var_maxBytes = <u64>::sse_decode(deserializer);
                 return crate::api::session::CoreError::ImageTooLarge {
                     max_bytes: var_maxBytes,
                 };
             }
-            13 => {
+            17 => {
                 return crate::api::session::CoreError::ImageUnsupportedFormat;
             }
-            14 => {
+            18 => {
                 return crate::api::session::CoreError::ExternalImageConfirmationRequired;
             }
-            15 => {
+            19 => {
                 return crate::api::session::CoreError::CloudCdkInvalid;
             }
-            16 => {
+            20 => {
                 return crate::api::session::CoreError::CloudCdkExpired;
             }
-            17 => {
+            21 => {
                 return crate::api::session::CoreError::CloudCdkBlocked;
             }
-            18 => {
+            22 => {
                 return crate::api::session::CoreError::FileAlreadyExists;
             }
-            19 => {
+            23 => {
                 return crate::api::session::CoreError::FileNotFound;
             }
-            20 => {
+            24 => {
                 return crate::api::session::CoreError::FilePermissionDenied;
             }
-            21 => {
+            25 => {
                 return crate::api::session::CoreError::FileQuotaExceeded;
             }
-            22 => {
+            26 => {
                 return crate::api::session::CoreError::FileInvalidPath;
             }
-            23 => {
+            27 => {
                 return crate::api::session::CoreError::OperationUnsupported;
             }
-            24 => {
+            28 => {
                 return crate::api::session::CoreError::TransferCancelled;
             }
-            25 => {
+            29 => {
                 let mut var_maxBytes = <u64>::sse_decode(deserializer);
                 return crate::api::session::CoreError::SoundCueTooLarge {
                     max_bytes: var_maxBytes,
                 };
             }
-            26 => {
+            30 => {
                 let mut var_maxSecs = <u32>::sse_decode(deserializer);
                 return crate::api::session::CoreError::SoundCueTooLong {
                     max_secs: var_maxSecs,
                 };
             }
-            27 => {
+            31 => {
                 return crate::api::session::CoreError::SoundCueUnsupportedFormat;
             }
-            28 => {
+            32 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::Internal {
                     message: var_message,
@@ -9131,55 +9146,61 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::CoreError {
             crate::api::session::CoreError::Connection { message } => {
                 [2.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::ServerPasswordRequired { message } => {
+            crate::api::session::CoreError::Timeout { message } => {
                 [3.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::ChannelPasswordRequired { message } => {
-                [4.into_dart(), message.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::session::CoreError::PrivilegeKeyInvalid { message } => {
-                [5.into_dart(), message.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::session::CoreError::PrivilegeKeyPermissionDenied { message } => {
-                [6.into_dart(), message.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::session::CoreError::SecretsLocked { message } => {
+            crate::api::session::CoreError::ConnectCancelled => [4.into_dart()].into_dart(),
+            crate::api::session::CoreError::ConnectRejected => [5.into_dart()].into_dart(),
+            crate::api::session::CoreError::IdentityUpgradeStarted => [6.into_dart()].into_dart(),
+            crate::api::session::CoreError::ServerPasswordRequired { message } => {
                 [7.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::AvatarTooLarge { max_bytes } => {
-                [8.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
+            crate::api::session::CoreError::ChannelPasswordRequired { message } => {
+                [8.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::AvatarPermissionDenied => [9.into_dart()].into_dart(),
-            crate::api::session::CoreError::AvatarUnsupportedFormat => [10.into_dart()].into_dart(),
-            crate::api::session::CoreError::AvatarUnavailable => [11.into_dart()].into_dart(),
-            crate::api::session::CoreError::ImageTooLarge { max_bytes } => {
+            crate::api::session::CoreError::PrivilegeKeyInvalid { message } => {
+                [9.into_dart(), message.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::session::CoreError::PrivilegeKeyPermissionDenied { message } => {
+                [10.into_dart(), message.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::session::CoreError::SecretsLocked { message } => {
+                [11.into_dart(), message.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::session::CoreError::AvatarTooLarge { max_bytes } => {
                 [12.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::ImageUnsupportedFormat => [13.into_dart()].into_dart(),
-            crate::api::session::CoreError::ExternalImageConfirmationRequired => {
-                [14.into_dart()].into_dart()
+            crate::api::session::CoreError::AvatarPermissionDenied => [13.into_dart()].into_dart(),
+            crate::api::session::CoreError::AvatarUnsupportedFormat => [14.into_dart()].into_dart(),
+            crate::api::session::CoreError::AvatarUnavailable => [15.into_dart()].into_dart(),
+            crate::api::session::CoreError::ImageTooLarge { max_bytes } => {
+                [16.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::CoreError::CloudCdkInvalid => [15.into_dart()].into_dart(),
-            crate::api::session::CoreError::CloudCdkExpired => [16.into_dart()].into_dart(),
-            crate::api::session::CoreError::CloudCdkBlocked => [17.into_dart()].into_dart(),
-            crate::api::session::CoreError::FileAlreadyExists => [18.into_dart()].into_dart(),
-            crate::api::session::CoreError::FileNotFound => [19.into_dart()].into_dart(),
-            crate::api::session::CoreError::FilePermissionDenied => [20.into_dart()].into_dart(),
-            crate::api::session::CoreError::FileQuotaExceeded => [21.into_dart()].into_dart(),
-            crate::api::session::CoreError::FileInvalidPath => [22.into_dart()].into_dart(),
-            crate::api::session::CoreError::OperationUnsupported => [23.into_dart()].into_dart(),
-            crate::api::session::CoreError::TransferCancelled => [24.into_dart()].into_dart(),
+            crate::api::session::CoreError::ImageUnsupportedFormat => [17.into_dart()].into_dart(),
+            crate::api::session::CoreError::ExternalImageConfirmationRequired => {
+                [18.into_dart()].into_dart()
+            }
+            crate::api::session::CoreError::CloudCdkInvalid => [19.into_dart()].into_dart(),
+            crate::api::session::CoreError::CloudCdkExpired => [20.into_dart()].into_dart(),
+            crate::api::session::CoreError::CloudCdkBlocked => [21.into_dart()].into_dart(),
+            crate::api::session::CoreError::FileAlreadyExists => [22.into_dart()].into_dart(),
+            crate::api::session::CoreError::FileNotFound => [23.into_dart()].into_dart(),
+            crate::api::session::CoreError::FilePermissionDenied => [24.into_dart()].into_dart(),
+            crate::api::session::CoreError::FileQuotaExceeded => [25.into_dart()].into_dart(),
+            crate::api::session::CoreError::FileInvalidPath => [26.into_dart()].into_dart(),
+            crate::api::session::CoreError::OperationUnsupported => [27.into_dart()].into_dart(),
+            crate::api::session::CoreError::TransferCancelled => [28.into_dart()].into_dart(),
             crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
-                [25.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
+                [29.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::CoreError::SoundCueTooLong { max_secs } => {
-                [26.into_dart(), max_secs.into_into_dart().into_dart()].into_dart()
+                [30.into_dart(), max_secs.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::CoreError::SoundCueUnsupportedFormat => {
-                [27.into_dart()].into_dart()
+                [31.into_dart()].into_dart()
             }
             crate::api::session::CoreError::Internal { message } => {
-                [28.into_dart(), message.into_into_dart().into_dart()].into_dart()
+                [32.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -10564,92 +10585,105 @@ impl SseEncode for crate::api::session::CoreError {
                 <i32>::sse_encode(2, serializer);
                 <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::ServerPasswordRequired { message } => {
+            crate::api::session::CoreError::Timeout { message } => {
                 <i32>::sse_encode(3, serializer);
                 <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::ChannelPasswordRequired { message } => {
+            crate::api::session::CoreError::ConnectCancelled => {
                 <i32>::sse_encode(4, serializer);
-                <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::PrivilegeKeyInvalid { message } => {
+            crate::api::session::CoreError::ConnectRejected => {
                 <i32>::sse_encode(5, serializer);
-                <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::PrivilegeKeyPermissionDenied { message } => {
+            crate::api::session::CoreError::IdentityUpgradeStarted => {
                 <i32>::sse_encode(6, serializer);
-                <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::SecretsLocked { message } => {
+            crate::api::session::CoreError::ServerPasswordRequired { message } => {
                 <i32>::sse_encode(7, serializer);
                 <String>::sse_encode(message, serializer);
             }
-            crate::api::session::CoreError::AvatarTooLarge { max_bytes } => {
+            crate::api::session::CoreError::ChannelPasswordRequired { message } => {
                 <i32>::sse_encode(8, serializer);
+                <String>::sse_encode(message, serializer);
+            }
+            crate::api::session::CoreError::PrivilegeKeyInvalid { message } => {
+                <i32>::sse_encode(9, serializer);
+                <String>::sse_encode(message, serializer);
+            }
+            crate::api::session::CoreError::PrivilegeKeyPermissionDenied { message } => {
+                <i32>::sse_encode(10, serializer);
+                <String>::sse_encode(message, serializer);
+            }
+            crate::api::session::CoreError::SecretsLocked { message } => {
+                <i32>::sse_encode(11, serializer);
+                <String>::sse_encode(message, serializer);
+            }
+            crate::api::session::CoreError::AvatarTooLarge { max_bytes } => {
+                <i32>::sse_encode(12, serializer);
                 <Option<u64>>::sse_encode(max_bytes, serializer);
             }
             crate::api::session::CoreError::AvatarPermissionDenied => {
-                <i32>::sse_encode(9, serializer);
+                <i32>::sse_encode(13, serializer);
             }
             crate::api::session::CoreError::AvatarUnsupportedFormat => {
-                <i32>::sse_encode(10, serializer);
+                <i32>::sse_encode(14, serializer);
             }
             crate::api::session::CoreError::AvatarUnavailable => {
-                <i32>::sse_encode(11, serializer);
+                <i32>::sse_encode(15, serializer);
             }
             crate::api::session::CoreError::ImageTooLarge { max_bytes } => {
-                <i32>::sse_encode(12, serializer);
+                <i32>::sse_encode(16, serializer);
                 <u64>::sse_encode(max_bytes, serializer);
             }
             crate::api::session::CoreError::ImageUnsupportedFormat => {
-                <i32>::sse_encode(13, serializer);
-            }
-            crate::api::session::CoreError::ExternalImageConfirmationRequired => {
-                <i32>::sse_encode(14, serializer);
-            }
-            crate::api::session::CoreError::CloudCdkInvalid => {
-                <i32>::sse_encode(15, serializer);
-            }
-            crate::api::session::CoreError::CloudCdkExpired => {
-                <i32>::sse_encode(16, serializer);
-            }
-            crate::api::session::CoreError::CloudCdkBlocked => {
                 <i32>::sse_encode(17, serializer);
             }
-            crate::api::session::CoreError::FileAlreadyExists => {
+            crate::api::session::CoreError::ExternalImageConfirmationRequired => {
                 <i32>::sse_encode(18, serializer);
             }
-            crate::api::session::CoreError::FileNotFound => {
+            crate::api::session::CoreError::CloudCdkInvalid => {
                 <i32>::sse_encode(19, serializer);
             }
-            crate::api::session::CoreError::FilePermissionDenied => {
+            crate::api::session::CoreError::CloudCdkExpired => {
                 <i32>::sse_encode(20, serializer);
             }
-            crate::api::session::CoreError::FileQuotaExceeded => {
+            crate::api::session::CoreError::CloudCdkBlocked => {
                 <i32>::sse_encode(21, serializer);
             }
-            crate::api::session::CoreError::FileInvalidPath => {
+            crate::api::session::CoreError::FileAlreadyExists => {
                 <i32>::sse_encode(22, serializer);
             }
-            crate::api::session::CoreError::OperationUnsupported => {
+            crate::api::session::CoreError::FileNotFound => {
                 <i32>::sse_encode(23, serializer);
             }
-            crate::api::session::CoreError::TransferCancelled => {
+            crate::api::session::CoreError::FilePermissionDenied => {
                 <i32>::sse_encode(24, serializer);
             }
-            crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
+            crate::api::session::CoreError::FileQuotaExceeded => {
                 <i32>::sse_encode(25, serializer);
+            }
+            crate::api::session::CoreError::FileInvalidPath => {
+                <i32>::sse_encode(26, serializer);
+            }
+            crate::api::session::CoreError::OperationUnsupported => {
+                <i32>::sse_encode(27, serializer);
+            }
+            crate::api::session::CoreError::TransferCancelled => {
+                <i32>::sse_encode(28, serializer);
+            }
+            crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
+                <i32>::sse_encode(29, serializer);
                 <u64>::sse_encode(max_bytes, serializer);
             }
             crate::api::session::CoreError::SoundCueTooLong { max_secs } => {
-                <i32>::sse_encode(26, serializer);
+                <i32>::sse_encode(30, serializer);
                 <u32>::sse_encode(max_secs, serializer);
             }
             crate::api::session::CoreError::SoundCueUnsupportedFormat => {
-                <i32>::sse_encode(27, serializer);
+                <i32>::sse_encode(31, serializer);
             }
             crate::api::session::CoreError::Internal { message } => {
-                <i32>::sse_encode(28, serializer);
+                <i32>::sse_encode(32, serializer);
                 <String>::sse_encode(message, serializer);
             }
             _ => {

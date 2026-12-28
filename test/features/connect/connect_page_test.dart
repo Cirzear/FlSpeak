@@ -1398,6 +1398,58 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'connect page displays identity upgrade banner and cancels cleanly on tap',
+    (tester) async {
+      for (final (size, brightness) in [
+        (const Size(390, 844), Brightness.dark),
+        (const Size(1200, 800), Brightness.light),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final controller = _UpgradingIdentityController();
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey((size, brightness)),
+            overrides: [
+              coreSessionProvider.overrideWithValue(_FakeCore()),
+              sessionViewProvider.overrideWith(() => controller),
+            ],
+            child: MaterialApp(
+              theme: buildAppTheme(brightness),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: brightness, child: child!),
+              home: const ConnectPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        expect(
+          find.byKey(const ValueKey('connect-identity-upgrade-banner')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('13'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('identity-upgrade-cancel')));
+        await tester.pumpAndSettle();
+
+        expect(controller.cancelCalls, 1);
+        expect(
+          find.byKey(const ValueKey('connect-identity-upgrade-banner')),
+          findsNothing,
+        );
+      }
+    },
+  );
 }
 
 class _TwoServersSessionController extends SessionController {
@@ -1412,4 +1464,21 @@ class _EmptySessionController extends SessionController {
   @override
   SessionView build() =>
       const SessionView(state: CoreSessionState.disconnected(), servers: []);
+}
+
+class _UpgradingIdentityController extends SessionController {
+  int cancelCalls = 0;
+
+  @override
+  SessionView build() => const SessionView(
+    state: CoreSessionState.disconnected(),
+    servers: _switchServers,
+    identityUpgradeTarget: 13,
+  );
+
+  @override
+  Future<void> cancelIdentityUpgrade() async {
+    cancelCalls++;
+    state = state.copyWith(identityUpgradeTarget: null);
+  }
 }

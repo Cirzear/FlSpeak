@@ -366,6 +366,12 @@ impl Actor {
                 self.hydration.update(|snap| {
                     snap.identity_upgrade_target = None;
                 });
+                if matches!(self.state, SessionState::Reconnecting { .. }) {
+                    self.reconnect.disable_auto_reconnect();
+                    self.active_server_id = None;
+                    self.clear_recent_messages();
+                    self.set_state(SessionState::Disconnected);
+                }
                 let _ = reply.send(Ok(()));
             }
             SessionCommand::IdentityUpgradeFinished {
@@ -377,6 +383,18 @@ impl Actor {
                 .finish_identity_upgrade(generation, level.is_some())
             {
                 IdentityUpgradeFinish::StaleGeneration => return true,
+                IdentityUpgradeFinish::Cancelled => {
+                    self.hydration.update(|snap| {
+                        snap.identity_upgrade_target = None;
+                    });
+                    tracing::info!(target: "session", generation, "identity upgrade cancelled");
+                    if matches!(self.state, SessionState::Reconnecting { .. }) {
+                        self.reconnect.disable_auto_reconnect();
+                        self.active_server_id = None;
+                        self.clear_recent_messages();
+                        self.set_state(SessionState::Disconnected);
+                    }
+                }
                 IdentityUpgradeFinish::Succeeded => {
                     self.hydration.update(|snap| {
                         snap.identity_upgrade_target = None;
@@ -386,7 +404,7 @@ impl Actor {
                     }
                     self.schedule_reconnect();
                 }
-                IdentityUpgradeFinish::Failed => {
+                IdentityUpgradeFinish::Failed { retry } => {
                     self.hydration.update(|snap| {
                         snap.identity_upgrade_target = None;
                     });
@@ -395,7 +413,11 @@ impl Actor {
                     self.emit(SessionEvent::Failed {
                         message: crate::notices::SESSION_IDENTITY_UPGRADE_FAILED.into(),
                     });
-                    self.schedule_reconnect();
+                    if retry {
+                        self.schedule_reconnect();
+                    } else if matches!(self.state, SessionState::Reconnecting { .. }) {
+                        self.abandon_reconnect_to_disconnected();
+                    }
                 }
             },
             SessionCommand::SetAutoReconnect { enabled, reply } => {

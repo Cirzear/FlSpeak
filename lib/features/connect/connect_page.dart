@@ -35,6 +35,7 @@ import '../../widgets/avatar_dialog.dart';
 import '../../widgets/compact_navigation_shell.dart';
 import '../../widgets/prism.dart' hide Divider;
 import '../../widgets/scaffold/scaffold.dart';
+import '../workspace/workspace_page.dart' show WorkspaceIdentityBanner;
 import 'widgets/add_server_dialog.dart';
 import 'widgets/connect_auth_dialog.dart';
 import 'widgets/connect_greeting.dart';
@@ -157,6 +158,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
       :activeServerId,
       :sessionBusy,
       :secretsLocked,
+      :identityUpgradeTarget,
     ) = ref.watch(
       sessionViewProvider.select(
         (view) => (
@@ -167,6 +169,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
           activeServerId: view.activeServerId,
           sessionBusy: view.busy,
           secretsLocked: view.secretsLocked,
+          identityUpgradeTarget: view.identityUpgradeTarget,
         ),
       ),
     );
@@ -318,6 +321,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               intro,
+                              if (identityUpgradeTarget != null) ...[
+                                const SizedBox(height: 20),
+                                WorkspaceIdentityBanner(
+                                  key: const ValueKey(
+                                    'connect-identity-upgrade-banner',
+                                  ),
+                                  target: identityUpgradeTarget,
+                                  margin: EdgeInsets.zero,
+                                  onCancel: ref
+                                      .read(sessionViewProvider.notifier)
+                                      .cancelIdentityUpgrade,
+                                ),
+                              ],
                               if (secretsLocked) ...[
                                 const SizedBox(height: 20),
                                 const SecretsLockedBanner(),
@@ -335,6 +351,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         intro,
+                        if (identityUpgradeTarget != null) ...[
+                          const SizedBox(height: 16),
+                          WorkspaceIdentityBanner(
+                            key: const ValueKey(
+                              'connect-identity-upgrade-banner',
+                            ),
+                            target: identityUpgradeTarget,
+                            margin: EdgeInsets.zero,
+                            onCancel: ref
+                                .read(sessionViewProvider.notifier)
+                                .cancelIdentityUpgrade,
+                          ),
+                        ],
                         if (secretsLocked) ...[
                           const SizedBox(height: 16),
                           const SecretsLockedBanner(),

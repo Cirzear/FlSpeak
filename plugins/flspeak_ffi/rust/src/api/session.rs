@@ -551,6 +551,16 @@ pub enum CoreError {
     Connection {
         message: String,
     },
+    /// 建连或协议操作超时。
+    Timeout {
+        message: String,
+    },
+    /// 建连已被主动取消。
+    ConnectCancelled,
+    /// 连接被服务器明确拒绝（详细原因已通过独立会话事件推送）。
+    ConnectRejected,
+    /// 已转入身份安全等级提升流程，由升级进度事件与横幅接管提示。
+    IdentityUpgradeStarted,
     /// 服务器要求密码或密码错误（TS 错误码 `1028`）。
     ServerPasswordRequired {
         message: String,
@@ -2657,6 +2667,12 @@ impl From<SessionError> for CoreError {
             SessionError::ServerPasswordRequired => CoreError::ServerPasswordRequired {
                 message: err.to_string(),
             },
+            SessionError::Timeout => CoreError::Timeout {
+                message: err.to_string(),
+            },
+            SessionError::ConnectCancelled => CoreError::ConnectCancelled,
+            SessionError::ConnectRejected => CoreError::ConnectRejected,
+            SessionError::IdentityUpgradeStarted => CoreError::IdentityUpgradeStarted,
             SessionError::ChannelPasswordRequired => CoreError::ChannelPasswordRequired {
                 message: err.to_string(),
             },
@@ -3345,6 +3361,22 @@ mod tests {
         assert!(matches!(
             CoreError::from(SessionError::SecretsLocked("locked".into())),
             CoreError::SecretsLocked { message } if message == "locked"
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::Timeout),
+            CoreError::Timeout { .. }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ConnectCancelled),
+            CoreError::ConnectCancelled
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ConnectRejected),
+            CoreError::ConnectRejected
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::IdentityUpgradeStarted),
+            CoreError::IdentityUpgradeStarted
         ));
 
         assert!(matches!(

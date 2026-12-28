@@ -952,6 +952,15 @@ pub enum SessionError {
     #[error("connection timed out")]
     Timeout,
 
+    #[error("connect cancelled")]
+    ConnectCancelled,
+
+    #[error("connection rejected by server")]
+    ConnectRejected,
+
+    #[error("identity security level upgrade started")]
+    IdentityUpgradeStarted,
+
     #[error("not connected to a server")]
     NotConnected,
 
@@ -2388,10 +2397,7 @@ mod tests {
             .await
             .expect("cancelled connect future must resolve immediately")
             .unwrap();
-        assert!(matches!(
-            connect_res,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(connect_res, Err(SessionError::ConnectCancelled)));
 
         let snap = handle.hydrate().await.unwrap();
         assert!(matches!(snap.state, SessionState::Disconnected));
@@ -2467,10 +2473,7 @@ mod tests {
             .await
             .expect("ServerA connect must be aborted immediately by ServerB connect")
             .unwrap();
-        assert!(matches!(
-            res_a,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(res_a, Err(SessionError::ConnectCancelled)));
 
         // Wait for Actor to start connecting to ServerB.
         tokio::time::timeout(Duration::from_secs(2), async {
@@ -2495,10 +2498,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert!(matches!(
-            res_b,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(res_b, Err(SessionError::ConnectCancelled)));
 
         handle.shutdown().await.unwrap();
         drop(silent_a);

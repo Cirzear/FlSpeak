@@ -434,8 +434,16 @@ impl Actor {
                     .remote_host()
                     .filter(|host| !host.is_empty())
                     .unwrap_or_else(|| target.host.clone());
-                proto::check_transfer_host(target, &transfer_host)
-                    .map_err(|_| SessionError::AvatarUnavailable)?;
+                if let Err(error) = proto::check_transfer_host(target, &transfer_host) {
+                    tracing::warn!(
+                        target: "session",
+                        expected = %target.host,
+                        actual = %transfer_host,
+                        error = %error,
+                        "self avatar upload rejected: transfer host mismatch"
+                    );
+                    return Err(SessionError::AvatarUnavailable);
+                }
                 transfer_host
             };
             let options = tsclient_rs::AvatarTransferOptions {

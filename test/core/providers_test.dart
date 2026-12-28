@@ -2762,6 +2762,101 @@ void main() {
     expect(afterDisconnect.soundCues.volumePercent, 80);
     expect(afterDisconnect.soundCues.customFiles, custom.customFiles);
   });
+
+  test('connect maps Timeout, silences ConnectCancelled/ConnectRejected/IdentityUpgradeStarted, and clears upgrade banner on cancel', () async {
+    final events = StreamController<CoreEvent>.broadcast(sync: true);
+    final core = _ConnectOutcomeCore(events);
+    final container = ProviderContainer(
+      overrides: [coreSessionProvider.overrideWithValue(core)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await events.close();
+    });
+
+    final l10n = container.read(appLocalizationsProvider);
+    final notices = <AppNotice>[];
+    final sub = container.listen(noticeCenterProvider, (_, next) {
+      if (next.isNotEmpty) {
+        notices.add(next.first);
+      }
+    });
+    addTearDown(sub.close);
+
+    // 1. Timeout shows noticeConnectTimeout rather than generic connect failed.
+    core.onConnect = () async {
+      throw const CoreError.timeout(message: 'connection timed out');
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices.length, 1);
+    expect(notices.single.message, l10n.noticeConnectTimeout);
+    expect(notices.single.tone, NoticeTone.error);
+
+    // 2. ConnectCancelled ends silently with no notice.
+    notices.clear();
+    core.onConnect = () async {
+      throw const CoreError.connectCancelled();
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices, isEmpty);
+
+    // 3. Cold-connect ban emits Kicked and throws ConnectRejected -> single ban notice (no double red box).
+    notices.clear();
+    core.onConnect = () async {
+      events.add(
+        const CoreEvent.kicked(
+          kind: CoreKickKind.ban,
+          invokerName: 'Mod',
+          reason: 'Flood',
+          banDurationMs: 60000,
+        ),
+      );
+      throw const CoreError.connectRejected();
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices.length, 1);
+    expect(notices.single.tone, NoticeTone.error);
+    expect(notices.single.message, contains('Flood'));
+
+    // 4. Identity upgrade started emits info notice + sets target; cancelling clears target silently.
+    notices.clear();
+    core.onConnect = () async {
+      events.add(const CoreEvent.state(state: CoreSessionState.disconnected()));
+      events.add(const CoreEvent.identityUpgrade(from: 8, to: 13));
+      throw const CoreError.identityUpgradeStarted();
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices.length, 1);
+    expect(notices.single.tone, NoticeTone.info);
+    expect(notices.single.message, l10n.identityUpgrading(13));
+    expect(container.read(sessionViewProvider).identityUpgradeTarget, 13);
+
+    notices.clear();
+    await container.read(sessionViewProvider.notifier).cancelIdentityUpgrade();
+    expect(core.cancelIdentityUpgradeCalls, 1);
+    expect(container.read(sessionViewProvider).identityUpgradeTarget, isNull);
+    expect(notices, isEmpty);
+  });
 }
 
 class _AudioCueCore extends _Core {
@@ -3037,5 +3132,32 @@ class _AudioRoutingCore extends _PermissionCore {
     currentInputId = input;
     currentOutputId = output;
     await super.setAudioDevices(input: input, output: output);
+  }
+}
+
+class _ConnectOutcomeCore extends _Core {
+  _ConnectOutcomeCore(super.eventsController);
+
+  Future<void> Function()? onConnect;
+  int cancelIdentityUpgradeCalls = 0;
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Future<void> connect({
+    required String id,
+    required String nickname,
+    ConnectAuthOptionsView? options,
+  }) async {
+    final handler = onConnect;
+    if (handler != null) {
+      await handler();
+    }
+  }
+
+  @override
+  Future<void> cancelIdentityUpgrade() async {
+    cancelIdentityUpgradeCalls++;
   }
 }
