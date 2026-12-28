@@ -491,12 +491,6 @@ abstract class AppLocalizations {
   /// **'Retrying…'**
   String get workspaceRetrying;
 
-  /// No description provided for @channelsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Channels'**
-  String get channelsSection;
-
   /// No description provided for @workspaceNoChannels.
   ///
   /// In en, this message translates to:

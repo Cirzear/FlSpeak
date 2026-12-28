@@ -122,7 +122,6 @@
   "avatarRequiresConnection": "Connect to a server to manage your avatar.",
   "workspaceDropped": "Disconnected",
   "workspaceRetrying": "Retrying…",
-  "channelsSection": "Channels",
   "workspaceNoChannels": "This server has no channels yet.",
   "workspaceOpenMenu": "Open channel menu",
   "channelPasswordProtected": "Channel password required",

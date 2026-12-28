@@ -233,9 +233,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceRetrying => 'Retrying…';
 
   @override
-  String get channelsSection => 'Channels';
-
-  @override
   String get workspaceNoChannels => 'This server has no channels yet.';
 
   @override

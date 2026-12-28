@@ -229,9 +229,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get workspaceRetrying => '正在重试…';
 
   @override
-  String get channelsSection => '频道';
-
-  @override
   String get workspaceNoChannels => '服务器还没有频道。';
 
   @override

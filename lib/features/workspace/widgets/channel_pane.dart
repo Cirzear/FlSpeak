@@ -74,24 +74,15 @@ class ChannelPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final scheme = context.scheme;
-    Widget buildTree(double extraBottomInset) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionLabel(label: l10n.channelsSection),
-        Expanded(
-          child: _ChannelTree(
-            onChannelSelected: onChannelSelected,
-            bottomInset: bottomInset + extraBottomInset,
-            onCompactDirectChat: onCompactDirectChat,
-            onCompactWatchStream: onCompactWatchStream,
-            onShowChannelDetails: onShowChannelDetails,
-            onShowChannelFiles: onShowChannelFiles,
-            onShowMemberDetails: onShowMemberDetails,
-          ),
-        ),
-      ],
+    Widget buildTree(double extraBottomInset) => _ChannelTree(
+      onChannelSelected: onChannelSelected,
+      bottomInset: bottomInset + extraBottomInset,
+      onCompactDirectChat: onCompactDirectChat,
+      onCompactWatchStream: onCompactWatchStream,
+      onShowChannelDetails: onShowChannelDetails,
+      onShowChannelFiles: onShowChannelFiles,
+      onShowMemberDetails: onShowMemberDetails,
     );
 
     return Surface(
@@ -392,7 +383,7 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
         return const SizedBox.shrink();
       }
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: Text(
           l10n.workspaceNoChannels,
           style: context.texts.bodySmall?.copyWith(
@@ -406,7 +397,7 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
     final dividerColor = dividerColorOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return PrismListView(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + widget.bottomInset),
+      padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + widget.bottomInset),
       estimatedItemExtent: 40,
       itemCount: rows.length,
       itemBuilder: (context, index) {
