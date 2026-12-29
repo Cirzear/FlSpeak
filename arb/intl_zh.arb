@@ -519,7 +519,7 @@
   "noticeConnectFailed": "无法连接到服务器。",
   "noticeConnectTimeout": "连接超时。",
   "noticeConnectDenied": "服务器拒绝了连接。",
-  "noticeInvalidParameterSize": "昵称或参数长度不符合服务器要求，请使用 3–30 个字符且不宜过长。",
+  "noticeInvalidParameterSize": "昵称或参数长度不符合服务器要求，请使用 3–30 个字符。",
   "noticeReconnectExhausted": "重连次数已用尽。",
   "noticeIdentityReadFailed": "无法读取身份。",
   "noticeIdentityUpgradeFailed": "身份提升失败。",

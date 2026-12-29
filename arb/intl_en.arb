@@ -519,7 +519,7 @@
   "noticeConnectFailed": "Could not connect to the server.",
   "noticeConnectTimeout": "The connection timed out.",
   "noticeConnectDenied": "The server refused the connection.",
-  "noticeInvalidParameterSize": "Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.",
+  "noticeInvalidParameterSize": "Nickname or parameter length was rejected by the server. Use 3–30 characters.",
   "noticeReconnectExhausted": "Reconnect attempts exhausted.",
   "noticeIdentityReadFailed": "Could not read the identity.",
   "noticeIdentityUpgradeFailed": "Identity upgrade failed.",

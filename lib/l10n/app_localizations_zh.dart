@@ -966,7 +966,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noticeConnectDenied => '服务器拒绝了连接。';
 
   @override
-  String get noticeInvalidParameterSize => '昵称或参数长度不符合服务器要求，请使用 3–30 个字符且不宜过长。';
+  String get noticeInvalidParameterSize => '昵称或参数长度不符合服务器要求，请使用 3–30 个字符。';
 
   @override
   String get noticeReconnectExhausted => '重连次数已用尽。';

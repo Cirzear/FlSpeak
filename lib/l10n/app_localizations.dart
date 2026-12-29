@@ -1868,7 +1868,7 @@ abstract class AppLocalizations {
   /// No description provided for @noticeInvalidParameterSize.
   ///
   /// In en, this message translates to:
-  /// **'Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.'**
+  /// **'Nickname or parameter length was rejected by the server. Use 3–30 characters.'**
   String get noticeInvalidParameterSize;
 
   /// No description provided for @noticeReconnectExhausted.

@@ -989,7 +989,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noticeInvalidParameterSize =>
-      'Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.';
+      'Nickname or parameter length was rejected by the server. Use 3–30 characters.';
 
   @override
   String get noticeReconnectExhausted => 'Reconnect attempts exhausted.';
