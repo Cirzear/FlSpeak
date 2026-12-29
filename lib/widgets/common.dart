@@ -174,7 +174,8 @@ class _ModalPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (context.isCompact) const SheetDragHandle(),
+        // 外层 Column 为 stretch，需包 Center 防止上游 SheetDragHandle 被横向拉满。
+        if (context.isCompact) const Center(child: SheetDragHandle()),
         Padding(
           padding: EdgeInsets.fromLTRB(20, context.isCompact ? 14 : 20, 12, 8),
           child: Row(
