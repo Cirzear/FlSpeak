@@ -12,13 +12,15 @@ import 'package:material_ui/material_ui.dart'
         TextButton;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
-import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'package:flspeak/core/models.dart';
 import 'package:flspeak/core/notices.dart';
+import 'package:flspeak/core/power_mode.dart';
 import 'package:flspeak/core/providers.dart';
 import 'package:flspeak/core/stream_publisher.dart';
 import 'package:flspeak/core/stream_viewer.dart';
@@ -352,6 +354,7 @@ Future<ProviderContainer> _mountViewerPane(
   Brightness brightness = Brightness.light,
   Locale locale = const Locale('zh'),
   Size size = const Size(900, 700),
+  bool disableAnimations = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -375,8 +378,11 @@ Future<ProviderContainer> _mountViewerPane(
         locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) =>
-            PrismRootScope(brightness: brightness, child: child!),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: PrismRootScope(brightness: brightness, child: child!),
+        ),
         home: const _StreamViewerHost(),
       ),
     ),
@@ -967,6 +973,288 @@ void main() {
       } finally {
         semantics.dispose();
       }
+    },
+  );
+
+  Future<void> enterFullscreenStream(
+    WidgetTester tester,
+    ProviderContainer container,
+    _FakeBindings bindings, {
+    bool hasAudio = true,
+  }) async {
+    final stream = StreamView(
+      id: 'stream-fs',
+      clientId: 2,
+      name: 'Alice Fullscreen',
+      hasAudio: hasAudio,
+    );
+    (container.read(sessionViewProvider.notifier) as _ViewerSession)
+        .publishStreams([stream]);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('stream-watch-stream-fs')));
+    await tester.pump();
+    await container
+        .read(streamViewerProvider.notifier)
+        .handleOffer(
+          streamId: 'stream-fs',
+          sourceClientId: 2,
+          sdp: _sampleOfferSdp,
+        );
+    bindings.peers.single.onAddStream?.call(
+      _FakeMediaStream(withAudio: hasAudio),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('stream-fullscreen-toggle')));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  AnimatedOpacity fullscreenControlsOpacity(WidgetTester tester) =>
+      tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('stream-fullscreen-controls')),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+
+  AnimatedSlide fullscreenControlsSlide(WidgetTester tester) =>
+      tester.widget<AnimatedSlide>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('stream-fullscreen-controls')),
+              matching: find.byType(AnimatedSlide),
+            )
+            .first,
+      );
+
+  MouseRegion fullscreenStageMouseRegion(WidgetTester tester) =>
+      tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('stream-fullscreen-stage')),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+  testWidgets(
+    'fullscreen controls auto-hide after inactivity without rebuilding video canvas and reveal on mouse movement',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final bindings = _FakeBindings();
+        final container = await _mountViewerPane(
+          tester,
+          bindings: bindings,
+          locale: const Locale('en'),
+        );
+        await enterFullscreenStream(tester, container, bindings);
+
+        final exitFinder = find.byKey(
+          const ValueKey('stream-fullscreen-exit-button'),
+        );
+        final videoView = find.byType(RTCVideoView);
+        final videoElement = tester.element(videoView);
+        final videoRenderObject = videoElement.renderObject;
+
+        final exitSemanticsFinder = find.semantics.byLabel(
+          en.streamExitFullscreen,
+        );
+
+        // Visible and interactive immediately upon entering fullscreen (inline
+        // banner + fullscreen overlay both expose exit-fullscreen semantics).
+        expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+        expect(fullscreenControlsSlide(tester).offset, Offset.zero);
+        expect(exitFinder.hitTestable(), findsOneWidget);
+        expect(fullscreenStageMouseRegion(tester).cursor, MouseCursor.defer);
+        expect(exitSemanticsFinder, findsExactly(2));
+
+        // Still visible before the 3-second inactivity delay elapses.
+        await tester.pump(const Duration(seconds: 2));
+        expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+        expect(exitFinder.hitTestable(), findsOneWidget);
+
+        // Auto-hides after 3 seconds and stops blocking hits or semantics.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+        expect(fullscreenControlsSlide(tester).offset.dy, greaterThan(0.0));
+        expect(exitFinder.hitTestable(), findsNothing);
+        expect(
+          fullscreenStageMouseRegion(tester).cursor,
+          SystemMouseCursors.none,
+        );
+        expect(exitSemanticsFinder, findsOne);
+        expect(tester.element(videoView), same(videoElement));
+        expect(tester.element(videoView).renderObject, same(videoRenderObject));
+
+        // Mouse movement over the stage wakes controls and cursor.
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: const Offset(200, 200));
+        await tester.pump();
+        await mouse.moveTo(const Offset(240, 200));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+        expect(exitFinder.hitTestable(), findsOneWidget);
+        expect(exitSemanticsFinder, findsExactly(2));
+        expect(fullscreenStageMouseRegion(tester).cursor, MouseCursor.defer);
+        expect(tester.element(videoView), same(videoElement));
+
+        // Let controls hide again, then verify a zero-delta hover at the exact
+        // same position does not spuriously wake them.
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+
+        await mouse.moveTo(const Offset(240, 200));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+
+        // Actual pointer movement reveals them again.
+        await mouse.moveTo(const Offset(260, 210));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'fullscreen controls stay visible while hovered or dragged and toggle on canvas tap',
+    (tester) async {
+      final bindings = _FakeBindings();
+      final container = await _mountViewerPane(
+        tester,
+        bindings: bindings,
+        locale: const Locale('en'),
+      );
+      await enterFullscreenStream(tester, container, bindings);
+
+      final controlsFinder = find.byKey(
+        const ValueKey('stream-fullscreen-controls'),
+      );
+      final exitFinder = find.byKey(
+        const ValueKey('stream-fullscreen-exit-button'),
+      );
+      final sliderFinder = find.byKey(
+        const ValueKey('stream-fullscreen-volume-slider'),
+      );
+
+      // Hovering over the control capsule pauses auto-hide indefinitely.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(200, 200));
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(controlsFinder));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+      expect(exitFinder.hitTestable(), findsOneWidget);
+
+      // Leaving the capsule resumes auto-hide.
+      await mouse.moveTo(const Offset(200, 180));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+
+      // Tapping the video canvas reveals controls; tapping again hides immediately.
+      await tester.tapAt(const Offset(450, 200));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+
+      // Tapping non-button space inside the capsule does not fall through to hide.
+      final controlsRect = tester.getRect(controlsFinder);
+      await tester.tapAt(
+        Offset(controlsRect.left + 14, controlsRect.center.dy),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+
+      // Dragging the volume slider outside the capsule bounds keeps controls visible
+      // until release.
+      final touch = await tester.startGesture(tester.getCenter(sliderFinder));
+      await tester.pump();
+      await touch.moveTo(const Offset(450, 120));
+      await tester.pump(const Duration(seconds: 5));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+
+      await touch.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+
+      // Right-click while hidden still opens the stream stats context menu.
+      await tester.tapAt(
+        const Offset(450, 200),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(en.streamQualityStats), findsOneWidget);
+      await tester.tap(find.text(en.streamQualityStats));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('stream-quality-overlay')),
+        findsOneWidget,
+      );
+
+      // Dismiss the checked context menu, then tap canvas to toggle controls.
+      await tester.tapAt(const Offset(100, 100));
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(450, 200));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+
+      await tester.tapAt(const Offset(450, 200));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+    },
+  );
+
+  testWidgets(
+    'fullscreen controls cancel auto-hide timer during background sleep and honor reduced motion',
+    (tester) async {
+      final bindings = _FakeBindings();
+      final container = await _mountViewerPane(
+        tester,
+        bindings: bindings,
+        disableAnimations: true,
+      );
+      await enterFullscreenStream(tester, container, bindings);
+
+      // Entering background sleep cancels the pending auto-hide timer.
+      container
+          .read(appPowerModeProvider.notifier)
+          .updateLifecycleState(AppLifecycleState.hidden);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      expect(fullscreenControlsOpacity(tester).opacity, 1.0);
+
+      // Returning to foreground re-arms auto-hide, and reduced motion snaps
+      // without slide offset or animation duration.
+      container
+          .read(appPowerModeProvider.notifier)
+          .updateLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(fullscreenControlsOpacity(tester).opacity, 0.0);
+      expect(fullscreenControlsOpacity(tester).duration, Duration.zero);
+      expect(fullscreenControlsSlide(tester).offset, Offset.zero);
+      expect(
+        find
+            .byKey(const ValueKey('stream-fullscreen-exit-button'))
+            .hitTestable(),
+        findsNothing,
+      );
     },
   );
 }

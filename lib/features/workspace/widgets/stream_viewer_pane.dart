@@ -18,11 +18,13 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../core/models.dart';
 import '../../../core/notices.dart';
+import '../../../core/power_mode.dart';
 import '../../../core/preferences.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_publisher.dart';
 import '../../../core/stream_viewer.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../theme/app_motion.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/common.dart';
 import '../../../widgets/monogram.dart';
