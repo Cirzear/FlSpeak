@@ -18,7 +18,7 @@
   "loggingUnavailable": "文件日志不可用。",
   "commonRetry": "重试",
   "connectAddressLabel": "服务器地址",
-  "connectAddressHint": "ts.example.com:9987",
+  "connectAddressHint": "ts.example.com",
   "connectNicknameLabel": "昵称",
   "nicknameInvalidLength": "昵称需为 {min}–{max} 个字符。",
   "@nicknameInvalidLength": {

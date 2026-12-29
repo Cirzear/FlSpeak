@@ -1450,6 +1450,111 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'cancelling server password prompt clears connecting state and re-enables row removal',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final controller = _PasswordRejectingSessionController();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_FakeCore()),
+            sessionViewProvider.overrideWith(() => controller),
+            preferencesStoreProvider.overrideWithValue(
+              PreferencesStore.inMemory(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const ConnectPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ServerRow).first);
+      // Dialog opens while the row behind it is still in connecting state (infinite spin).
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.byKey(const ValueKey('connect-auth-password-field')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('connect-auth-cancel')));
+      // Cancelling must immediately stop the connecting spinner and settle.
+      await tester.pumpAndSettle();
+
+      expect(find.text(_zh.sessionConnecting), findsNothing);
+      expect(
+        tester.widget<ServerRow>(find.byType(ServerRow).first).connecting,
+        isFalse,
+      );
+      expect(
+        tester.widget<ServerRow>(find.byType(ServerRow).first).enabled,
+        isTrue,
+      );
+
+      // Context menu must open again and allow removing the server.
+      await tester.tap(find.byType(ServerRow).first, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_zh.serverRemoveFromList));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('server-remove-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(controller.removedIds, ['a']);
+      expect(find.byType(ServerRow), findsOneWidget);
+    },
+  );
+}
+
+class _PasswordRejectingSessionController extends SessionController {
+  final removedIds = <String>[];
+
+  @override
+  SessionView build() => const SessionView(
+    state: CoreSessionState.disconnected(),
+    servers: _switchServers,
+  );
+
+  @override
+  Future<bool> connect({
+    required String id,
+    required String nickname,
+    ConnectAuthOptionsView? options,
+    bool passwordPrompt = false,
+  }) async {
+    state = state.copyWith(
+      state: const CoreSessionState.connecting(),
+      activeServerId: id,
+      busy: true,
+    );
+    state = state.copyWith(
+      state: const CoreSessionState.disconnected(),
+      activeServerId: null,
+      busy: false,
+    );
+    throw const CoreError.serverPasswordRequired(message: '1028');
+  }
+
+  @override
+  Future<void> removeServer(String id) async {
+    removedIds.add(id);
+    state = state.copyWith(
+      servers: state.servers.where((server) => server.id != id).toList(),
+    );
+  }
 }
 
 class _TwoServersSessionController extends SessionController {

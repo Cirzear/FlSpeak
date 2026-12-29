@@ -73,6 +73,17 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     }
   }
 
+  void _setPendingServerId(String? id) {
+    if (_pendingServerId == id) {
+      return;
+    }
+    if (!mounted) {
+      _pendingServerId = id;
+      return;
+    }
+    setState(() => _pendingServerId = id);
+  }
+
   Future<void> _connect(ServerProfileView profile) async {
     if (!mounted || _pendingServerId != null) {
       return;
@@ -86,13 +97,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
       return;
     }
 
-    _pendingServerId = profile.id;
-    final ok = await connectWithAuthPrompts(
-      context: context,
-      ref: ref,
-      profile: profile,
-      nickname: ref.read(activeIdentityProvider).nickname,
-    );
+    _setPendingServerId(profile.id);
+    final bool ok;
+    try {
+      ok = await connectWithAuthPrompts(
+        context: context,
+        ref: ref,
+        profile: profile,
+        nickname: ref.read(activeIdentityProvider).nickname,
+      );
+    } catch (_) {
+      _setPendingServerId(null);
+      rethrow;
+    }
     if (!mounted) {
       return;
     }
@@ -100,7 +117,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     final next = ref.read(sessionViewProvider);
     if (next.connected && next.activeServerId == profile.id) {
       if (_pendingServerId == profile.id) {
-        _pendingServerId = null;
+        _setPendingServerId(null);
         ref
             .read(preferencesProvider.notifier)
             .markConnected(profile.id, DateTime.now());
@@ -110,7 +127,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     }
     if (!ok ||
         (next.activeServerId != null && next.activeServerId != profile.id)) {
-      _pendingServerId = null;
+      _setPendingServerId(null);
     }
   }
 
@@ -210,7 +227,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
           return;
         }
         if (next.connected && next.activeServerId == pending) {
-          _pendingServerId = null;
+          _setPendingServerId(null);
           ref
               .read(preferencesProvider.notifier)
               .markConnected(pending, DateTime.now());
@@ -227,7 +244,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                 next.activeServerId != null &&
                 next.activeServerId != pending)) {
           // 只有明确的失败/换目标才放掉连接中状态；busy 结束不等于连上。
-          _pendingServerId = null;
+          _setPendingServerId(null);
         }
       },
     );

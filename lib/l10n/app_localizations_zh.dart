@@ -64,7 +64,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectAddressLabel => '服务器地址';
 
   @override
-  String get connectAddressHint => 'ts.example.com:9987';
+  String get connectAddressHint => 'ts.example.com';
 
   @override
   String get connectNicknameLabel => '昵称';

@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectAddressHint.
   ///
   /// In en, this message translates to:
-  /// **'ts.example.com:9987'**
+  /// **'ts.example.com'**
   String get connectAddressHint;
 
   /// No description provided for @connectNicknameLabel.
