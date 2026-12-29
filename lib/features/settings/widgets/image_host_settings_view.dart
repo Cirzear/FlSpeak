@@ -838,10 +838,6 @@ class _ImageHostSettingsViewState extends ConsumerState<ImageHostSettingsView> {
                   child: Text(l10n.cloudImageGetCode),
                 ),
         ),
-        if (hasQuotaCard) ...[
-          _buildCloudQuotaCard(context, l10n, health),
-          const SizedBox(height: 12),
-        ],
         SurfaceCard(
           key: const ValueKey('image-host-cloud-cdk-card'),
           child: Padding(
@@ -970,6 +966,10 @@ class _ImageHostSettingsViewState extends ConsumerState<ImageHostSettingsView> {
             ),
           ),
         ),
+        if (hasQuotaCard) ...[
+          const SizedBox(height: 12),
+          _buildCloudQuotaCard(context, l10n, health),
+        ],
       ],
     );
   }

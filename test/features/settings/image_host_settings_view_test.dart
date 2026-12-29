@@ -368,14 +368,6 @@ void main() {
             .data,
         zh.cloudImageDailyDevices(2, 5),
       );
-      // Quota status card sits above the CDK input card when a code is saved.
-      final quotaY = tester
-          .getTopLeft(find.byKey(const ValueKey('image-host-cloud-quota-card')))
-          .dy;
-      final cdkCardY = tester
-          .getTopLeft(find.byKey(const ValueKey('image-host-cloud-cdk-card')))
-          .dy;
-      expect(quotaY, lessThan(cdkCardY));
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.text(zh.commonCancel), findsNothing);
 
