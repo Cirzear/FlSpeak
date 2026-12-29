@@ -55,7 +55,6 @@ class StreamPublisherState {
     this.resolution = ScreenShareResolutionPreset.p720,
     this.frameRate = ScreenShareFrameRatePreset.fps30,
     this.hasAudio = false,
-    this.isAudioMuted = false,
     this.isAudioEnded = false,
     this.isStarting = false,
     this.isSharing = false,
@@ -71,7 +70,6 @@ class StreamPublisherState {
   final ScreenShareResolutionPreset resolution;
   final ScreenShareFrameRatePreset frameRate;
   final bool hasAudio;
-  final bool isAudioMuted;
   final bool isAudioEnded;
   final bool isStarting;
   final bool isSharing;
@@ -94,7 +92,6 @@ class StreamPublisherState {
     ScreenShareResolutionPreset? resolution,
     ScreenShareFrameRatePreset? frameRate,
     bool? hasAudio,
-    bool? isAudioMuted,
     bool? isAudioEnded,
     bool? isStarting,
     bool? isSharing,
@@ -111,7 +108,6 @@ class StreamPublisherState {
       resolution: resolution ?? this.resolution,
       frameRate: frameRate ?? this.frameRate,
       hasAudio: hasAudio ?? this.hasAudio,
-      isAudioMuted: isAudioMuted ?? this.isAudioMuted,
       isAudioEnded: isAudioEnded ?? this.isAudioEnded,
       isStarting: isStarting ?? this.isStarting,
       isSharing: isSharing ?? this.isSharing,
@@ -561,7 +557,6 @@ class StreamPublisherController extends _StreamPublisherControllerBase
 
       state = state.copyWith(
         hasAudio: hasAudioTrack,
-        isAudioMuted: false,
         isAudioEnded: false,
         isStarting: true,
         isSharing: true,
@@ -648,25 +643,6 @@ class StreamPublisherController extends _StreamPublisherControllerBase
       // Ignore host cleanup errors during teardown.
       _logIgnoredPublisherError('stop_host_audio_capture', e);
     }
-  }
-
-  /// Mutes or unmutes the local shared audio track mid-stream without
-  /// renegotiating or calling `setupstream` again.
-  void setAudioMuted(bool muted) {
-    if (!state.isActive || !state.hasAudio || state.isAudioEnded) return;
-    if (state.isAudioMuted == muted) return;
-    final audioTracks = _localStream?.getAudioTracks();
-    if (audioTracks != null) {
-      for (final track in audioTracks) {
-        track.enabled = !muted;
-      }
-    }
-    state = state.copyWith(isAudioMuted: muted);
-  }
-
-  /// Toggles local mute on the shared screen audio track.
-  void toggleAudioMute() {
-    setAudioMuted(!state.isAudioMuted);
   }
 
   /// Handles `CoreEvent_ScreenSharePublished` from the Rust session actor.

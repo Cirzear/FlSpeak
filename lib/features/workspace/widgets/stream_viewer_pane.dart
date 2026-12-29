@@ -268,7 +268,6 @@ class _StreamBanner extends StatelessWidget {
     this.containerKey,
     required this.title,
     this.leadingSemanticLabel,
-    this.badge,
     required this.actions,
     this.content,
     this.contentHeight,
@@ -277,7 +276,6 @@ class _StreamBanner extends StatelessWidget {
   final Key? containerKey;
   final String title;
   final String? leadingSemanticLabel;
-  final Widget? badge;
   final List<Widget> actions;
   final Widget? content;
   final double? contentHeight;
@@ -316,7 +314,6 @@ class _StreamBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (badge != null) ...[const SizedBox(width: 8), badge!],
                   for (final action in actions) ...[
                     const SizedBox(width: 4),
                     action,
@@ -353,7 +350,6 @@ class _StreamPublisherBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final scheme = context.scheme;
     final publisherController = ref.read(streamPublisherProvider.notifier);
     final renderer = publisher.renderer;
     final sourceLabel =
@@ -367,21 +363,10 @@ class _StreamPublisherBanner extends ConsumerWidget {
         math.min(216.0, math.max(100.0, (viewportHeight - 290.0) * 0.45));
 
     final publisherActions = <Widget>[
-      if (publisher.isSharing && publisher.hasAudio && !publisher.isAudioEnded)
-        IconButton(
-          key: const ValueKey('stream-publisher-audio-mute-toggle'),
-          onPressed: publisherController.toggleAudioMute,
-          icon: Icon(
-            publisher.isAudioMuted
-                ? Icons.volume_off_rounded
-                : Icons.volume_up_rounded,
-            size: IconSizes.medium,
-            color: publisher.isAudioMuted ? scheme.error : null,
-            semanticLabel: publisher.isAudioMuted
-                ? l10n.streamPublisherUnmuteAudio
-                : l10n.streamPublisherMuteAudio,
-          ),
-        ),
+      _PublisherViewerCountTrigger(
+        viewerCount: publisher.viewerCount,
+        explicitView: explicitView,
+      ),
       if (renderer != null)
         IconButton(
           key: const ValueKey('stream-publisher-preview-toggle'),
@@ -404,16 +389,11 @@ class _StreamPublisherBanner extends ConsumerWidget {
       leadingSemanticLabel: sourceLabel == l10n.streamSharing
           ? null
           : l10n.streamSharing,
-      badge: _PublisherViewerCountTrigger(
-        viewerCount: publisher.viewerCount,
-        explicitView: explicitView,
-      ),
       actions: [
-        if (publisherActions.isNotEmpty)
-          TonalButtonGroup(
-            size: TonalButtonSize.compact,
-            children: publisherActions,
-          ),
+        TonalButtonGroup(
+          size: TonalButtonSize.compact,
+          children: publisherActions,
+        ),
       ],
       contentHeight: previewHeight,
       content: publisher.isPreviewExpanded && renderer != null
@@ -665,29 +645,23 @@ class _PublisherViewerCountTrigger extends StatelessWidget {
   final int viewerCount;
   final SessionView? explicitView;
 
-  Widget _buildChip(BuildContext context, VoidCallback onTap) {
+  Widget _buildTrigger(BuildContext context, VoidCallback onTap) {
     final l10n = AppLocalizations.of(context);
     final label = l10n.streamViewerCount(viewerCount);
-    final buttonSize = TonalButtonSize.compact.button;
-    return ElasticPress(
-      child: PressSurface(
-        key: const ValueKey('stream-publisher-viewer-count'),
-        fill: context.raisedSurfaceColor,
-        shape: AppShape.full,
-        look: PressLook.tint,
-        foreground: context.scheme.onSurface,
+    return FilledButton(
+      key: const ValueKey('stream-publisher-viewer-count'),
+      style: ButtonStyle(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         textStyle: context.texts.labelLarge?.copyWith(
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        minimum: BoxConstraints(minWidth: buttonSize, minHeight: buttonSize),
-        onPressed: onTap,
-        child: Semantics(
-          label: '${l10n.streamViewersTitle}: $label',
-          excludeSemantics: true,
-          child: Text('$viewerCount', maxLines: 1),
-        ),
+      ),
+      onPressed: onTap,
+      child: Semantics(
+        label: '${l10n.streamViewersTitle}: $label',
+        excludeSemantics: true,
+        child: Text('$viewerCount', maxLines: 1),
       ),
     );
   }
@@ -696,7 +670,7 @@ class _PublisherViewerCountTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (context.isCompact) {
-      return _buildChip(
+      return _buildTrigger(
         context,
         () => unawaited(
           showAppModal<void>(
@@ -712,7 +686,7 @@ class _PublisherViewerCountTrigger extends StatelessWidget {
     }
     return PopupAnchor(
       bare: true,
-      targetBuilder: (open) => _buildChip(context, open),
+      targetBuilder: (open) => _buildTrigger(context, open),
       popupBuilder: (popupContext) => SurfaceCard(
         key: const ValueKey('stream-publisher-viewer-list'),
         shape: AppShape.md,

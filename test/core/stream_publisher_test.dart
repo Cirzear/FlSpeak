@@ -2741,12 +2741,6 @@ void main() {
       ]);
       expect(peer1.transceiversList[1].streamIds, ['mac-display-stream']);
 
-      // Mute toggles track.enabled without re-registering stream.
-      publisher.toggleAudioMute();
-      expect(hostAudioTrack.enabled, isFalse);
-      expect(container.read(streamPublisherProvider).isAudioMuted, isTrue);
-      expect(core.startedShares, hasLength(1));
-
       // Unrelated trackId onAudioTrackEnded is ignored.
       bindings.emitHostAudioEnded('other-track-id');
       expect(container.read(streamPublisherProvider).isAudioEnded, isFalse);
@@ -3127,99 +3121,87 @@ void main() {
       },
     );
 
-    test('mid-stream audio mute toggles track.enabled without re-setupstream, and audioTrack.onEnded keeps video alive', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    test(
+      'audioTrack.onEnded keeps video alive and emits audio ended notice',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
-      final events = StreamController<CoreEvent>.broadcast();
-      final core = _FakeCoreSession(events);
-      final audioTrack = _FakeMediaStreamTrack(
-        trackId: 'audio-live-1',
-        trackKind: 'audio',
-      );
-      final videoTrack = _FakeMediaStreamTrack(
-        trackId: 'video-live-1',
-        trackKind: 'video',
-      );
-      final bindings = _FakePublisherWebRtcBindings(
-        capabilities: const ScreenAudioCapabilities(
-          screenAudioSupported: true,
-          screenAudioExcludesSelf: true,
-          windowAudioSupported: true,
-          windowAudioExcludesSelf: true,
-          backend: 'wasapi_process_loopback',
-        ),
-        displayStream: _FakeMediaStream(
-          'av-stream',
-          videoTracks: [videoTrack],
-          audioTracks: [audioTrack],
-        ),
-      );
-
-      final container = ProviderContainer(
-        overrides: [
-          coreSessionProvider.overrideWithValue(core),
-          webRtcBindingsProvider.overrideWithValue(bindings),
-        ],
-      );
-      addTearDown(() async {
-        await events.close();
-        container.dispose();
-      });
-
-      container.read(sessionViewProvider);
-      events.add(
-        const CoreEvent.state(
-          state: CoreSessionState.connected(
-            clientId: 1,
-            channelId: 5,
-            screenShareSupported: true,
+        final events = StreamController<CoreEvent>.broadcast();
+        final core = _FakeCoreSession(events);
+        final audioTrack = _FakeMediaStreamTrack(
+          trackId: 'audio-live-1',
+          trackKind: 'audio',
+        );
+        final videoTrack = _FakeMediaStreamTrack(
+          trackId: 'video-live-1',
+          trackKind: 'video',
+        );
+        final bindings = _FakePublisherWebRtcBindings(
+          capabilities: const ScreenAudioCapabilities(
+            screenAudioSupported: true,
+            screenAudioExcludesSelf: true,
+            windowAudioSupported: true,
+            windowAudioExcludesSelf: true,
+            backend: 'wasapi_process_loopback',
           ),
-        ),
-      );
-      await _pumpEventQueue();
+          displayStream: _FakeMediaStream(
+            'av-stream',
+            videoTracks: [videoTrack],
+            audioTracks: [audioTrack],
+          ),
+        );
 
-      final publisher = container.read(streamPublisherProvider.notifier);
-      expect(
-        await publisher.startScreenShare(
-          sourceId: 'screen:0',
-          sourceName: 'Entire Screen',
-          audio: true,
-        ),
-        isTrue,
-      );
-      expect(core.startedShares, hasLength(1));
-      expect(audioTrack.enabled, isTrue);
+        final container = ProviderContainer(
+          overrides: [
+            coreSessionProvider.overrideWithValue(core),
+            webRtcBindingsProvider.overrideWithValue(bindings),
+          ],
+        );
+        addTearDown(() async {
+          await events.close();
+          container.dispose();
+        });
 
-      publisher.toggleAudioMute();
-      expect(container.read(streamPublisherProvider).isAudioMuted, isTrue);
-      expect(container.read(streamPublisherProvider).hasAudio, isTrue);
-      expect(audioTrack.enabled, isFalse);
-      expect(core.startedShares, hasLength(1));
+        container.read(sessionViewProvider);
+        events.add(
+          const CoreEvent.state(
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
+          ),
+        );
+        await _pumpEventQueue();
 
-      publisher.setAudioMuted(false);
-      expect(container.read(streamPublisherProvider).isAudioMuted, isFalse);
-      expect(audioTrack.enabled, isTrue);
-      expect(core.startedShares, hasLength(1));
+        final publisher = container.read(streamPublisherProvider.notifier);
+        expect(
+          await publisher.startScreenShare(
+            sourceId: 'screen:0',
+            sourceName: 'Entire Screen',
+            audio: true,
+          ),
+          isTrue,
+        );
+        expect(core.startedShares, hasLength(1));
+        expect(audioTrack.enabled, isTrue);
 
-      // Audio track ends mid-stream: video keeps sharing, notice emitted.
-      audioTrack.onEnded?.call();
-      await _pumpEventQueue();
+        // Audio track ends mid-stream: video keeps sharing, notice emitted.
+        audioTrack.onEnded?.call();
+        await _pumpEventQueue();
 
-      final pubState = container.read(streamPublisherProvider);
-      expect(pubState.isSharing, isTrue);
-      expect(pubState.hasAudio, isTrue);
-      expect(pubState.isAudioEnded, isTrue);
-      expect(videoTrack.isStopped, isFalse);
-      expect(core.stopShareCalls, 0);
-      expect(container.read(noticeCenterProvider).map((n) => n.code), [
-        NoticeCode.screenShareAudioEnded,
-      ]);
-
-      // Mute toggle after audio ended is a no-op.
-      publisher.toggleAudioMute();
-      expect(container.read(streamPublisherProvider).isAudioMuted, isFalse);
-    });
+        final pubState = container.read(streamPublisherProvider);
+        expect(pubState.isSharing, isTrue);
+        expect(pubState.hasAudio, isTrue);
+        expect(pubState.isAudioEnded, isTrue);
+        expect(videoTrack.isStopped, isFalse);
+        expect(core.stopShareCalls, 0);
+        expect(container.read(noticeCenterProvider).map((n) => n.code), [
+          NoticeCode.screenShareAudioEnded,
+        ]);
+      },
+    );
 
     test('fixes a=inactive -> a=sendonly on verbatim publisher offer and enables stereo Opus by default when audio is active', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;

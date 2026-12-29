@@ -614,8 +614,6 @@
   "streamMute": "Mute stream",
   "streamUnmute": "Unmute stream",
   "streamVolume": "Stream volume",
-  "streamPublisherMuteAudio": "Mute shared audio",
-  "streamPublisherUnmuteAudio": "Unmute shared audio",
   "streamExpand": "Expand stream",
   "streamCollapse": "Collapse stream",
   "streamFullscreen": "Enter fullscreen",

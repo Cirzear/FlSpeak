@@ -614,8 +614,6 @@
   "streamMute": "静音画面",
   "streamUnmute": "取消静音画面",
   "streamVolume": "共享音量",
-  "streamPublisherMuteAudio": "静音共享声音",
-  "streamPublisherUnmuteAudio": "取消静音共享声音",
   "streamExpand": "展开画面",
   "streamCollapse": "收起画面",
   "streamFullscreen": "全屏观看",

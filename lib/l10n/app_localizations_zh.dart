@@ -1156,12 +1156,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get streamVolume => '共享音量';
 
   @override
-  String get streamPublisherMuteAudio => '静音共享声音';
-
-  @override
-  String get streamPublisherUnmuteAudio => '取消静音共享声音';
-
-  @override
   String get streamExpand => '展开画面';
 
   @override

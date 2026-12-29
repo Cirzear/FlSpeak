@@ -628,7 +628,7 @@ void main() {
   );
 
   testWidgets(
-    'publisher banner shows mid-stream mute toggle when sharing audio and hides it after audio ends',
+    'publisher banner omits speaker mute toggle when sharing audio and emits notice if audio ends',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -658,66 +658,6 @@ void main() {
           .handlePublished(streamId: 'pub-audio');
       await tester.pump();
 
-      final pubMuteFinder = find.byKey(
-        const ValueKey('stream-publisher-audio-mute-toggle'),
-      );
-      expect(pubMuteFinder, findsOneWidget);
-      expect(
-        find.bySemanticsLabel(zh.streamPublisherMuteAudio),
-        findsOneWidget,
-      );
-      expect(bindings.lastCapturedStream?.audioTrack?.enabled, isTrue);
-
-      // Mute shared audio mid-stream.
-      await tester.tap(pubMuteFinder);
-      await tester.pump();
-      expect(container.read(streamPublisherProvider).isAudioMuted, isTrue);
-      expect(bindings.lastCapturedStream?.audioTrack?.enabled, isFalse);
-      expect(
-        find.bySemanticsLabel(zh.streamPublisherUnmuteAudio),
-        findsOneWidget,
-      );
-
-      // Unmute shared audio mid-stream.
-      await tester.tap(pubMuteFinder);
-      await tester.pump();
-      expect(container.read(streamPublisherProvider).isAudioMuted, isFalse);
-      expect(bindings.lastCapturedStream?.audioTrack?.enabled, isTrue);
-
-      // When shared audio track ends unexpectedly, hide mute button and emit notice.
-      bindings.lastCapturedStream?.audioTrack?.onEnded?.call();
-      await tester.pump();
-
-      expect(container.read(streamPublisherProvider).isAudioEnded, isTrue);
-      expect(pubMuteFinder, findsNothing);
-      expect(
-        container.read(noticeCenterProvider).first.code,
-        NoticeCode.screenShareAudioEnded,
-      );
-    },
-  );
-
-  testWidgets(
-    'publisher banner hides audio mute toggle when sharing video only',
-    (tester) async {
-      final bindings = _FakeBindings(
-        capabilities: ScreenAudioCapabilities.unsupported,
-      );
-      final container = await _mountViewerPane(tester, bindings: bindings);
-
-      final started = await container
-          .read(sessionViewProvider.notifier)
-          .startScreenShare(
-            sourceId: 'screen:1',
-            sourceName: 'Display 1',
-            audio: false,
-          );
-      expect(started, isTrue);
-      container
-          .read(streamPublisherProvider.notifier)
-          .handlePublished(streamId: 'pub-video');
-      await tester.pump();
-
       expect(
         find.byKey(const ValueKey('stream-publisher-banner')),
         findsOneWidget,
@@ -725,6 +665,19 @@ void main() {
       expect(
         find.byKey(const ValueKey('stream-publisher-audio-mute-toggle')),
         findsNothing,
+      );
+      expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+      expect(find.byIcon(Icons.volume_off_rounded), findsNothing);
+      expect(bindings.lastCapturedStream?.audioTrack?.enabled, isTrue);
+
+      // When shared audio track ends unexpectedly, mark audio ended and emit notice.
+      bindings.lastCapturedStream?.audioTrack?.onEnded?.call();
+      await tester.pump();
+
+      expect(container.read(streamPublisherProvider).isAudioEnded, isTrue);
+      expect(
+        container.read(noticeCenterProvider).first.code,
+        NoticeCode.screenShareAudioEnded,
       );
     },
   );
@@ -757,12 +710,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final buttonGroup = find.byType(TonalButtonGroup);
       final viewerChip = find.byKey(
         const ValueKey('stream-publisher-viewer-count'),
       );
+      final previewToggle = find.byKey(
+        const ValueKey('stream-publisher-preview-toggle'),
+      );
+      expect(
+        find.descendant(of: buttonGroup, matching: viewerChip),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: buttonGroup, matching: previewToggle),
+        findsOneWidget,
+      );
       expect(
         tester.getSize(viewerChip).height,
-        tester.getSize(find.byType(TonalButtonGroup)).height,
+        tester.getSize(buttonGroup).height,
       );
       expect(
         find.descendant(of: viewerChip, matching: find.text('1')),

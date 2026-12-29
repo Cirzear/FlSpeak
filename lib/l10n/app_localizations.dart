@@ -2225,18 +2225,6 @@ abstract class AppLocalizations {
   /// **'Stream volume'**
   String get streamVolume;
 
-  /// No description provided for @streamPublisherMuteAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Mute shared audio'**
-  String get streamPublisherMuteAudio;
-
-  /// No description provided for @streamPublisherUnmuteAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Unmute shared audio'**
-  String get streamPublisherUnmuteAudio;
-
   /// No description provided for @streamExpand.
   ///
   /// In en, this message translates to:

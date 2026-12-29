@@ -1190,12 +1190,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streamVolume => 'Stream volume';
 
   @override
-  String get streamPublisherMuteAudio => 'Mute shared audio';
-
-  @override
-  String get streamPublisherUnmuteAudio => 'Unmute shared audio';
-
-  @override
   String get streamExpand => 'Expand stream';
 
   @override
