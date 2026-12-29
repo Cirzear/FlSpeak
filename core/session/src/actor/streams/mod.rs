@@ -363,6 +363,13 @@ fn spawn_best_effort_leave_notifying(
         if let Err(err) = res
             && !err.is_not_connected()
         {
+            tracing::warn!(
+                target: "session",
+                op = "leave_stream",
+                stream_id = %stream_id,
+                error = %err,
+                "failed to leave screen share"
+            );
             emit(
                 &events,
                 SessionEvent::Log {
@@ -375,7 +382,18 @@ fn spawn_best_effort_leave_notifying(
     closed_rx
 }
 
-/// 命令失败回送前先落盘 WARN，携带操作名与关联流 id。
+pub(super) fn stream_error_code(err: &SessionError) -> &'static str {
+    match err {
+        SessionError::ScreenShareUnsupported => "screen_share_unsupported",
+        SessionError::NotConnected => "not_connected",
+        SessionError::NotInChannel => "not_in_channel",
+        SessionError::Timeout => "timeout",
+        SessionError::Stream(_) => "stream_error",
+        _ => "protocol_error",
+    }
+}
+
+/// 命令失败回送前先落盘 WARN，携带操作名、关联流 id 与稳定错误码。
 fn reply_stream_err(
     op: &'static str,
     stream_id: &str,
@@ -386,6 +404,7 @@ fn reply_stream_err(
         target: "session",
         op,
         stream_id = %stream_id,
+        code = stream_error_code(&err),
         error = %err,
         "screen share command failed"
     );
@@ -397,6 +416,13 @@ fn spawn_best_effort_stop(stream: PublishedStreamHandle, events: broadcast::Send
         if let Err(err) = stream.stop(0).await
             && !err.is_not_connected()
         {
+            tracing::warn!(
+                target: "session",
+                op = "stop_screen_share",
+                stream_id = %stream.id(),
+                error = %err,
+                "failed to stop screen share"
+            );
             emit(
                 &events,
                 SessionEvent::Log {
@@ -419,6 +445,17 @@ fn cancel_joining_watch(
         return spawn_best_effort_leave_notifying(view, events);
     }
     done
+}
+
+#[derive(Debug)]
+pub(crate) struct StreamCommandFinish {
+    pub(super) op: &'static str,
+    pub(super) stream_id: String,
+    pub(super) epoch: u64,
+    pub(super) stream_epoch: u64,
+    pub(super) require_matching_epoch: bool,
+    pub(super) outcome: Result<(), StreamError>,
+    pub(super) reply: oneshot::Sender<Result<(), SessionError>>,
 }
 
 impl Actor {
@@ -598,16 +635,18 @@ impl Actor {
         self.sync_streams_view();
     }
 
-    pub(super) fn handle_stream_command_finished(
-        &self,
-        epoch: u64,
-        stream_epoch: u64,
-        require_matching_epoch: bool,
-        outcome: Result<(), StreamError>,
-        reply: oneshot::Sender<Result<(), SessionError>>,
-    ) {
+    pub(super) fn handle_stream_command_finished(&self, finished: StreamCommandFinish) {
+        let StreamCommandFinish {
+            op,
+            stream_id,
+            epoch,
+            stream_epoch,
+            require_matching_epoch,
+            outcome,
+            reply,
+        } = finished;
         if epoch != self.connection_epoch {
-            reply_stream_err("stream_command", "", reply, SessionError::NotConnected);
+            reply_stream_err(op, &stream_id, reply, SessionError::NotConnected);
             return;
         }
         if require_matching_epoch && !self.streams.matches_epoch(stream_epoch) {
@@ -615,14 +654,14 @@ impl Actor {
                 Err(err) => stream_error(err),
                 Ok(()) => SessionError::Stream("screen share session has ended".into()),
             };
-            reply_stream_err("stream_command", "", reply, err);
+            reply_stream_err(op, &stream_id, reply, err);
             return;
         }
         match outcome.map_err(stream_error) {
             Ok(()) => {
                 let _ = reply.send(Ok(()));
             }
-            Err(err) => reply_stream_err("stream_command", "", reply, err),
+            Err(err) => reply_stream_err(op, &stream_id, reply, err),
         }
     }
 
@@ -734,13 +773,20 @@ impl Actor {
                 }
             }
             StreamsEvent::Error(err) => match err {
-                StreamError::Unsupported(_) => {
+                StreamError::Unsupported(err) => {
                     let should_log = self.streams.session.as_mut().is_some_and(|session| {
                         let first = !session.unsupported_logged;
                         session.unsupported_logged = true;
                         first
                     });
                     if should_log {
+                        tracing::info!(
+                            target: "session",
+                            code = "screen_share_unsupported",
+                            server_family = %err.family,
+                            server_version = %err.version,
+                            "server does not support screen sharing"
+                        );
                         self.emit(SessionEvent::Log {
                             level: "info".into(),
                             message: "server does not support TS6 screen sharing".into(),
@@ -749,6 +795,12 @@ impl Actor {
                 }
                 StreamError::Aborted => {}
                 other => {
+                    tracing::warn!(
+                        target: "session",
+                        code = "stream_bus_error",
+                        error = %other,
+                        "screen share bus error"
+                    );
                     self.emit(SessionEvent::Log {
                         level: "warn".into(),
                         message: format!("screen share error: {other}"),
@@ -756,6 +808,13 @@ impl Actor {
                 }
             },
             StreamsEvent::Warning(warning) => {
+                tracing::warn!(
+                    target: "session",
+                    code = "stream_bus_warning",
+                    stream_id = %warning.stream_id,
+                    warning = %warning.message,
+                    "screen share bus warning"
+                );
                 self.emit(SessionEvent::Log {
                     level: "warn".into(),
                     message: format!(

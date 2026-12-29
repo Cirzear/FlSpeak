@@ -7,6 +7,30 @@ use serde::{Deserialize, Serialize};
 /// TeamSpeak 语音服务默认端口。
 pub const DEFAULT_VOICE_PORT: u16 = 9987;
 
+/// TeamSpeak 客户端昵称允许的最短 Unicode 字符数（含）。
+pub const CLIENT_NICKNAME_MIN_CHARS: usize = 3;
+
+/// TeamSpeak 客户端昵称允许的最长 Unicode 字符数（含）。
+pub const CLIENT_NICKNAME_MAX_CHARS: usize = 30;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NicknameError {
+    #[error(
+        "nickname length {len} is outside the allowed {CLIENT_NICKNAME_MIN_CHARS}..={CLIENT_NICKNAME_MAX_CHARS} Unicode characters"
+    )]
+    InvalidLength { len: usize },
+}
+
+/// 校验客户端昵称（按 Unicode 标量字符数，要求 trim 后在 `3..=30` 之间）。
+pub fn validate_client_nickname(raw: &str) -> Result<&str, NicknameError> {
+    let trimmed = raw.trim();
+    let len = trimmed.chars().count();
+    if !(CLIENT_NICKNAME_MIN_CHARS..=CLIENT_NICKNAME_MAX_CHARS).contains(&len) {
+        return Err(NicknameError::InvalidLength { len });
+    }
+    Ok(trimmed)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AddressError {
     #[error("server address is empty")]
@@ -351,6 +375,22 @@ impl ServerRegistry {
         Ok(profile.clone())
     }
 
+    /// 档案备注为空时回填给定名称（去首尾空白）；已有非空备注、传入为空或档案不存在时返回 `false`。
+    pub fn fill_label_if_empty(&mut self, id: &str, label: &str) -> bool {
+        let trimmed = label.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        let Some(profile) = self.profile_mut(id) else {
+            return false;
+        };
+        if !profile.label.trim().is_empty() {
+            return false;
+        }
+        profile.label = trimmed.to_string();
+        true
+    }
+
     pub fn remove(&mut self, id: &str) -> bool {
         let before = self.profiles.len();
         self.profiles.retain(|profile| profile.id != id);
@@ -685,5 +725,77 @@ mod tests {
         );
         assert_eq!(updated.default_channel_password, None);
         assert_eq!(updated.privilege_key.as_deref(), Some("NEW-KEY"));
+    }
+
+    #[test]
+    fn fill_label_if_empty_populates_only_blank_labels_and_trims_input() {
+        let mut registry = ServerRegistry::new();
+        let blank = registry.register("   ", "ts.example.com").unwrap();
+        let labeled = registry.register("Custom", "guild.example.com").unwrap();
+        assert!(blank.label.is_empty());
+
+        assert!(!registry.fill_label_if_empty(&blank.id, "   "));
+        assert!(registry.require(&blank.id).unwrap().label.is_empty());
+
+        assert!(registry.fill_label_if_empty(&blank.id, "  Virtual Hall  "));
+        assert_eq!(registry.require(&blank.id).unwrap().label, "Virtual Hall");
+
+        assert!(!registry.fill_label_if_empty(&blank.id, "Another Name"));
+        assert_eq!(registry.require(&blank.id).unwrap().label, "Virtual Hall");
+
+        assert!(!registry.fill_label_if_empty(&labeled.id, "Override"));
+        assert_eq!(registry.require(&labeled.id).unwrap().label, "Custom");
+
+        assert!(!registry.fill_label_if_empty("missing:9987", "Ghost"));
+    }
+
+    #[test]
+    fn validates_client_nickname_by_unicode_char_bounds() {
+        let cjk = "\u{6d4b}";
+        let two_cjk = "\u{6d4b}\u{8bd5}";
+        let three_cjk = "\u{6d4b}\u{8bd5}\u{540d}";
+        for bad in [
+            "",
+            "   ",
+            "a",
+            "ab",
+            "  ab  ",
+            cjk,
+            two_cjk,
+            "😀",
+            "😀😀",
+            &"a".repeat(31),
+            &cjk.repeat(31),
+            &"😀".repeat(31),
+        ] {
+            assert!(
+                matches!(
+                    validate_client_nickname(bad),
+                    Err(NicknameError::InvalidLength { .. })
+                ),
+                "expected invalid nickname length for {bad:?}"
+            );
+        }
+
+        assert_eq!(validate_client_nickname("  abc  ").unwrap(), "abc");
+        assert_eq!(validate_client_nickname(three_cjk).unwrap(), three_cjk);
+        assert_eq!(validate_client_nickname("😀😀😀").unwrap(), "😀😀😀");
+        let ten_cjk = cjk.repeat(10);
+        assert_eq!(validate_client_nickname(&ten_cjk).unwrap(), ten_cjk);
+        let eleven_cjk = cjk.repeat(11);
+        assert_eq!(validate_client_nickname(&eleven_cjk).unwrap(), eleven_cjk);
+        let thirty_ascii = "a".repeat(30);
+        assert_eq!(
+            validate_client_nickname(&thirty_ascii).unwrap(),
+            thirty_ascii
+        );
+        let thirty_cjk = cjk.repeat(30);
+        assert_eq!(thirty_cjk.len(), 90);
+        assert_eq!(validate_client_nickname(&thirty_cjk).unwrap(), thirty_cjk);
+        let thirty_emoji = "😀".repeat(30);
+        assert_eq!(
+            validate_client_nickname(&thirty_emoji).unwrap(),
+            thirty_emoji
+        );
     }
 }

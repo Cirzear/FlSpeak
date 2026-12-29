@@ -216,6 +216,81 @@ void main() {
     });
   });
 
+  group('scanNoticeCenterPeriods', () {
+    test('flags periods across notice* keys, direct/indirect calls, helpers, and literals while allowing decimals, filenames, and ellipsis', () {
+      const sources = <String, String>{
+        'lib/app.dart': '''
+class _Bridge {
+  static String _resolveMessage(AppLocalizations l10n, AppNotice notice) =>
+      switch (notice.code) {
+        NoticeCode.a => l10n.resolvedViaCode,
+      };
+}
+void notifyFromVar(WidgetRef ref, AppLocalizations l10n) {
+  final msg = l10n.viaLocalVar;
+  ref.read(noticeCenterProvider.notifier).show(msg);
+  ref.read(noticeCenterProvider.notifier).show('Literal period.');
+}
+''',
+        'lib/core/providers.dart': '''
+String describeHelper(AppLocalizations l10n) => l10n.viaHelper;
+void run(WidgetRef ref, AppLocalizations l10n) {
+  ref.read(noticeCenterProvider.notifier).show(l10n.directShow);
+  _notify(describeHelper(l10n));
+  _notify(l10n.allowedDecimalAndFile);
+}
+''',
+      };
+
+      const enJson = '''{
+  "@@locale": "en",
+  "noticeAutoKey": "Server refused.",
+  "directShow": "Failed. Try again",
+  "viaLocalVar": "Could not save.",
+  "viaHelper": "Helper failed.",
+  "resolvedViaCode": "Code notice.",
+  "allowedDecimalAndFile": "Limit 1.5 MiB in preferences.json; retrying…",
+  "nonNoticeDialog": "Body paragraph with a period."
+}''';
+      const zhJson = '''{
+  "@@locale": "zh",
+  "noticeAutoKey": "服务器拒绝。",
+  "directShow": "第一句。第二句",
+  "viaLocalVar": "无法保存",
+  "viaHelper": "辅助失败。",
+  "resolvedViaCode": "代码提示。",
+  "allowedDecimalAndFile": "上限 1.5 MiB，正在重试…",
+  "nonNoticeDialog": "弹窗说明可以有句号。"
+}''';
+
+      final violations = scanNoticeCenterPeriods(
+        sources,
+        'arb/intl_en.arb',
+        enJson,
+        'arb/intl_zh.arb',
+        zhJson,
+      );
+      expect(violations.every((v) => v.rule == 'arb-notice-no-period'), isTrue);
+      final details = violations.map((v) => '${v.path}:${v.detail}').toSet();
+      expect(
+        details,
+        containsAll(<String>[
+          'lib/app.dart:NoticeCenter literal message must not contain period punctuation',
+          'arb/intl_en.arb:NoticeCenter message "noticeAutoKey" must not contain period punctuation',
+          'arb/intl_en.arb:NoticeCenter message "directShow" must not contain period punctuation',
+          'arb/intl_en.arb:NoticeCenter message "viaLocalVar" must not contain period punctuation',
+          'arb/intl_en.arb:NoticeCenter message "viaHelper" must not contain period punctuation',
+          'arb/intl_en.arb:NoticeCenter message "resolvedViaCode" must not contain period punctuation',
+          'arb/intl_zh.arb:NoticeCenter message "noticeAutoKey" must not contain period punctuation',
+          'arb/intl_zh.arb:NoticeCenter message "directShow" must not contain period punctuation',
+          'arb/intl_zh.arb:NoticeCenter message "viaHelper" must not contain period punctuation',
+          'arb/intl_zh.arb:NoticeCenter message "resolvedViaCode" must not contain period punctuation',
+        ]),
+      );
+      expect(violations, hasLength(10));
+    });
+  });
+
   group('scanReleaseLog', () {
     test(
       'validates header format and heading order across path separators',

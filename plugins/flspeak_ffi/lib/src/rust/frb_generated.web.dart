@@ -84,6 +84,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ClientView dco_decode_box_autoadd_client_view(dynamic raw);
 
   @protected
+  CloudUploadQuotaView dco_decode_box_autoadd_cloud_upload_quota_view(
+    dynamic raw,
+  );
+
+  @protected
   ConnectAuthOptionsView dco_decode_box_autoadd_connect_auth_options_view(
     dynamic raw,
   );
@@ -163,6 +168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CloudImageQuotaView dco_decode_cloud_image_quota_view(dynamic raw);
+
+  @protected
+  CloudUploadQuotaView dco_decode_cloud_upload_quota_view(dynamic raw);
 
   @protected
   ConnectAuthOptionsView dco_decode_connect_auth_options_view(dynamic raw);
@@ -316,6 +324,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  CloudUploadQuotaView? dco_decode_opt_box_autoadd_cloud_upload_quota_view(
+    dynamic raw,
+  );
 
   @protected
   ConnectAuthOptionsView? dco_decode_opt_box_autoadd_connect_auth_options_view(
@@ -477,6 +490,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ClientView sse_decode_box_autoadd_client_view(SseDeserializer deserializer);
 
   @protected
+  CloudUploadQuotaView sse_decode_box_autoadd_cloud_upload_quota_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ConnectAuthOptionsView sse_decode_box_autoadd_connect_auth_options_view(
     SseDeserializer deserializer,
   );
@@ -570,6 +588,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CloudImageQuotaView sse_decode_cloud_image_quota_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudUploadQuotaView sse_decode_cloud_upload_quota_view(
     SseDeserializer deserializer,
   );
 
@@ -767,6 +790,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  CloudUploadQuotaView? sse_decode_opt_box_autoadd_cloud_upload_quota_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ConnectAuthOptionsView? sse_decode_opt_box_autoadd_connect_auth_options_view(
     SseDeserializer deserializer,
   );
@@ -962,6 +990,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_cloud_upload_quota_view(
+    CloudUploadQuotaView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_connect_auth_options_view(
     ConnectAuthOptionsView self,
     SseSerializer serializer,
@@ -1075,6 +1109,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_cloud_image_quota_view(
     CloudImageQuotaView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_upload_quota_view(
+    CloudUploadQuotaView self,
     SseSerializer serializer,
   );
 
@@ -1329,6 +1369,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_cloud_upload_quota_view(
+    CloudUploadQuotaView? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_connect_auth_options_view(

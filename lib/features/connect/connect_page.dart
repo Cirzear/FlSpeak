@@ -35,6 +35,7 @@ import '../../widgets/avatar_dialog.dart';
 import '../../widgets/compact_navigation_shell.dart';
 import '../../widgets/prism.dart' hide Divider;
 import '../../widgets/scaffold/scaffold.dart';
+import '../workspace/workspace_page.dart' show WorkspaceIdentityBanner;
 import 'widgets/add_server_dialog.dart';
 import 'widgets/connect_auth_dialog.dart';
 import 'widgets/connect_greeting.dart';
@@ -72,6 +73,17 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     }
   }
 
+  void _setPendingServerId(String? id) {
+    if (_pendingServerId == id) {
+      return;
+    }
+    if (!mounted) {
+      _pendingServerId = id;
+      return;
+    }
+    setState(() => _pendingServerId = id);
+  }
+
   Future<void> _connect(ServerProfileView profile) async {
     if (!mounted || _pendingServerId != null) {
       return;
@@ -85,13 +97,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
       return;
     }
 
-    _pendingServerId = profile.id;
-    final ok = await connectWithAuthPrompts(
-      context: context,
-      ref: ref,
-      profile: profile,
-      nickname: ref.read(activeIdentityProvider).nickname,
-    );
+    _setPendingServerId(profile.id);
+    final bool ok;
+    try {
+      ok = await connectWithAuthPrompts(
+        context: context,
+        ref: ref,
+        profile: profile,
+        nickname: ref.read(activeIdentityProvider).nickname,
+      );
+    } catch (_) {
+      _setPendingServerId(null);
+      rethrow;
+    }
     if (!mounted) {
       return;
     }
@@ -99,7 +117,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     final next = ref.read(sessionViewProvider);
     if (next.connected && next.activeServerId == profile.id) {
       if (_pendingServerId == profile.id) {
-        _pendingServerId = null;
+        _setPendingServerId(null);
         ref
             .read(preferencesProvider.notifier)
             .markConnected(profile.id, DateTime.now());
@@ -109,7 +127,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     }
     if (!ok ||
         (next.activeServerId != null && next.activeServerId != profile.id)) {
-      _pendingServerId = null;
+      _setPendingServerId(null);
     }
   }
 
@@ -157,6 +175,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
       :activeServerId,
       :sessionBusy,
       :secretsLocked,
+      :identityUpgradeTarget,
     ) = ref.watch(
       sessionViewProvider.select(
         (view) => (
@@ -167,6 +186,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
           activeServerId: view.activeServerId,
           sessionBusy: view.busy,
           secretsLocked: view.secretsLocked,
+          identityUpgradeTarget: view.identityUpgradeTarget,
         ),
       ),
     );
@@ -207,7 +227,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
           return;
         }
         if (next.connected && next.activeServerId == pending) {
-          _pendingServerId = null;
+          _setPendingServerId(null);
           ref
               .read(preferencesProvider.notifier)
               .markConnected(pending, DateTime.now());
@@ -224,7 +244,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                 next.activeServerId != null &&
                 next.activeServerId != pending)) {
           // 只有明确的失败/换目标才放掉连接中状态；busy 结束不等于连上。
-          _pendingServerId = null;
+          _setPendingServerId(null);
         }
       },
     );
@@ -293,13 +313,16 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
 
     final bottomDockInset = CompactBottomInsetScope.of(context);
     final inCompactTabs = CompactRootTabScope.maybeOf(context)?.active ?? false;
+    final showAppBar = desktop || !inCompactTabs;
     final body = Builder(
       builder: (context) {
         final safePadding = MediaQuery.paddingOf(context);
-        return SingleChildScrollView(
+        final scrollView = SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             horizontal + safePadding.left,
-            context.appBarInset + (wide ? 24.0 : 16.0),
+            showAppBar
+                ? context.appBarInset + (wide ? 24.0 : 16.0)
+                : safePadding.top + 24.0,
             horizontal + safePadding.right,
             32.0 + bottomDockInset + safePadding.bottom,
           ),
@@ -315,6 +338,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               intro,
+                              if (identityUpgradeTarget != null) ...[
+                                const SizedBox(height: 20),
+                                WorkspaceIdentityBanner(
+                                  key: const ValueKey(
+                                    'connect-identity-upgrade-banner',
+                                  ),
+                                  target: identityUpgradeTarget,
+                                  margin: EdgeInsets.zero,
+                                  onCancel: ref
+                                      .read(sessionViewProvider.notifier)
+                                      .cancelIdentityUpgrade,
+                                ),
+                              ],
                               if (secretsLocked) ...[
                                 const SizedBox(height: 20),
                                 const SecretsLockedBanner(),
@@ -332,6 +368,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         intro,
+                        if (identityUpgradeTarget != null) ...[
+                          const SizedBox(height: 16),
+                          WorkspaceIdentityBanner(
+                            key: const ValueKey(
+                              'connect-identity-upgrade-banner',
+                            ),
+                            target: identityUpgradeTarget,
+                            margin: EdgeInsets.zero,
+                            onCancel: ref
+                                .read(sessionViewProvider.notifier)
+                                .cancelIdentityUpgrade,
+                          ),
+                        ],
                         if (secretsLocked) ...[
                           const SizedBox(height: 16),
                           const SecretsLockedBanner(),
@@ -345,39 +394,68 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
             ),
           ),
         );
+        if (showAppBar) {
+          return scrollView;
+        }
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              right: 0,
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+              child: scrollView,
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: RepaintBoundary(
+                child: FloatingHeader(
+                  backgroundColor: context.pageColor,
+                  fadeStart: 1.0,
+                  overhang: 16.0,
+                  child: SizedBox(height: safePadding.top),
+                ),
+              ),
+            ),
+          ],
+        );
       },
     );
 
     final pageScaffold = SurfaceScope(
       level: SurfaceLevel.page,
-      child: Scaffold(
-        backgroundColor: context.pageColor,
-        title: desktop ? l10n.homeTitle : l10n.appName,
-        actions: [
-          if (connected && (desktop || !inCompactTabs))
-            ElasticPress(
-              child: AppBarActionButton(
-                data: IconButtonData(
-                  glyph: Glyphs.chevronForward,
-                  onPressed: () => context.go(AppRoutes.workspace),
-                ),
-                icon: Semantics(
-                  label: l10n.workspaceReturn,
-                  child: const GlyphIcon(Glyphs.chevronForward),
-                ),
-              ),
-            ),
-          if (!desktop && !inCompactTabs)
-            IconButton(
-              onPressed: () => context.push(AppRoutes.settings),
-              icon: Icon(
-                Icons.settings_outlined,
-                semanticLabel: l10n.settingsTitle,
-              ),
-            ),
-        ],
-        body: body,
-      ),
+      child: showAppBar
+          ? Scaffold(
+              backgroundColor: context.pageColor,
+              title: l10n.homeTitle,
+              actions: [
+                if (connected)
+                  ElasticPress(
+                    child: AppBarActionButton(
+                      data: IconButtonData(
+                        glyph: Glyphs.chevronForward,
+                        onPressed: () => context.go(AppRoutes.workspace),
+                      ),
+                      icon: Semantics(
+                        label: l10n.workspaceReturn,
+                        child: const GlyphIcon(Glyphs.chevronForward),
+                      ),
+                    ),
+                  ),
+                if (!desktop)
+                  IconButton(
+                    onPressed: () => context.push(AppRoutes.settings),
+                    icon: Icon(
+                      Icons.settings_outlined,
+                      semanticLabel: l10n.settingsTitle,
+                    ),
+                  ),
+              ],
+              body: body,
+            )
+          : body,
     );
 
     final tabScope = CompactRootTabScope.maybeOf(context);

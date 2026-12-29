@@ -46,13 +46,17 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::LocalSet;
 
 pub use media::{
-    CLOUD_API_ORIGIN, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES, CLOUD_PUBLIC_ORIGIN,
-    CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus, FetchImageOptions, HttpPutUploader,
-    ImageError, ImageUploader, MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, ProgressCallback,
-    TsServerUploader, check_cloud_image_quota, configure_cache_root as configure_media_cache_dir,
-    fetch_image, fetch_image_with_options, fetch_image_with_progress, prepare_cloud_image,
-    upload_cloud_image, upload_cloud_image_with_progress, upload_image, upload_image_with_progress,
-    validate_cloud_public_url, validate_image_host,
+    CLOUD_API_ORIGIN, CLOUD_LONG_IMAGE_ASPECT_RATIO, CLOUD_LONG_IMAGE_MAX_PIXELS,
+    CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES,
+    CLOUD_MAX_THUMB_BYTES, CLOUD_PUBLIC_ORIGIN, CLOUD_THUMB_MAX_EDGE_PX, CLOUD_THUMB_WEBP_QUALITY,
+    CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus, CloudUploadQuotaSnapshot,
+    CloudUploadResult, FetchImageOptions, HttpPutUploader, ImageError, ImageUploader,
+    MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, PreparedCloudImage, ProgressCallback, TsServerUploader,
+    check_cloud_image_quota, configure_cache_root as configure_media_cache_dir,
+    derive_cloud_thumbnail_url, fetch_image, fetch_image_with_options, fetch_image_with_progress,
+    load_cached_image, prepare_cloud_image, prepare_cloud_image_with_thumb, upload_cloud_image,
+    upload_cloud_image_result_with_progress, upload_cloud_image_with_progress, upload_image,
+    upload_image_with_progress, validate_cloud_public_url, validate_image_host,
 };
 pub use proto::ConnectError;
 pub use streams::DEFAULT_MAX_STREAM_VIEWERS;
@@ -100,8 +104,16 @@ pub enum PowerMode {
 pub enum SessionState {
     Disconnected,
     Connecting,
-    Connected { client_id: i32, channel_id: u64 },
-    Reconnecting { attempt: u32, delay_ms: u64 },
+    Connected {
+        client_id: i32,
+        channel_id: u64,
+        #[serde(default)]
+        screen_share_supported: bool,
+    },
+    Reconnecting {
+        attempt: u32,
+        delay_ms: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +179,8 @@ pub enum KickKind {
     Channel,
     Server,
     Ban,
+    /// 连接过于频繁触发服务端防洪保护的临时限流。
+    FloodBan,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -952,6 +966,18 @@ pub enum SessionError {
     #[error("connection timed out")]
     Timeout,
 
+    #[error("connect cancelled")]
+    ConnectCancelled,
+
+    #[error("connection rejected by server")]
+    ConnectRejected,
+
+    #[error("identity security level upgrade started")]
+    IdentityUpgradeStarted,
+
+    #[error("parameter size is invalid (nickname must be 3-30 characters)")]
+    InvalidParameterSize,
+
     #[error("not connected to a server")]
     NotConnected,
 
@@ -1009,6 +1035,15 @@ pub enum SessionError {
     #[error("cloud image redemption code has been disabled")]
     CloudCdkBlocked,
 
+    #[error("cloud image monthly quota exceeded")]
+    CloudQuotaExceeded { resets_at: Option<u64> },
+
+    #[error("cloud image daily device IP limit reached")]
+    CloudDailyIpLimit { resets_at: Option<u64> },
+
+    #[error("cloud image upload rejected by safety policy")]
+    CloudContentBlocked,
+
     #[error("avatar is too large (limit: {max_bytes:?})")]
     AvatarTooLarge { max_bytes: Option<u64> },
 
@@ -1020,6 +1055,9 @@ pub enum SessionError {
 
     #[error("avatar operation is unavailable")]
     AvatarUnavailable,
+
+    #[error("server does not support screen sharing")]
+    ScreenShareUnsupported,
 
     #[error("screen share: {0}")]
     Stream(String),
@@ -2388,10 +2426,7 @@ mod tests {
             .await
             .expect("cancelled connect future must resolve immediately")
             .unwrap();
-        assert!(matches!(
-            connect_res,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(connect_res, Err(SessionError::ConnectCancelled)));
 
         let snap = handle.hydrate().await.unwrap();
         assert!(matches!(snap.state, SessionState::Disconnected));
@@ -2467,10 +2502,7 @@ mod tests {
             .await
             .expect("ServerA connect must be aborted immediately by ServerB connect")
             .unwrap();
-        assert!(matches!(
-            res_a,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(res_a, Err(SessionError::ConnectCancelled)));
 
         // Wait for Actor to start connecting to ServerB.
         tokio::time::timeout(Duration::from_secs(2), async {
@@ -2495,10 +2527,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert!(matches!(
-            res_b,
-            Err(SessionError::Protocol(ref msg)) if msg == "connect cancelled"
-        ));
+        assert!(matches!(res_b, Err(SessionError::ConnectCancelled)));
 
         handle.shutdown().await.unwrap();
         drop(silent_a);

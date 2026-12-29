@@ -644,16 +644,20 @@ mixin _StreamPublisherPeersMixin on _StreamPublisherControllerBase {
       if (sourceWidth > 0 && sourceHeight > 0) {
         _lastKnownSourceWidth = sourceWidth;
         _lastKnownSourceHeight = sourceHeight;
+      } else if (_hasKnownSourceDimensions) {
+        sourceWidth = _lastKnownSourceWidth;
+        sourceHeight = _lastKnownSourceHeight;
       } else {
-        final fromTrack = _readVideoTrackDimensions(videoSender.track);
+        final fromTrack =
+            _readVideoTrackDimensions(videoSender.track) ??
+            _readVideoTrackDimensions(
+              _localStream?.getVideoTracks().firstOrNull,
+            );
         if (fromTrack != null) {
           sourceWidth = fromTrack.$1;
           sourceHeight = fromTrack.$2;
           _lastKnownSourceWidth = sourceWidth;
           _lastKnownSourceHeight = sourceHeight;
-        } else {
-          sourceWidth = _lastKnownSourceWidth;
-          sourceHeight = _lastKnownSourceHeight;
         }
       }
       final scaleResolutionDownBy = computeScaleResolutionDownBy(
@@ -687,6 +691,18 @@ mixin _StreamPublisherPeersMixin on _StreamPublisherControllerBase {
         }
       }
       await videoSender.setParameters(params);
+      logDebug(
+        'Configured video sender parameters',
+        target: 'stream',
+        fields: <String, dynamic>{
+          'source_width': sourceWidth,
+          'source_height': sourceHeight,
+          'resolution': resolution.id,
+          'max_bitrate': resolution.maxBitrateBps,
+          'max_framerate': frameRate.fps,
+          'scale_resolution_down_by': scaleResolutionDownBy,
+        },
+      );
     } catch (e) {
       // Ignore platforms where sender.parameters is not mutable prior to negotiation.
       _logIgnoredPublisherError('set_sender_parameters', e);

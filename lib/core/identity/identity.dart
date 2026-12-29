@@ -8,6 +8,18 @@ import '../preferences.dart';
 import '../providers.dart';
 import 'avatars.dart';
 
+/// TeamSpeak 客户端昵称允许的最短 Unicode 字符数（含）。
+const int clientNicknameMinChars = 3;
+
+/// TeamSpeak 客户端昵称允许的最长 Unicode 字符数（含）。
+const int clientNicknameMaxChars = 30;
+
+/// 校验客户端昵称长度（按 Unicode 标量字符数 `runes.length`，要求 trim 后在 `3..=30` 之间）。
+bool isValidClientNicknameLength(String raw) {
+  final len = raw.trim().runes.length;
+  return len >= clientNicknameMinChars && len <= clientNicknameMaxChars;
+}
+
 /// 当前激活身份。后端目前只有一份身份，它同时是默认身份；问候与身份卡共用这一入口。
 @immutable
 class ActiveIdentity {
@@ -80,7 +92,11 @@ class IdentityAvatarPreviewController extends Notifier<Uint8List?> {
     try {
       bytes = await ref.read(coreSessionProvider).loadSelfAvatarSnapshot();
     } on Object catch (error) {
-      logWarn('failed to load the self avatar snapshot over FFI', error: error);
+      logWarn(
+        'failed to load the self avatar snapshot over FFI',
+        target: 'app',
+        error: error,
+      );
       return;
     }
     if (!ref.mounted || request != _request) {

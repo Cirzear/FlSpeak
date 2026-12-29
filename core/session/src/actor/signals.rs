@@ -240,20 +240,8 @@ impl Actor {
             SessionSignal::StreamJoinResponseResolved(response) => {
                 self.handle_stream_join_response_resolved(response);
             }
-            SessionSignal::StreamCommandFinished {
-                epoch,
-                stream_epoch,
-                require_matching_epoch,
-                outcome,
-                reply,
-            } => {
-                self.handle_stream_command_finished(
-                    epoch,
-                    stream_epoch,
-                    require_matching_epoch,
-                    outcome,
-                    reply,
-                );
+            SessionSignal::StreamCommandFinished(finished) => {
+                self.handle_stream_command_finished(finished);
             }
             SessionSignal::ConnectionInfo { epoch, items } => {
                 if epoch != self.connection_epoch {
@@ -503,12 +491,12 @@ impl Actor {
                         )
                         .await;
                     }
-                } else if banned_connect {
+                } else if let Some(ban) = banned_connect {
                     self.on_removed_from_server(
-                        crate::KickKind::Ban,
+                        ban.kind,
                         String::new(),
                         String::new(),
-                        None,
+                        ban.ban_duration_ms,
                         message,
                     )
                     .await;
@@ -528,9 +516,11 @@ impl Actor {
                 match event.reason_id {
                     4 => {
                         // 频道踢（reason_id=4）仍在服务器内，绝不销毁会话或关闭自动重连。
-                        crate::log_warn!(
-                            invoker = event.invoker_name,
-                            reason = event.reason_msg;
+                        tracing::warn!(
+                            target: "session",
+                            invoker = %event.invoker_name,
+                            reason_id = event.reason_id,
+                            reason_len = event.reason_msg.len(),
                             "kicked from channel"
                         );
                         self.emit(SessionEvent::Kicked {
@@ -546,9 +536,10 @@ impl Actor {
                         } else {
                             crate::KickKind::Server
                         };
-                        let detail = format!(
-                            "removed by the server (reason {}): {}",
-                            event.reason_id, event.reason_msg
+                        let detail = connect::format_removed_for_log(
+                            event.reason_id,
+                            &event.reason_msg,
+                            event.ban_duration_ms,
                         );
                         self.on_removed_from_server(
                             kind,
@@ -561,15 +552,13 @@ impl Actor {
                     }
                     other => {
                         self.reconnect.disable_auto_reconnect();
-                        self.on_connection_lost(
-                            crate::notices::SESSION_KICKED,
-                            format!(
-                                "removed by the server (reason {other}): {}",
-                                event.reason_msg
-                            ),
-                            false,
-                        )
-                        .await;
+                        let detail = connect::format_removed_for_log(
+                            other,
+                            &event.reason_msg,
+                            event.ban_duration_ms,
+                        );
+                        self.on_connection_lost(crate::notices::SESSION_KICKED, detail, false)
+                            .await;
                     }
                 }
             }

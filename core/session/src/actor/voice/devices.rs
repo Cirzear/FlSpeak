@@ -403,10 +403,16 @@ impl Actor {
         let prev_channel = self.self_channel_id;
         self.self_channel_id = channel_id;
         self.audio_since = Instant::now();
-        if let SessionState::Connected { client_id, .. } = self.state.clone() {
+        if let SessionState::Connected {
+            client_id,
+            screen_share_supported,
+            ..
+        } = self.state.clone()
+        {
             self.set_state(SessionState::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             });
         }
         if channel_id == 0 {

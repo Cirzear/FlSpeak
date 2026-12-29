@@ -124,6 +124,7 @@ pub enum CoreKickKind {
     Channel,
     Server,
     Ban,
+    FloodBan,
 }
 
 #[frb]
@@ -328,12 +329,21 @@ pub enum CorePowerMode {
     DeepSleep,
 }
 
+#[frb]
 #[derive(Debug, Clone)]
 pub enum CoreSessionState {
     Disconnected,
     Connecting,
-    Connected { client_id: i32, channel_id: u64 },
-    Reconnecting { attempt: u32, delay_ms: u64 },
+    Connected {
+        client_id: i32,
+        channel_id: u64,
+        #[frb(default = "false")]
+        screen_share_supported: bool,
+    },
+    Reconnecting {
+        attempt: u32,
+        delay_ms: u64,
+    },
 }
 
 #[frb]
@@ -551,6 +561,18 @@ pub enum CoreError {
     Connection {
         message: String,
     },
+    /// 建连或协议操作超时。
+    Timeout {
+        message: String,
+    },
+    /// 建连已被主动取消。
+    ConnectCancelled,
+    /// 连接被服务器明确拒绝（详细原因已通过独立会话事件推送）。
+    ConnectRejected,
+    /// 已转入身份安全等级提升流程，由升级进度事件与横幅接管提示。
+    IdentityUpgradeStarted,
+    /// 参数或昵称长度不符合协议要求（本地校验或 TS 错误码 `1541`）。
+    InvalidParameterSize,
     /// 服务器要求密码或密码错误（TS 错误码 `1028`）。
     ServerPasswordRequired {
         message: String,
@@ -594,6 +616,16 @@ pub enum CoreError {
     CloudCdkExpired,
     /// 云图床兑换码已被停用。
     CloudCdkBlocked,
+    /// 云图床月度配额已用尽。
+    CloudQuotaExceeded {
+        resets_at: Option<u64>,
+    },
+    /// 云图床单日共享设备 IP 数量已达上限。
+    CloudDailyIpLimit {
+        resets_at: Option<u64>,
+    },
+    /// 上传图片未通过安全策略检查。
+    CloudContentBlocked,
     /// 目标文件或目录已存在。
     FileAlreadyExists,
     /// 远端文件或目录不存在。
@@ -604,6 +636,8 @@ pub enum CoreError {
     FileQuotaExceeded,
     /// 远端文件路径或名称非法。
     FileInvalidPath,
+    /// 当前服务器不支持屏幕共享。
+    ScreenShareUnsupported,
     /// 当前服务器不支持该操作（如 S3 模式创建空目录）。
     OperationUnsupported,
     /// 文件传输已被用户主动取消。
@@ -1523,7 +1557,10 @@ impl CoreSession {
                     .await
                 {
                     Ok(url) => {
-                        let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+                        let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                            url,
+                            cloud_quota: None,
+                        });
                     }
                     Err(err) => {
                         let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -1684,6 +1721,7 @@ pub enum CoreImageTransferEvent {
     },
     Uploaded {
         url: String,
+        cloud_quota: Option<CloudUploadQuotaView>,
     },
     Downloaded {
         bytes: Vec<u8>,
@@ -1699,6 +1737,11 @@ fn image_progress_callback(
     Arc::new(move |transferred, total| {
         let _ = sink.add(CoreImageTransferEvent::Progress { transferred, total });
     })
+}
+
+/// 仅从本地磁盘缓存读取第三方图片字节，未命中或无效时返回 `None`，不发起任何网络请求。
+pub async fn load_cached_image(url: String) -> Option<Vec<u8>> {
+    session::load_cached_image(&url).await
 }
 
 /// 抓取第三方图片 URL。`ts.file.myts` 附件不经过这里。
@@ -1871,6 +1914,9 @@ pub struct CloudImageQuotaView {
     pub monthly_quota_bytes: u64,
     pub used_bytes: u64,
     pub max_single_bytes: u64,
+    pub daily_ip_used: u32,
+    pub daily_ip_limit: u32,
+    pub daily_ip_resets_at: u64,
 }
 
 impl From<session::CloudQuotaStatus> for CloudImageQuotaView {
@@ -1882,6 +1928,33 @@ impl From<session::CloudQuotaStatus> for CloudImageQuotaView {
             monthly_quota_bytes: status.monthly_quota_bytes,
             used_bytes: status.used_bytes,
             max_single_bytes: status.max_single_bytes,
+            daily_ip_used: status.daily_ip_used,
+            daily_ip_limit: status.daily_ip_limit,
+            daily_ip_resets_at: status.daily_ip_resets_at,
+        }
+    }
+}
+
+/// 单次云图床上传完成后服务端附带的最新滚动配额快照。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloudUploadQuotaView {
+    pub used_bytes: u64,
+    pub monthly_quota_bytes: u64,
+    pub period_resets_at: u64,
+    pub daily_ip_used: u32,
+    pub daily_ip_limit: u32,
+    pub daily_ip_resets_at: u64,
+}
+
+impl From<session::CloudUploadQuotaSnapshot> for CloudUploadQuotaView {
+    fn from(quota: session::CloudUploadQuotaSnapshot) -> Self {
+        Self {
+            used_bytes: quota.used_bytes,
+            monthly_quota_bytes: quota.monthly_quota_bytes,
+            period_resets_at: quota.period_resets_at,
+            daily_ip_used: quota.daily_ip_used,
+            daily_ip_limit: quota.daily_ip_limit,
+            daily_ip_resets_at: quota.daily_ip_resets_at,
         }
     }
 }
@@ -1917,7 +1990,10 @@ pub fn upload_image_stream(
             .await
             {
                 Ok(url) => {
-                    let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+                    let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                        url,
+                        cloud_quota: None,
+                    });
                 }
                 Err(err) => {
                     let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -1944,9 +2020,14 @@ pub fn upload_cloud_image_stream(
     super::FLUTTER_RUST_BRIDGE_HANDLER
         .async_runtime()
         .spawn(async move {
-            match session::upload_cloud_image_with_progress(&cdk, bytes, Some(progress)).await {
-                Ok(url) => {
-                    let _ = sink.add(CoreImageTransferEvent::Uploaded { url });
+            match session::upload_cloud_image_result_with_progress(&cdk, bytes, Some(progress))
+                .await
+            {
+                Ok(result) => {
+                    let _ = sink.add(CoreImageTransferEvent::Uploaded {
+                        url: result.url,
+                        cloud_quota: result.quota.map(CloudUploadQuotaView::from),
+                    });
                 }
                 Err(err) => {
                     let _ = sink.add(CoreImageTransferEvent::Failed {
@@ -2212,6 +2293,7 @@ impl From<CoreSessionKickKind> for CoreKickKind {
             CoreSessionKickKind::Channel => Self::Channel,
             CoreSessionKickKind::Server => Self::Server,
             CoreSessionKickKind::Ban => Self::Ban,
+            CoreSessionKickKind::FloodBan => Self::FloodBan,
         }
     }
 }
@@ -2279,9 +2361,11 @@ impl From<SessionStateCore> for CoreSessionState {
             SessionStateCore::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             } => CoreSessionState::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             },
             SessionStateCore::Reconnecting { attempt, delay_ms } => {
                 CoreSessionState::Reconnecting { attempt, delay_ms }
@@ -2657,6 +2741,13 @@ impl From<SessionError> for CoreError {
             SessionError::ServerPasswordRequired => CoreError::ServerPasswordRequired {
                 message: err.to_string(),
             },
+            SessionError::Timeout => CoreError::Timeout {
+                message: err.to_string(),
+            },
+            SessionError::ConnectCancelled => CoreError::ConnectCancelled,
+            SessionError::ConnectRejected => CoreError::ConnectRejected,
+            SessionError::IdentityUpgradeStarted => CoreError::IdentityUpgradeStarted,
+            SessionError::InvalidParameterSize => CoreError::InvalidParameterSize,
             SessionError::ChannelPasswordRequired => CoreError::ChannelPasswordRequired {
                 message: err.to_string(),
             },
@@ -2676,12 +2767,20 @@ impl From<SessionError> for CoreError {
             SessionError::CloudCdkInvalid => CoreError::CloudCdkInvalid,
             SessionError::CloudCdkExpired => CoreError::CloudCdkExpired,
             SessionError::CloudCdkBlocked => CoreError::CloudCdkBlocked,
+            SessionError::CloudQuotaExceeded { resets_at } => {
+                CoreError::CloudQuotaExceeded { resets_at }
+            }
+            SessionError::CloudDailyIpLimit { resets_at } => {
+                CoreError::CloudDailyIpLimit { resets_at }
+            }
+            SessionError::CloudContentBlocked => CoreError::CloudContentBlocked,
             SessionError::FileAlreadyExists => CoreError::FileAlreadyExists,
             SessionError::FileNotFound => CoreError::FileNotFound,
             SessionError::FilePermissionDenied => CoreError::FilePermissionDenied,
             SessionError::FileQuotaExceeded => CoreError::FileQuotaExceeded,
             SessionError::FileInvalidPath => CoreError::FileInvalidPath,
             SessionError::OperationUnsupported => CoreError::OperationUnsupported,
+            SessionError::ScreenShareUnsupported => CoreError::ScreenShareUnsupported,
             SessionError::TransferCancelled => CoreError::TransferCancelled,
             SessionError::SoundCueTooLarge { max_bytes } => CoreError::SoundCueTooLarge {
                 max_bytes: max_bytes as u64,
@@ -2955,6 +3054,20 @@ mod tests {
                 ban_duration_ms: Some(60_000),
             } if invoker_name == "Admin" && reason == "spam"
         ));
+        let flood_kicked = SessionEvent::Kicked {
+            kind: session::KickKind::FloodBan,
+            invoker_name: String::new(),
+            reason: String::new(),
+            ban_duration_ms: Some(300_000),
+        };
+        assert!(matches!(
+            CoreEvent::from(flood_kicked),
+            CoreEvent::Kicked {
+                kind: CoreKickKind::FloodBan,
+                ban_duration_ms: Some(300_000),
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -3086,6 +3199,26 @@ mod tests {
             CoreError::from(SessionError::CloudCdkBlocked),
             CoreError::CloudCdkBlocked
         ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudQuotaExceeded {
+                resets_at: Some(1_900_000_000)
+            }),
+            CoreError::CloudQuotaExceeded {
+                resets_at: Some(1_900_000_000)
+            }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudDailyIpLimit {
+                resets_at: Some(1_899_999_999)
+            }),
+            CoreError::CloudDailyIpLimit {
+                resets_at: Some(1_899_999_999)
+            }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::CloudContentBlocked),
+            CoreError::CloudContentBlocked
+        ));
         let quota_view = CloudImageQuotaView::from(session::CloudQuotaStatus {
             status: "active".into(),
             expires_at: 2_000_000_000,
@@ -3093,10 +3226,16 @@ mod tests {
             monthly_quota_bytes: 2_147_483_648,
             used_bytes: 512,
             max_single_bytes: 5_242_880,
+            daily_ip_used: 3,
+            daily_ip_limit: 5,
+            daily_ip_resets_at: 1_899_999_999,
         });
         assert_eq!(quota_view.status, "active");
         assert_eq!(quota_view.used_bytes, 512);
         assert_eq!(quota_view.max_single_bytes, 5_242_880);
+        assert_eq!(quota_view.daily_ip_used, 3);
+        assert_eq!(quota_view.daily_ip_limit, 5);
+        assert_eq!(quota_view.daily_ip_resets_at, 1_899_999_999);
         let core_image_settings =
             CoreImageUploadSettings::from(session::ResolvedImageUploadSettings {
                 mode: session::ImageUploadMode::FlspeakCloud,
@@ -3345,6 +3484,54 @@ mod tests {
         assert!(matches!(
             CoreError::from(SessionError::SecretsLocked("locked".into())),
             CoreError::SecretsLocked { message } if message == "locked"
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::Timeout),
+            CoreError::Timeout { .. }
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ConnectCancelled),
+            CoreError::ConnectCancelled
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ConnectRejected),
+            CoreError::ConnectRejected
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::IdentityUpgradeStarted),
+            CoreError::IdentityUpgradeStarted
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::InvalidParameterSize),
+            CoreError::InvalidParameterSize
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ScreenShareUnsupported),
+            CoreError::ScreenShareUnsupported
+        ));
+        assert!(matches!(
+            CoreSessionState::from(SessionStateCore::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: true,
+            }),
+            CoreSessionState::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: true,
+            }
+        ));
+        assert!(matches!(
+            CoreSessionState::from(SessionStateCore::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: false,
+            }),
+            CoreSessionState::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: false,
+            }
         ));
 
         assert!(matches!(

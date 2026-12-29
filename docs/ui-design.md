@@ -11,6 +11,7 @@
 ## 表面层级、颜色与形状意图
 
 - **明度台阶优先、无多余描边**：通过 `SurfaceScope`（`page` → `card` → `block` → `inset`）与深色提升层 `ElevatedSurfaceTheme` 区分层级，浮层取 `SurfaceLevel.floatingOf(colorScheme)`；普通卡片与列表行外围不加描边。
+- **分组间距单一来源**：设置与分组列表统一由 `SectionColumn` + `ListHeader` 承载固有 `listSectionGap` 与 `listHeaderGap`；不在分组外层叠加 `bottom` 间距，也不在 `ListHeader` 上下再加 `SizedBox` 或额外垂直内边距。同组内复合控件间距统一按 `infoSectionContentGap`（`8`）。
 - **克制用色**：色彩仅标识选中、激活、错误与核心动作；禁止用 `primaryContainer` / `secondaryContainer` / `tertiaryContainer` 给普通卡片、列表行、图标底框或导航上底色；正文不用 `outline`；分隔线统一取 `dividerColorOf(context)`（禁用 `outlineVariant`），仅桌面侧栏/顶栏边界、输入框轮廓与键盘聚焦环保留线条。
 - **同心圆角与复合输入聚焦**：所有圆角使用 `AppShape` / 超椭圆原语，嵌套容器保持同心关系 `r_inner = r_outer - padding`，复合输入控件由外层容器统一承载聚焦描边、内层输入无边框（桌面原生窗口控制按钮保留系统方形几何）。禁止在大圆角或胶囊容器内部嵌套小圆角方形聚焦边框。
 - **非破坏性媒体裁切**：不规则装饰框仅用于无图时的默认矢量占位，用户或外部上传的位图与 Logo 一律采用标准正圆或轻圆角矩形展示。禁止把不规则几何遮罩直接套在第三方 Logo 或不透明方图上导致图形缺口或露角。

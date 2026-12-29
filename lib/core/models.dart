@@ -75,6 +75,16 @@ class ChatMessage {
   );
 }
 
+/// 服务器展示名：优先用户备注（或建连后自动回填的虚拟服务器名），为空时回退主机名。
+String serverDisplayName(ServerProfileView server) {
+  final label = server.label.trim();
+  if (label.isNotEmpty) {
+    return label;
+  }
+  final host = server.host.trim();
+  return host.isNotEmpty ? host : server.id;
+}
+
 /// 统一频道成员排序：`talkPower` 降序 → `nickname` 不区分大小写升序 → `id` 升序。
 int compareClients(ClientView a, ClientView b) {
   final byPower = b.talkPower.compareTo(a.talkPower);
@@ -428,6 +438,12 @@ class SessionView {
     _ => null,
   };
 
+  bool get screenShareSupported => switch (state) {
+    CoreSessionState_Connected(:final screenShareSupported) =>
+      screenShareSupported,
+    _ => false,
+  };
+
   ServerProfileView? get activeServer {
     final id = activeServerId;
     if (id == null) {
@@ -519,6 +535,7 @@ class SessionView {
   }
 
   StreamView? streamForClient(int clientId) {
+    if (!screenShareSupported) return null;
     for (final stream in streams) {
       if (stream.clientId == clientId) {
         return stream;
@@ -543,6 +560,7 @@ class SessionView {
   /// 该成员当前是否应在界面上展示屏幕共享徽标：本频道以可观看流清单为准，
   /// 其他频道在尚未切换前以服务端回显的 `isStreaming` 补齐。
   bool isClientSharingScreen(ClientView client) {
+    if (!screenShareSupported) return false;
     if (streamForClient(client.id) != null) {
       return true;
     }
@@ -747,6 +765,32 @@ String formatByteSize(int bytes) {
 }
 
 /// 把 FFI 错误映射为当前 locale 的文案。
+/// 将 UTC Unix 秒时间戳转为本地时区 `YYYY-MM-DD`。
+String formatLocalEpochDate(int epochSeconds) {
+  final date = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  ).toLocal();
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
+
+/// 将 UTC Unix 秒时间戳转为本地时区 `YYYY-MM-DD HH:mm`。
+String formatLocalEpochDateTime(int epochSeconds) {
+  final date = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  ).toLocal();
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$year-$month-$day $hour:$minute';
+}
+
 String describeCoreError(
   CoreError error,
   AppLocalizations l10n,
@@ -754,6 +798,11 @@ String describeCoreError(
   CoreError_InvalidAddress() => l10n.errorInvalidAddress,
   CoreError_BlockedAddress() => l10n.errorBlockedAddress,
   CoreError_Connection() => l10n.errorConnectionFailed,
+  CoreError_Timeout() => l10n.noticeConnectTimeout,
+  CoreError_ConnectCancelled() => l10n.errorConnectionFailed,
+  CoreError_ConnectRejected() => l10n.noticeConnectDenied,
+  CoreError_IdentityUpgradeStarted() => l10n.errorConnectionFailed,
+  CoreError_InvalidParameterSize() => l10n.noticeInvalidParameterSize,
   CoreError_ServerPasswordRequired() => l10n.serverPasswordWrong,
   CoreError_ChannelPasswordRequired() => l10n.channelPasswordWrong,
   CoreError_PrivilegeKeyInvalid() => l10n.privilegeKeyInvalid,
@@ -775,12 +824,21 @@ String describeCoreError(
   CoreError_CloudCdkInvalid() => l10n.cloudImageErrorInvalid,
   CoreError_CloudCdkExpired() => l10n.cloudImageErrorExpired,
   CoreError_CloudCdkBlocked() => l10n.cloudImageErrorBlocked,
+  CoreError_CloudQuotaExceeded(:final resetsAt) =>
+    (resetsAt != null && resetsAt > 0)
+        ? l10n.cloudImageErrorQuotaExceededWithReset(
+            formatLocalEpochDate(resetsAt),
+          )
+        : l10n.cloudImageErrorQuotaExceeded,
+  CoreError_CloudDailyIpLimit() => l10n.cloudImageErrorDailyIpLimit,
+  CoreError_CloudContentBlocked() => l10n.cloudImageErrorContentBlocked,
   CoreError_FileAlreadyExists() => l10n.fileAlreadyExists,
   CoreError_FileNotFound() => l10n.fileNotFound,
   CoreError_FilePermissionDenied() => l10n.filePermissionDenied,
   CoreError_FileQuotaExceeded() => l10n.fileQuotaExceeded,
   CoreError_FileInvalidPath() => l10n.fileInvalidPath,
   CoreError_OperationUnsupported() => l10n.fileOperationUnsupported,
+  CoreError_ScreenShareUnsupported() => l10n.noticeScreenShareUnsupported,
   CoreError_TransferCancelled() => l10n.fileTransferCancelled,
   CoreError_SoundCueTooLarge(:final maxBytes) => l10n.soundCueTooLarge(
     formatByteSize(maxBytes),
@@ -806,6 +864,7 @@ String describeBackendNotice(String code, AppLocalizations l10n) =>
       'session.connect_failed' => l10n.noticeConnectFailed,
       'session.connect_timeout' => l10n.noticeConnectTimeout,
       'session.connect_denied' => l10n.noticeConnectDenied,
+      'session.invalid_parameter_size' => l10n.noticeInvalidParameterSize,
       'session.reconnect_exhausted' => l10n.noticeReconnectExhausted,
       'session.identity_read_failed' => l10n.noticeIdentityReadFailed,
       'session.identity_upgrade_failed' => l10n.noticeIdentityUpgradeFailed,
@@ -862,6 +921,12 @@ String describeKickedNotice({
           : l10n.noticeKickedServerWithReason(detail),
     CoreKickKind.ban =>
       detail.isEmpty ? l10n.noticeBanned : l10n.noticeBannedWithReason(detail),
+    CoreKickKind.floodBan =>
+      (banDurationMs != null && banDurationMs > 0)
+          ? l10n.noticeFloodBannedWithDuration(
+              formatBanDuration(banDurationMs, l10n),
+            )
+          : l10n.noticeFloodBanned,
   };
 }
 

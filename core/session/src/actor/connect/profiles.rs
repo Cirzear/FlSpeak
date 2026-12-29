@@ -231,6 +231,39 @@ impl Actor {
         }
     }
 
+    /// 服务器档案备注为空时，用建连后取得的 `virtualserver_name` 自动回填并持久化。
+    pub(in crate::actor) fn fill_empty_server_label(
+        &mut self,
+        id: &str,
+        server_name: &str,
+    ) -> bool {
+        let mut next_registry = self.registry.clone();
+        if !next_registry.fill_label_if_empty(id, server_name) {
+            return false;
+        }
+        match SettingsManager::save_servers(next_registry.profiles().to_vec(), false) {
+            Ok(()) => {
+                self.registry = next_registry;
+                self.emit(SessionEvent::Servers(self.registry.profiles().to_vec()));
+                tracing::info!(
+                    target: "session",
+                    server_id = %id,
+                    "auto-filled empty server label from virtualserver_name"
+                );
+                true
+            }
+            Err(err) => {
+                tracing::warn!(
+                    target: "session",
+                    server_id = %id,
+                    error = %err,
+                    "failed to persist auto-filled server label"
+                );
+                false
+            }
+        }
+    }
+
     pub(in crate::actor) fn finalize_connected_profile_secrets(
         &mut self,
         id: &str,

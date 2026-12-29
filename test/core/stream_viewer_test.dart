@@ -729,7 +729,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 10),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: true,
+          ),
         ),
       );
       const stream = StreamView(
@@ -926,7 +930,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 10),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: true,
+          ),
         ),
       );
       const stream = StreamView(
@@ -1268,7 +1276,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 10),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: true,
+          ),
         ),
       );
       const stream = StreamView(
@@ -1348,7 +1360,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1398,7 +1414,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1447,7 +1467,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1548,7 +1572,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();

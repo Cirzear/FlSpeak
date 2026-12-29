@@ -24,7 +24,11 @@ import 'package:flspeak/widgets/prism.dart';
 class _FlagsController extends SessionController {
   @override
   SessionView build() => const SessionView(
-    state: CoreSessionState.connected(clientId: 1, channelId: 5),
+    state: CoreSessionState.connected(
+      clientId: 1,
+      channelId: 5,
+      screenShareSupported: true,
+    ),
     activeServerId: 'test',
     channels: [
       ChannelView(
@@ -212,19 +216,28 @@ void main() {
       isStreaming: true,
     );
     const view = SessionView(
-      state: CoreSessionState.connected(clientId: 1, channelId: 5),
+      state: CoreSessionState.connected(
+        clientId: 1,
+        channelId: 5,
+        screenShareSupported: true,
+      ),
       clients: [selfClient, sameChannelStreaming, otherChannelStreaming],
       streams: [
         StreamView(id: 's-2', clientId: 2, name: 'Bob Screen', hasAudio: false),
       ],
     );
 
+    expect(view.streamForClient(2)?.id, 's-2');
     expect(view.isClientSharingScreen(selfClient), isFalse);
     expect(view.isClientSharingScreen(sameChannelStreaming), isTrue);
     expect(view.isClientSharingScreen(otherChannelStreaming), isTrue);
 
     const stoppedInCurrentChannel = SessionView(
-      state: CoreSessionState.connected(clientId: 1, channelId: 5),
+      state: CoreSessionState.connected(
+        clientId: 1,
+        channelId: 5,
+        screenShareSupported: true,
+      ),
       clients: [selfClient, sameChannelStreaming, otherChannelStreaming],
       streams: [],
     );
@@ -235,6 +248,27 @@ void main() {
     expect(
       stoppedInCurrentChannel.isClientSharingScreen(otherChannelStreaming),
       isTrue,
+    );
+
+    const unsupportedServer = SessionView(
+      state: CoreSessionState.connected(
+        clientId: 1,
+        channelId: 5,
+        screenShareSupported: false,
+      ),
+      clients: [selfClient, sameChannelStreaming, otherChannelStreaming],
+      streams: [
+        StreamView(id: 's-2', clientId: 2, name: 'Bob Screen', hasAudio: false),
+      ],
+    );
+    expect(unsupportedServer.streamForClient(2), isNull);
+    expect(
+      unsupportedServer.isClientSharingScreen(sameChannelStreaming),
+      isFalse,
+    );
+    expect(
+      unsupportedServer.isClientSharingScreen(otherChannelStreaming),
+      isFalse,
     );
   });
 

@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models.dart';
 import '../../core/network_quality.dart';
 import '../../core/notices.dart';
 import '../../core/power_mode.dart';
@@ -128,7 +129,9 @@ class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
       sessionViewProvider.select(
         (view) => (
           activeServerId: view.activeServerId,
-          activeServerLabel: view.activeServer?.label,
+          activeServerLabel: view.activeServer == null
+              ? null
+              : serverDisplayName(view.activeServer!),
           connected: view.connected,
           connecting: view.connecting,
           reconnecting: view.reconnecting,

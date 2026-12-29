@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart'
     hide
         ButtonStyle,
@@ -9,7 +11,6 @@ import 'package:material_ui/material_ui.dart'
         Switch,
         TextButton,
         TextField;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/identity/avatars.dart';
@@ -78,7 +79,7 @@ Future<void> showIdentityDialog(
   );
 }
 
-class _IdentityDialogContent extends StatefulWidget {
+class _IdentityDialogContent extends ConsumerStatefulWidget {
   const _IdentityDialogContent({
     required this.nickname,
     required this.serverCount,
@@ -98,7 +99,8 @@ class _IdentityDialogContent extends StatefulWidget {
   final Uint8List? avatarBytes;
 
   @override
-  State<_IdentityDialogContent> createState() => _IdentityDialogContentState();
+  ConsumerState<_IdentityDialogContent> createState() =>
+      _IdentityDialogContentState();
 }
 
 String _displayNickname(String raw) {
@@ -106,7 +108,8 @@ String _displayNickname(String raw) {
   return trimmed.isEmpty ? SessionPreferences.fallbackNickname : trimmed;
 }
 
-class _IdentityDialogContentState extends State<_IdentityDialogContent> {
+class _IdentityDialogContentState
+    extends ConsumerState<_IdentityDialogContent> {
   late final TextEditingController _draft = TextEditingController();
   late final FocusNode _nicknameFocus = FocusNode();
   late String _nickname = _displayNickname(widget.nickname);
@@ -170,6 +173,18 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
   Future<bool> _commit() async {
     if (_busy) return false;
     final value = _draft.text;
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty && !isValidClientNicknameLength(trimmed)) {
+      ref
+          .read(noticeCenterProvider.notifier)
+          .show(
+            AppLocalizations.of(context).nicknameInvalidLength(
+              clientNicknameMinChars,
+              clientNicknameMaxChars,
+            ),
+          );
+      return false;
+    }
     final onCommit = widget.onCommitRename;
     if (onCommit != null) {
       setState(() => _busy = true);
@@ -415,7 +430,6 @@ class _IdentityDialogContentState extends State<_IdentityDialogContent> {
               textInputAction: TextInputAction.done,
               onTapOutside: (_) =>
                   FocusManager.instance.primaryFocus?.unfocus(),
-              inputFormatters: [LengthLimitingTextInputFormatter(32)],
               style: context.texts.bodyLarge?.copyWith(fontSize: 14),
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _commit(),

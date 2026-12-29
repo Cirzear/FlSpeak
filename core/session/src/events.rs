@@ -154,6 +154,7 @@ mod tests {
                 state: SessionState::Connected {
                     client_id: 1,
                     channel_id: 5,
+                    screen_share_supported: false,
                 },
                 connection_epoch: 1,
             })
@@ -217,6 +218,7 @@ mod tests {
                 state: SessionState::Connected {
                     client_id: 2,
                     channel_id: 9,
+                    screen_share_supported: false,
                 },
                 connection_epoch: 3,
             })
@@ -284,6 +286,7 @@ mod tests {
                 state: SessionState::Connected {
                     client_id: 1,
                     channel_id: 5,
+                    screen_share_supported: false,
                 },
                 connection_epoch: 1,
             })
@@ -306,6 +309,7 @@ mod tests {
                 state: SessionState::Connected {
                     client_id: 1,
                     channel_id: 5,
+                    screen_share_supported: false,
                 },
                 connection_epoch: 2,
             })

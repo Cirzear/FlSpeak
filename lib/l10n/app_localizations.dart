@@ -188,7 +188,7 @@ abstract class AppLocalizations {
   /// No description provided for @loggingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'File logging is unavailable.'**
+  /// **'File logging is unavailable'**
   String get loggingUnavailable;
 
   /// No description provided for @commonRetry.
@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectAddressHint.
   ///
   /// In en, this message translates to:
-  /// **'Domain, IP, IPv6, or server nickname'**
+  /// **'ts.example.com'**
   String get connectAddressHint;
 
   /// No description provided for @connectNicknameLabel.
@@ -214,6 +214,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nickname'**
   String get connectNicknameLabel;
+
+  /// No description provided for @nicknameInvalidLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname must be {min}–{max} characters'**
+  String nicknameInvalidLength(int min, int max);
 
   /// No description provided for @serverLabelField.
   ///
@@ -416,7 +422,7 @@ abstract class AppLocalizations {
   /// No description provided for @identityUpgraded.
   ///
   /// In en, this message translates to:
-  /// **'Identity upgraded to level {level}. Reconnecting…'**
+  /// **'Identity upgraded to level {level}; reconnecting…'**
   String identityUpgraded(int level);
 
   /// No description provided for @avatarManage.
@@ -446,37 +452,37 @@ abstract class AppLocalizations {
   /// No description provided for @avatarTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'The selected image is too large.'**
+  /// **'The selected image is too large'**
   String get avatarTooLarge;
 
   /// No description provided for @avatarTooLargeWithLimit.
   ///
   /// In en, this message translates to:
-  /// **'The selected image is too large. The limit is {limit}.'**
+  /// **'The selected image is too large; the limit is {limit}'**
   String avatarTooLargeWithLimit(String limit);
 
   /// No description provided for @avatarPermissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'You cannot change your avatar on this server.'**
+  /// **'You cannot change your avatar on this server'**
   String get avatarPermissionDenied;
 
   /// No description provided for @avatarUnsupportedFormat.
   ///
   /// In en, this message translates to:
-  /// **'Choose a PNG, JPEG, GIF, or WebP image.'**
+  /// **'Choose a PNG, JPEG, GIF, or WebP image'**
   String get avatarUnsupportedFormat;
 
   /// No description provided for @avatarUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The avatar could not be updated. Try again.'**
+  /// **'The avatar could not be updated; try again'**
   String get avatarUnavailable;
 
   /// No description provided for @avatarRequiresConnection.
   ///
   /// In en, this message translates to:
-  /// **'Connect to a server to manage your avatar.'**
+  /// **'Connect to a server to manage your avatar'**
   String get avatarRequiresConnection;
 
   /// No description provided for @workspaceDropped.
@@ -490,12 +496,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retrying…'**
   String get workspaceRetrying;
-
-  /// No description provided for @channelsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Channels'**
-  String get channelsSection;
 
   /// No description provided for @workspaceNoChannels.
   ///
@@ -1394,13 +1394,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatRecipientUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Recipient is offline. Choose another recipient.'**
+  /// **'Recipient is offline; choose another recipient'**
   String get chatRecipientUnavailable;
 
   /// No description provided for @chatChannelUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Join this channel before sending a message.'**
+  /// **'Join this channel before sending a message'**
   String get chatChannelUnavailable;
 
   /// No description provided for @chatDirectAction.
@@ -1454,7 +1454,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatDestinationChanged.
   ///
   /// In en, this message translates to:
-  /// **'Destination changed. Confirm and try again.'**
+  /// **'Destination changed; confirm and try again'**
   String get chatDestinationChanged;
 
   /// No description provided for @chatImageTooLarge.
@@ -1466,19 +1466,19 @@ abstract class AppLocalizations {
   /// No description provided for @chatImageTooLargeWithLimit.
   ///
   /// In en, this message translates to:
-  /// **'Images must be no larger than {limit}.'**
+  /// **'Images must be no larger than {limit}'**
   String chatImageTooLargeWithLimit(String limit);
 
   /// No description provided for @chatImageUnsupportedFormat.
   ///
   /// In en, this message translates to:
-  /// **'Choose a PNG, JPEG, GIF, or WebP image.'**
+  /// **'Choose a PNG, JPEG, GIF, or WebP image'**
   String get chatImageUnsupportedFormat;
 
   /// No description provided for @chatImageInputFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the image. Please choose it again.'**
+  /// **'Could not read the image; please choose it again'**
   String get chatImageInputFailed;
 
   /// No description provided for @chatAttachImage.
@@ -1562,25 +1562,25 @@ abstract class AppLocalizations {
   /// No description provided for @imageHostErrorInvalid.
   ///
   /// In en, this message translates to:
-  /// **'The image host address is invalid.'**
+  /// **'The image host address is invalid'**
   String get imageHostErrorInvalid;
 
   /// No description provided for @imageHostErrorBlocked.
   ///
   /// In en, this message translates to:
-  /// **'The image host address is blocked.'**
+  /// **'The image host address is blocked'**
   String get imageHostErrorBlocked;
 
   /// No description provided for @imageHostErrorConnection.
   ///
   /// In en, this message translates to:
-  /// **'Could not connect to the image host.'**
+  /// **'Could not connect to the image host'**
   String get imageHostErrorConnection;
 
   /// No description provided for @imageHostErrorInternal.
   ///
   /// In en, this message translates to:
-  /// **'The image host operation failed.'**
+  /// **'The image host operation failed'**
   String get imageHostErrorInternal;
 
   /// No description provided for @imageHostUploadHint.
@@ -1610,7 +1610,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelPasswordWrong.
   ///
   /// In en, this message translates to:
-  /// **'Incorrect password. Try again.'**
+  /// **'Incorrect password; try again'**
   String get channelPasswordWrong;
 
   /// No description provided for @memberPermissions.
@@ -1688,7 +1688,7 @@ abstract class AppLocalizations {
   /// No description provided for @fileDownloadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not download or save the file. Try again.'**
+  /// **'Could not download or save the file; try again'**
   String get fileDownloadFailed;
 
   /// No description provided for @fileDownloadSaved.
@@ -1700,49 +1700,49 @@ abstract class AppLocalizations {
   /// No description provided for @noticeVoiceInputUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Microphone input is unavailable.'**
+  /// **'Microphone input is unavailable'**
   String get noticeVoiceInputUnavailable;
 
   /// No description provided for @noticeVoiceOutputUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Audio output is unavailable.'**
+  /// **'Audio output is unavailable'**
   String get noticeVoiceOutputUnavailable;
 
   /// No description provided for @noticeVoiceCodecUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the channel codec.'**
+  /// **'Could not read the channel codec'**
   String get noticeVoiceCodecUnavailable;
 
   /// No description provided for @noticeVoiceCodecUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'The channel codec is not supported.'**
+  /// **'The channel codec is not supported'**
   String get noticeVoiceCodecUnsupported;
 
   /// No description provided for @noticeVoiceCaptureFailed.
   ///
   /// In en, this message translates to:
-  /// **'Audio capture failed.'**
+  /// **'Audio capture failed'**
   String get noticeVoiceCaptureFailed;
 
   /// No description provided for @noticeVoicePlaybackFailed.
   ///
   /// In en, this message translates to:
-  /// **'Audio playback failed.'**
+  /// **'Audio playback failed'**
   String get noticeVoicePlaybackFailed;
 
   /// No description provided for @noticeVoiceCodecFailed.
   ///
   /// In en, this message translates to:
-  /// **'The audio codec failed.'**
+  /// **'The audio codec failed'**
   String get noticeVoiceCodecFailed;
 
   /// No description provided for @noticeVoiceSyncFailed.
   ///
   /// In en, this message translates to:
-  /// **'Voice state sync failed; it will retry automatically.'**
+  /// **'Voice state sync failed; it will retry automatically'**
   String get noticeVoiceSyncFailed;
 
   /// No description provided for @noticeHotkeyInAppOnly.
@@ -1766,19 +1766,19 @@ abstract class AppLocalizations {
   /// No description provided for @noticeConnectionLost.
   ///
   /// In en, this message translates to:
-  /// **'Connection lost.'**
+  /// **'Connection lost'**
   String get noticeConnectionLost;
 
   /// No description provided for @noticeKicked.
   ///
   /// In en, this message translates to:
-  /// **'You were removed from the server.'**
+  /// **'You were removed from the server'**
   String get noticeKicked;
 
   /// No description provided for @noticeKickedChannel.
   ///
   /// In en, this message translates to:
-  /// **'You were kicked from the channel.'**
+  /// **'You were kicked from the channel'**
   String get noticeKickedChannel;
 
   /// No description provided for @noticeKickedChannelWithReason.
@@ -1796,7 +1796,7 @@ abstract class AppLocalizations {
   /// No description provided for @noticeBanned.
   ///
   /// In en, this message translates to:
-  /// **'You were banned from the server.'**
+  /// **'You were banned from the server'**
   String get noticeBanned;
 
   /// No description provided for @noticeBannedWithReason.
@@ -1804,6 +1804,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You were banned from the server: {reason}'**
   String noticeBannedWithReason(String reason);
+
+  /// No description provided for @noticeFloodBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many connection attempts, temporarily rate-limited by the server; try again in a few minutes'**
+  String get noticeFloodBanned;
+
+  /// No description provided for @noticeFloodBannedWithDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many connection attempts, temporarily rate-limited by the server; try again in {duration}'**
+  String noticeFloodBannedWithDuration(String duration);
 
   /// No description provided for @noticeBanPermanent.
   ///
@@ -1838,121 +1850,133 @@ abstract class AppLocalizations {
   /// No description provided for @noticeConnectFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not connect to the server.'**
+  /// **'Could not connect to the server'**
   String get noticeConnectFailed;
 
   /// No description provided for @noticeConnectTimeout.
   ///
   /// In en, this message translates to:
-  /// **'The connection timed out.'**
+  /// **'The connection timed out'**
   String get noticeConnectTimeout;
 
   /// No description provided for @noticeConnectDenied.
   ///
   /// In en, this message translates to:
-  /// **'The server refused the connection.'**
+  /// **'The server refused the connection'**
   String get noticeConnectDenied;
+
+  /// No description provided for @noticeInvalidParameterSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname or parameter length was rejected by the server; use 3–30 characters'**
+  String get noticeInvalidParameterSize;
 
   /// No description provided for @noticeReconnectExhausted.
   ///
   /// In en, this message translates to:
-  /// **'Reconnect attempts exhausted.'**
+  /// **'Reconnect attempts exhausted'**
   String get noticeReconnectExhausted;
 
   /// No description provided for @noticeIdentityReadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the identity.'**
+  /// **'Could not read the identity'**
   String get noticeIdentityReadFailed;
 
   /// No description provided for @noticeIdentityUpgradeFailed.
   ///
   /// In en, this message translates to:
-  /// **'Identity upgrade failed.'**
+  /// **'Identity upgrade failed'**
   String get noticeIdentityUpgradeFailed;
 
   /// No description provided for @noticeIdentityThreadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not start the identity upgrade.'**
+  /// **'Could not start the identity upgrade'**
   String get noticeIdentityThreadFailed;
 
   /// No description provided for @noticeHistoryWriteFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not save message history.'**
+  /// **'Could not save message history'**
   String get noticeHistoryWriteFailed;
 
   /// No description provided for @noticeHistoryCompactFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not compact message history.'**
+  /// **'Could not compact message history'**
   String get noticeHistoryCompactFailed;
 
   /// No description provided for @noticeSettingsLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not load settings.'**
+  /// **'Could not load settings'**
   String get noticeSettingsLoadFailed;
 
   /// No description provided for @noticeActorStartFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not start the connection service.'**
+  /// **'Could not start the connection service'**
   String get noticeActorStartFailed;
 
   /// No description provided for @noticeScreenShareAudioEchoWarning.
   ///
   /// In en, this message translates to:
-  /// **'System audio may include channel voice and cause echo.'**
+  /// **'System audio may include channel voice and cause echo'**
   String get noticeScreenShareAudioEchoWarning;
 
   /// No description provided for @noticeScreenShareWindowAudioUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Could not capture this window\'s audio; sharing video only.'**
+  /// **'Could not capture this window\'s audio; sharing video only'**
   String get noticeScreenShareWindowAudioUnavailable;
 
   /// No description provided for @noticeScreenShareAudioEnded.
   ///
   /// In en, this message translates to:
-  /// **'Shared audio stopped; continuing with video only.'**
+  /// **'Shared audio stopped; continuing with video only'**
   String get noticeScreenShareAudioEnded;
+
+  /// No description provided for @noticeScreenShareUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not support screen sharing'**
+  String get noticeScreenShareUnsupported;
 
   /// No description provided for @noticeUnknown.
   ///
   /// In en, this message translates to:
-  /// **'The operation failed.'**
+  /// **'The operation failed'**
   String get noticeUnknown;
 
   /// No description provided for @errorInvalidAddress.
   ///
   /// In en, this message translates to:
-  /// **'The server address is invalid.'**
+  /// **'The server address is invalid'**
   String get errorInvalidAddress;
 
   /// No description provided for @errorBlockedAddress.
   ///
   /// In en, this message translates to:
-  /// **'This address is blocked.'**
+  /// **'This address is blocked'**
   String get errorBlockedAddress;
 
   /// No description provided for @errorConnectionFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not connect to the server.'**
+  /// **'Could not connect to the server'**
   String get errorConnectionFailed;
 
   /// No description provided for @errorInternal.
   ///
   /// In en, this message translates to:
-  /// **'An internal error occurred.'**
+  /// **'An internal error occurred'**
   String get errorInternal;
 
   /// No description provided for @fileConnectionChanged.
   ///
   /// In en, this message translates to:
-  /// **'Connection changed. Start the download again.'**
+  /// **'Connection changed; start the download again'**
   String get fileConnectionChanged;
 
   /// No description provided for @fileCleanupFailed.
@@ -2006,7 +2030,7 @@ abstract class AppLocalizations {
   /// No description provided for @kickTargetUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The member is offline or has changed channel. Select them again.'**
+  /// **'The member is offline or has changed channel; select them again'**
   String get kickTargetUnavailable;
 
   /// No description provided for @kickConnectionChanged.
@@ -2114,7 +2138,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateCheckFailed.
   ///
   /// In en, this message translates to:
-  /// **'Failed to check for updates. Try again later.'**
+  /// **'Failed to check for updates; try again later'**
   String get updateCheckFailed;
 
   /// No description provided for @aboutLicense.
@@ -2152,6 +2176,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch'**
   String get streamWatch;
+
+  /// No description provided for @streamWatchMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch {name}\'s screen share'**
+  String streamWatchMember(String name);
 
   /// No description provided for @streamWatchScreen.
   ///
@@ -2194,18 +2224,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stream volume'**
   String get streamVolume;
-
-  /// No description provided for @streamPublisherMuteAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Mute shared audio'**
-  String get streamPublisherMuteAudio;
-
-  /// No description provided for @streamPublisherUnmuteAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Unmute shared audio'**
-  String get streamPublisherUnmuteAudio;
 
   /// No description provided for @streamExpand.
   ///
@@ -2252,7 +2270,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamNegotiationFailed.
   ///
   /// In en, this message translates to:
-  /// **'Screen share connection failed. Try again.'**
+  /// **'Screen share connection failed; try again'**
   String get streamNegotiationFailed;
 
   /// No description provided for @streamStartShare.
@@ -2294,7 +2312,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamPublishFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not start screen share. Check screen recording permissions and try again.'**
+  /// **'Could not start screen share; check screen recording permissions and try again'**
   String get streamPublishFailed;
 
   /// No description provided for @streamPickerTitle.
@@ -2324,7 +2342,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamPickerLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not load screens and windows. Check screen recording permissions and try again.'**
+  /// **'Could not load screens and windows; check screen recording permissions and try again'**
   String get streamPickerLoadFailed;
 
   /// No description provided for @streamPickerEmpty.
@@ -2960,7 +2978,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverPasswordWrong.
   ///
   /// In en, this message translates to:
-  /// **'Server password is required or incorrect.'**
+  /// **'Server password is required or incorrect'**
   String get serverPasswordWrong;
 
   /// No description provided for @serverDefaultChannelPasswordTitle.
@@ -3026,31 +3044,31 @@ abstract class AppLocalizations {
   /// No description provided for @privilegeKeyInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Invalid or already used privilege key.'**
+  /// **'Invalid or already used privilege key'**
   String get privilegeKeyInvalid;
 
   /// No description provided for @privilegeKeyPermissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'You do not have permission to use a privilege key.'**
+  /// **'You do not have permission to use a privilege key'**
   String get privilegeKeyPermissionDenied;
 
   /// No description provided for @privilegeKeySuccess.
   ///
   /// In en, this message translates to:
-  /// **'Privilege key redeemed.'**
+  /// **'Privilege key redeemed'**
   String get privilegeKeySuccess;
 
   /// No description provided for @secretsLockedNotice.
   ///
   /// In en, this message translates to:
-  /// **'Saved server credentials could not be unlocked.'**
+  /// **'Saved server credentials could not be unlocked'**
   String get secretsLockedNotice;
 
   /// No description provided for @secretsLockedHint.
   ///
   /// In en, this message translates to:
-  /// **'Reset local credentials to save new passwords.'**
+  /// **'Reset local credentials to save new passwords'**
   String get secretsLockedHint;
 
   /// No description provided for @secretsResetAction.
@@ -3080,7 +3098,7 @@ abstract class AppLocalizations {
   /// No description provided for @secretsResetSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Local credentials reset.'**
+  /// **'Local credentials reset'**
   String get secretsResetSuccess;
 
   /// No description provided for @memberStatusPrioritySpeaker.
@@ -3098,37 +3116,37 @@ abstract class AppLocalizations {
   /// No description provided for @fileAlreadyExists.
   ///
   /// In en, this message translates to:
-  /// **'A file or folder with this name already exists.'**
+  /// **'A file or folder with this name already exists'**
   String get fileAlreadyExists;
 
   /// No description provided for @fileNotFound.
   ///
   /// In en, this message translates to:
-  /// **'The file or folder no longer exists.'**
+  /// **'The file or folder no longer exists'**
   String get fileNotFound;
 
   /// No description provided for @filePermissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'You do not have permission for this file action.'**
+  /// **'You do not have permission for this file action'**
   String get filePermissionDenied;
 
   /// No description provided for @fileQuotaExceeded.
   ///
   /// In en, this message translates to:
-  /// **'File transfer limit exceeded.'**
+  /// **'File transfer limit exceeded'**
   String get fileQuotaExceeded;
 
   /// No description provided for @fileInvalidPath.
   ///
   /// In en, this message translates to:
-  /// **'Invalid file or folder name.'**
+  /// **'Invalid file or folder name'**
   String get fileInvalidPath;
 
   /// No description provided for @fileOperationUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server does not support this operation.'**
+  /// **'This server does not support this operation'**
   String get fileOperationUnsupported;
 
   /// No description provided for @fileTransferCancelled.
@@ -3152,7 +3170,7 @@ abstract class AppLocalizations {
   /// No description provided for @fileUploadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not upload the file. Try again.'**
+  /// **'Could not upload the file; try again'**
   String get fileUploadFailed;
 
   /// No description provided for @fileDropHint.
@@ -3164,13 +3182,13 @@ abstract class AppLocalizations {
   /// No description provided for @fileDropDirectoriesUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'Folders cannot be uploaded; skipped {count}.'**
+  /// **'Folders cannot be uploaded; skipped {count}'**
   String fileDropDirectoriesUnsupported(int count);
 
   /// No description provided for @fileDropInvalidSkipped.
   ///
   /// In en, this message translates to:
-  /// **'Skipped {count} unreadable items.'**
+  /// **'Skipped {count} unreadable items'**
   String fileDropInvalidSkipped(int count);
 
   /// No description provided for @fileOverwriteTitle.
@@ -3224,7 +3242,7 @@ abstract class AppLocalizations {
   /// No description provided for @fileNewFolderUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server does not support creating folders.'**
+  /// **'This server does not support creating folders'**
   String get fileNewFolderUnsupported;
 
   /// No description provided for @fileRename.
@@ -3284,13 +3302,13 @@ abstract class AppLocalizations {
   /// No description provided for @fileBatchPartialFailure.
   ///
   /// In en, this message translates to:
-  /// **'Completed {succeeded}, failed {failed}.'**
+  /// **'Completed {succeeded}, failed {failed}'**
   String fileBatchPartialFailure(int succeeded, int failed);
 
   /// No description provided for @fileBatchCancelled.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled after {succeeded} items.'**
+  /// **'Cancelled after {succeeded} items'**
   String fileBatchCancelled(int succeeded);
 
   /// No description provided for @fileMoreActions.
@@ -3314,7 +3332,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatImageTsChannelOnly.
   ///
   /// In en, this message translates to:
-  /// **'Only the current channel supports server file images. Switch to a custom image host.'**
+  /// **'Only the current channel supports server file images; switch to a custom image host'**
   String get chatImageTsChannelOnly;
 
   /// No description provided for @chatImageChannelLocked.
@@ -3434,7 +3452,7 @@ abstract class AppLocalizations {
   /// No description provided for @mediaSaveFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not save the image. Try again.'**
+  /// **'Could not save the image; try again'**
   String get mediaSaveFailed;
 
   /// No description provided for @mediaZoomIn.
@@ -3668,19 +3686,19 @@ abstract class AppLocalizations {
   /// No description provided for @soundCueTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'Audio file exceeds the {maxSize} limit.'**
+  /// **'Audio file exceeds the {maxSize} limit'**
   String soundCueTooLarge(String maxSize);
 
   /// No description provided for @soundCueTooLong.
   ///
   /// In en, this message translates to:
-  /// **'Audio clip must be {maxSecs} seconds or shorter.'**
+  /// **'Audio clip must be {maxSecs} seconds or shorter'**
   String soundCueTooLong(int maxSecs);
 
   /// No description provided for @soundCueUnsupportedFormat.
   ///
   /// In en, this message translates to:
-  /// **'Unsupported or unreadable audio file.'**
+  /// **'Unsupported or unreadable audio file'**
   String get soundCueUnsupportedFormat;
 
   /// No description provided for @imageUploadModeCloud.
@@ -3704,7 +3722,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudImageCdkRequired.
   ///
   /// In en, this message translates to:
-  /// **'Cloud host needs a redemption code. Open settings to add one.'**
+  /// **'Cloud host needs a redemption code; open settings to add one'**
   String get cloudImageCdkRequired;
 
   /// No description provided for @cloudImageCdkMissingGuide.
@@ -3722,20 +3740,50 @@ abstract class AppLocalizations {
   /// No description provided for @cloudImageErrorInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Invalid redemption code.'**
+  /// **'Invalid redemption code'**
   String get cloudImageErrorInvalid;
 
   /// No description provided for @cloudImageErrorExpired.
   ///
   /// In en, this message translates to:
-  /// **'This redemption code has expired.'**
+  /// **'This redemption code has expired'**
   String get cloudImageErrorExpired;
 
   /// No description provided for @cloudImageErrorBlocked.
   ///
   /// In en, this message translates to:
-  /// **'This redemption code has been disabled.'**
+  /// **'This redemption code has been disabled'**
   String get cloudImageErrorBlocked;
+
+  /// No description provided for @cloudImageErrorQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image monthly quota reached; tap to view'**
+  String get cloudImageErrorQuotaExceeded;
+
+  /// No description provided for @cloudImageErrorQuotaExceededWithReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image monthly quota reached (resets {date}); tap to view'**
+  String cloudImageErrorQuotaExceededWithReset(String date);
+
+  /// No description provided for @cloudImageErrorDailyIpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily device limit reached for this code, resets tomorrow; tap to view'**
+  String get cloudImageErrorDailyIpLimit;
+
+  /// No description provided for @cloudImageErrorContentBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This image was blocked by safety policy'**
+  String get cloudImageErrorContentBlocked;
+
+  /// No description provided for @cloudImageQuotaLowWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud image quota below 15% ({remaining} left); tap to view'**
+  String cloudImageQuotaLowWarning(String remaining);
 
   /// No description provided for @cloudImageStatusActive.
   ///
@@ -3754,6 +3802,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get cloudImageStatusBlocked;
+
+  /// No description provided for @cloudImageStatusQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota reached'**
+  String get cloudImageStatusQuotaExceeded;
+
+  /// No description provided for @cloudImageStatusDailyIpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Device limit reached'**
+  String get cloudImageStatusDailyIpLimit;
+
+  /// No description provided for @cloudImageDailyDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices today {used} / {limit}'**
+  String cloudImageDailyDevices(int used, int limit);
+
+  /// No description provided for @cloudImageSharedCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is a shared code, switch to your own code for dedicated quota.'**
+  String get cloudImageSharedCodeHint;
 
   /// No description provided for @cloudImageExpiresAt.
   ///
@@ -3970,6 +4042,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy path'**
   String get settingsStorageCopyPath;
+
+  /// No description provided for @settingsStorageLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get settingsStorageLogs;
+
+  /// No description provided for @settingsExportLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Export logs'**
+  String get settingsExportLogs;
+
+  /// No description provided for @settingsLogsExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs exported'**
+  String get settingsLogsExported;
+
+  /// No description provided for @settingsExportLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No logs to export'**
+  String get settingsExportLogsEmpty;
+
+  /// No description provided for @settingsExportLogsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to export logs'**
+  String get settingsExportLogsFailed;
 
   /// No description provided for @settingsStorageCleanup.
   ///

@@ -65,7 +65,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 250279136;
+  int get rustContentHash => 1239364839;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -591,6 +591,8 @@ abstract class RustLibApi extends BaseApi {
     required String storePath,
     String? cacheDir,
   });
+
+  Future<Uint8List?> crateApiSessionLoadCachedImage({required String url});
 
   int crateApiSessionMaxAvatarBytes();
 
@@ -4425,12 +4427,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<Uint8List?> crateApiSessionLoadCachedImage({required String url}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(url, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 99,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_list_prim_u_8_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionLoadCachedImageConstMeta,
+        argValues: [url],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionLoadCachedImageConstMeta =>
+      const TaskConstMeta(debugName: "load_cached_image", argNames: ["url"]);
+
+  @override
   int crateApiSessionMaxAvatarBytes() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 99)!;
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 100,
+          )!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_CastedPrimitive_u_64,
@@ -4455,7 +4489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 100,
+            funcId: 101,
           )!;
         },
         codec: SseCodec(
@@ -4481,7 +4515,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 101,
+            funcId: 102,
           )!;
         },
         codec: SseCodec(
@@ -4516,7 +4550,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 102,
+            funcId: 103,
             port: port_,
           );
         },
@@ -4551,7 +4585,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 103,
+            funcId: 104,
             port: port_,
           );
         },
@@ -4582,7 +4616,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 104,
+            funcId: 105,
           )!;
         },
         codec: SseCodec(
@@ -4612,7 +4646,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 105,
+            funcId: 106,
             port: port_,
           );
         },
@@ -4639,7 +4673,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 106,
+            funcId: 107,
             port: port_,
           );
         },
@@ -4666,7 +4700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 107,
+            funcId: 108,
             port: port_,
           );
         },
@@ -4697,7 +4731,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 108,
+            funcId: 109,
           )!;
         },
         codec: SseCodec(
@@ -4727,7 +4761,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 109,
+            funcId: 110,
           )!;
         },
         codec: SseCodec(
@@ -4754,7 +4788,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 110,
+            funcId: 111,
           )!;
         },
         codec: SseCodec(
@@ -4784,7 +4818,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 111,
+            funcId: 112,
           )!;
         },
         codec: SseCodec(
@@ -4818,7 +4852,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 112,
+            funcId: 113,
             port: port_,
           );
         },
@@ -4859,7 +4893,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 113,
+              funcId: 114,
               port: port_,
             );
           },
@@ -4900,7 +4934,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 114,
+            funcId: 115,
             port: port_,
           );
         },
@@ -4944,7 +4978,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 115,
+              funcId: 116,
               port: port_,
             );
           },
@@ -4981,7 +5015,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 116,
+            funcId: 117,
             port: port_,
           );
         },
@@ -5158,6 +5192,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ClientView dco_decode_box_autoadd_client_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_client_view(raw);
+  }
+
+  @protected
+  CloudUploadQuotaView dco_decode_box_autoadd_cloud_upload_quota_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_cloud_upload_quota_view(raw);
   }
 
   @protected
@@ -5382,8 +5424,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CloudImageQuotaView dco_decode_cloud_image_quota_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return CloudImageQuotaView(
       status: dco_decode_String(arr[0]),
       expiresAt: dco_decode_CastedPrimitive_u_64(arr[1]),
@@ -5391,6 +5433,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       monthlyQuotaBytes: dco_decode_CastedPrimitive_u_64(arr[3]),
       usedBytes: dco_decode_CastedPrimitive_u_64(arr[4]),
       maxSingleBytes: dco_decode_CastedPrimitive_u_64(arr[5]),
+      dailyIpUsed: dco_decode_u_32(arr[6]),
+      dailyIpLimit: dco_decode_u_32(arr[7]),
+      dailyIpResetsAt: dco_decode_CastedPrimitive_u_64(arr[8]),
+    );
+  }
+
+  @protected
+  CloudUploadQuotaView dco_decode_cloud_upload_quota_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return CloudUploadQuotaView(
+      usedBytes: dco_decode_CastedPrimitive_u_64(arr[0]),
+      monthlyQuotaBytes: dco_decode_CastedPrimitive_u_64(arr[1]),
+      periodResetsAt: dco_decode_CastedPrimitive_u_64(arr[2]),
+      dailyIpUsed: dco_decode_u_32(arr[3]),
+      dailyIpLimit: dco_decode_u_32(arr[4]),
+      dailyIpResetsAt: dco_decode_CastedPrimitive_u_64(arr[5]),
     );
   }
 
@@ -5440,70 +5501,92 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return CoreError_Connection(message: dco_decode_String(raw[1]));
       case 3:
+        return CoreError_Timeout(message: dco_decode_String(raw[1]));
+      case 4:
+        return CoreError_ConnectCancelled();
+      case 5:
+        return CoreError_ConnectRejected();
+      case 6:
+        return CoreError_IdentityUpgradeStarted();
+      case 7:
+        return CoreError_InvalidParameterSize();
+      case 8:
         return CoreError_ServerPasswordRequired(
           message: dco_decode_String(raw[1]),
         );
-      case 4:
+      case 9:
         return CoreError_ChannelPasswordRequired(
           message: dco_decode_String(raw[1]),
         );
-      case 5:
+      case 10:
         return CoreError_PrivilegeKeyInvalid(
           message: dco_decode_String(raw[1]),
         );
-      case 6:
+      case 11:
         return CoreError_PrivilegeKeyPermissionDenied(
           message: dco_decode_String(raw[1]),
         );
-      case 7:
+      case 12:
         return CoreError_SecretsLocked(message: dco_decode_String(raw[1]));
-      case 8:
+      case 13:
         return CoreError_AvatarTooLarge(
           maxBytes: dco_decode_opt_CastedPrimitive_u_64(raw[1]),
         );
-      case 9:
+      case 14:
         return CoreError_AvatarPermissionDenied();
-      case 10:
+      case 15:
         return CoreError_AvatarUnsupportedFormat();
-      case 11:
+      case 16:
         return CoreError_AvatarUnavailable();
-      case 12:
+      case 17:
         return CoreError_ImageTooLarge(
           maxBytes: dco_decode_CastedPrimitive_u_64(raw[1]),
         );
-      case 13:
-        return CoreError_ImageUnsupportedFormat();
-      case 14:
-        return CoreError_ExternalImageConfirmationRequired();
-      case 15:
-        return CoreError_CloudCdkInvalid();
-      case 16:
-        return CoreError_CloudCdkExpired();
-      case 17:
-        return CoreError_CloudCdkBlocked();
       case 18:
-        return CoreError_FileAlreadyExists();
+        return CoreError_ImageUnsupportedFormat();
       case 19:
-        return CoreError_FileNotFound();
+        return CoreError_ExternalImageConfirmationRequired();
       case 20:
-        return CoreError_FilePermissionDenied();
+        return CoreError_CloudCdkInvalid();
       case 21:
-        return CoreError_FileQuotaExceeded();
+        return CoreError_CloudCdkExpired();
       case 22:
-        return CoreError_FileInvalidPath();
+        return CoreError_CloudCdkBlocked();
       case 23:
-        return CoreError_OperationUnsupported();
+        return CoreError_CloudQuotaExceeded(
+          resetsAt: dco_decode_opt_CastedPrimitive_u_64(raw[1]),
+        );
       case 24:
-        return CoreError_TransferCancelled();
+        return CoreError_CloudDailyIpLimit(
+          resetsAt: dco_decode_opt_CastedPrimitive_u_64(raw[1]),
+        );
       case 25:
+        return CoreError_CloudContentBlocked();
+      case 26:
+        return CoreError_FileAlreadyExists();
+      case 27:
+        return CoreError_FileNotFound();
+      case 28:
+        return CoreError_FilePermissionDenied();
+      case 29:
+        return CoreError_FileQuotaExceeded();
+      case 30:
+        return CoreError_FileInvalidPath();
+      case 31:
+        return CoreError_ScreenShareUnsupported();
+      case 32:
+        return CoreError_OperationUnsupported();
+      case 33:
+        return CoreError_TransferCancelled();
+      case 34:
         return CoreError_SoundCueTooLarge(
           maxBytes: dco_decode_CastedPrimitive_u_64(raw[1]),
         );
-      case 26:
+      case 35:
         return CoreError_SoundCueTooLong(maxSecs: dco_decode_u_32(raw[1]));
-      case 27:
+      case 36:
         return CoreError_SoundCueUnsupportedFormat();
-      case 28:
+      case 37:
         return CoreError_Internal(message: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
@@ -5742,7 +5825,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           total: dco_decode_opt_CastedPrimitive_u_64(raw[2]),
         );
       case 1:
-        return CoreImageTransferEvent_Uploaded(url: dco_decode_String(raw[1]));
+        return CoreImageTransferEvent_Uploaded(
+          url: dco_decode_String(raw[1]),
+          cloudQuota: dco_decode_opt_box_autoadd_cloud_upload_quota_view(
+            raw[2],
+          ),
+        );
       case 2:
         return CoreImageTransferEvent_Downloaded(
           bytes: dco_decode_list_prim_u_8_strict(raw[1]),
@@ -5836,6 +5924,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return CoreSessionState_Connected(
           clientId: dco_decode_i_32(raw[1]),
           channelId: dco_decode_CastedPrimitive_u_64(raw[2]),
+          screenShareSupported: dco_decode_bool(raw[3]),
         );
       case 3:
         return CoreSessionState_Reconnecting(
@@ -6141,6 +6230,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
+  CloudUploadQuotaView? dco_decode_opt_box_autoadd_cloud_upload_quota_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_cloud_upload_quota_view(raw);
   }
 
   @protected
@@ -6630,6 +6729,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CloudUploadQuotaView sse_decode_box_autoadd_cloud_upload_quota_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_cloud_upload_quota_view(deserializer));
+  }
+
+  @protected
   ConnectAuthOptionsView sse_decode_box_autoadd_connect_auth_options_view(
     SseDeserializer deserializer,
   ) {
@@ -6912,6 +7019,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_monthlyQuotaBytes = sse_decode_CastedPrimitive_u_64(deserializer);
     var var_usedBytes = sse_decode_CastedPrimitive_u_64(deserializer);
     var var_maxSingleBytes = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_dailyIpUsed = sse_decode_u_32(deserializer);
+    var var_dailyIpLimit = sse_decode_u_32(deserializer);
+    var var_dailyIpResetsAt = sse_decode_CastedPrimitive_u_64(deserializer);
     return CloudImageQuotaView(
       status: var_status,
       expiresAt: var_expiresAt,
@@ -6919,6 +7029,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       monthlyQuotaBytes: var_monthlyQuotaBytes,
       usedBytes: var_usedBytes,
       maxSingleBytes: var_maxSingleBytes,
+      dailyIpUsed: var_dailyIpUsed,
+      dailyIpLimit: var_dailyIpLimit,
+      dailyIpResetsAt: var_dailyIpResetsAt,
+    );
+  }
+
+  @protected
+  CloudUploadQuotaView sse_decode_cloud_upload_quota_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_usedBytes = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_monthlyQuotaBytes = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_periodResetsAt = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_dailyIpUsed = sse_decode_u_32(deserializer);
+    var var_dailyIpLimit = sse_decode_u_32(deserializer);
+    var var_dailyIpResetsAt = sse_decode_CastedPrimitive_u_64(deserializer);
+    return CloudUploadQuotaView(
+      usedBytes: var_usedBytes,
+      monthlyQuotaBytes: var_monthlyQuotaBytes,
+      periodResetsAt: var_periodResetsAt,
+      dailyIpUsed: var_dailyIpUsed,
+      dailyIpLimit: var_dailyIpLimit,
+      dailyIpResetsAt: var_dailyIpResetsAt,
     );
   }
 
@@ -6977,64 +7111,85 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return CoreError_Connection(message: var_message);
       case 3:
         var var_message = sse_decode_String(deserializer);
-        return CoreError_ServerPasswordRequired(message: var_message);
+        return CoreError_Timeout(message: var_message);
       case 4:
+        return CoreError_ConnectCancelled();
+      case 5:
+        return CoreError_ConnectRejected();
+      case 6:
+        return CoreError_IdentityUpgradeStarted();
+      case 7:
+        return CoreError_InvalidParameterSize();
+      case 8:
+        var var_message = sse_decode_String(deserializer);
+        return CoreError_ServerPasswordRequired(message: var_message);
+      case 9:
         var var_message = sse_decode_String(deserializer);
         return CoreError_ChannelPasswordRequired(message: var_message);
-      case 5:
+      case 10:
         var var_message = sse_decode_String(deserializer);
         return CoreError_PrivilegeKeyInvalid(message: var_message);
-      case 6:
+      case 11:
         var var_message = sse_decode_String(deserializer);
         return CoreError_PrivilegeKeyPermissionDenied(message: var_message);
-      case 7:
+      case 12:
         var var_message = sse_decode_String(deserializer);
         return CoreError_SecretsLocked(message: var_message);
-      case 8:
+      case 13:
         var var_maxBytes = sse_decode_opt_CastedPrimitive_u_64(deserializer);
         return CoreError_AvatarTooLarge(maxBytes: var_maxBytes);
-      case 9:
+      case 14:
         return CoreError_AvatarPermissionDenied();
-      case 10:
+      case 15:
         return CoreError_AvatarUnsupportedFormat();
-      case 11:
+      case 16:
         return CoreError_AvatarUnavailable();
-      case 12:
+      case 17:
         var var_maxBytes = sse_decode_CastedPrimitive_u_64(deserializer);
         return CoreError_ImageTooLarge(maxBytes: var_maxBytes);
-      case 13:
-        return CoreError_ImageUnsupportedFormat();
-      case 14:
-        return CoreError_ExternalImageConfirmationRequired();
-      case 15:
-        return CoreError_CloudCdkInvalid();
-      case 16:
-        return CoreError_CloudCdkExpired();
-      case 17:
-        return CoreError_CloudCdkBlocked();
       case 18:
-        return CoreError_FileAlreadyExists();
+        return CoreError_ImageUnsupportedFormat();
       case 19:
-        return CoreError_FileNotFound();
+        return CoreError_ExternalImageConfirmationRequired();
       case 20:
-        return CoreError_FilePermissionDenied();
+        return CoreError_CloudCdkInvalid();
       case 21:
-        return CoreError_FileQuotaExceeded();
+        return CoreError_CloudCdkExpired();
       case 22:
-        return CoreError_FileInvalidPath();
+        return CoreError_CloudCdkBlocked();
       case 23:
-        return CoreError_OperationUnsupported();
+        var var_resetsAt = sse_decode_opt_CastedPrimitive_u_64(deserializer);
+        return CoreError_CloudQuotaExceeded(resetsAt: var_resetsAt);
       case 24:
-        return CoreError_TransferCancelled();
+        var var_resetsAt = sse_decode_opt_CastedPrimitive_u_64(deserializer);
+        return CoreError_CloudDailyIpLimit(resetsAt: var_resetsAt);
       case 25:
+        return CoreError_CloudContentBlocked();
+      case 26:
+        return CoreError_FileAlreadyExists();
+      case 27:
+        return CoreError_FileNotFound();
+      case 28:
+        return CoreError_FilePermissionDenied();
+      case 29:
+        return CoreError_FileQuotaExceeded();
+      case 30:
+        return CoreError_FileInvalidPath();
+      case 31:
+        return CoreError_ScreenShareUnsupported();
+      case 32:
+        return CoreError_OperationUnsupported();
+      case 33:
+        return CoreError_TransferCancelled();
+      case 34:
         var var_maxBytes = sse_decode_CastedPrimitive_u_64(deserializer);
         return CoreError_SoundCueTooLarge(maxBytes: var_maxBytes);
-      case 26:
+      case 35:
         var var_maxSecs = sse_decode_u_32(deserializer);
         return CoreError_SoundCueTooLong(maxSecs: var_maxSecs);
-      case 27:
+      case 36:
         return CoreError_SoundCueUnsupportedFormat();
-      case 28:
+      case 37:
         var var_message = sse_decode_String(deserializer);
         return CoreError_Internal(message: var_message);
       default:
@@ -7333,7 +7488,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 1:
         var var_url = sse_decode_String(deserializer);
-        return CoreImageTransferEvent_Uploaded(url: var_url);
+        var var_cloudQuota = sse_decode_opt_box_autoadd_cloud_upload_quota_view(
+          deserializer,
+        );
+        return CoreImageTransferEvent_Uploaded(
+          url: var_url,
+          cloudQuota: var_cloudQuota,
+        );
       case 2:
         var var_bytes = sse_decode_list_prim_u_8_strict(deserializer);
         return CoreImageTransferEvent_Downloaded(bytes: var_bytes);
@@ -7446,9 +7607,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         var var_clientId = sse_decode_i_32(deserializer);
         var var_channelId = sse_decode_CastedPrimitive_u_64(deserializer);
+        var var_screenShareSupported = sse_decode_bool(deserializer);
         return CoreSessionState_Connected(
           clientId: var_clientId,
           channelId: var_channelId,
+          screenShareSupported: var_screenShareSupported,
         );
       case 3:
         var var_attempt = sse_decode_u_32(deserializer);
@@ -7912,6 +8075,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_bool(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  CloudUploadQuotaView? sse_decode_opt_box_autoadd_cloud_upload_quota_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_cloud_upload_quota_view(deserializer));
     } else {
       return null;
     }
@@ -8531,6 +8707,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_cloud_upload_quota_view(
+    CloudUploadQuotaView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_cloud_upload_quota_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_connect_auth_options_view(
     ConnectAuthOptionsView self,
     SseSerializer serializer,
@@ -8768,6 +8953,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_CastedPrimitive_u_64(self.monthlyQuotaBytes, serializer);
     sse_encode_CastedPrimitive_u_64(self.usedBytes, serializer);
     sse_encode_CastedPrimitive_u_64(self.maxSingleBytes, serializer);
+    sse_encode_u_32(self.dailyIpUsed, serializer);
+    sse_encode_u_32(self.dailyIpLimit, serializer);
+    sse_encode_CastedPrimitive_u_64(self.dailyIpResetsAt, serializer);
+  }
+
+  @protected
+  void sse_encode_cloud_upload_quota_view(
+    CloudUploadQuotaView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_CastedPrimitive_u_64(self.usedBytes, serializer);
+    sse_encode_CastedPrimitive_u_64(self.monthlyQuotaBytes, serializer);
+    sse_encode_CastedPrimitive_u_64(self.periodResetsAt, serializer);
+    sse_encode_u_32(self.dailyIpUsed, serializer);
+    sse_encode_u_32(self.dailyIpLimit, serializer);
+    sse_encode_CastedPrimitive_u_64(self.dailyIpResetsAt, serializer);
   }
 
   @protected
@@ -8815,67 +9017,88 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case CoreError_Connection(message: final message):
         sse_encode_i_32(2, serializer);
         sse_encode_String(message, serializer);
-      case CoreError_ServerPasswordRequired(message: final message):
+      case CoreError_Timeout(message: final message):
         sse_encode_i_32(3, serializer);
         sse_encode_String(message, serializer);
-      case CoreError_ChannelPasswordRequired(message: final message):
+      case CoreError_ConnectCancelled():
         sse_encode_i_32(4, serializer);
+      case CoreError_ConnectRejected():
+        sse_encode_i_32(5, serializer);
+      case CoreError_IdentityUpgradeStarted():
+        sse_encode_i_32(6, serializer);
+      case CoreError_InvalidParameterSize():
+        sse_encode_i_32(7, serializer);
+      case CoreError_ServerPasswordRequired(message: final message):
+        sse_encode_i_32(8, serializer);
+        sse_encode_String(message, serializer);
+      case CoreError_ChannelPasswordRequired(message: final message):
+        sse_encode_i_32(9, serializer);
         sse_encode_String(message, serializer);
       case CoreError_PrivilegeKeyInvalid(message: final message):
-        sse_encode_i_32(5, serializer);
+        sse_encode_i_32(10, serializer);
         sse_encode_String(message, serializer);
       case CoreError_PrivilegeKeyPermissionDenied(message: final message):
-        sse_encode_i_32(6, serializer);
+        sse_encode_i_32(11, serializer);
         sse_encode_String(message, serializer);
       case CoreError_SecretsLocked(message: final message):
-        sse_encode_i_32(7, serializer);
+        sse_encode_i_32(12, serializer);
         sse_encode_String(message, serializer);
       case CoreError_AvatarTooLarge(maxBytes: final maxBytes):
-        sse_encode_i_32(8, serializer);
+        sse_encode_i_32(13, serializer);
         sse_encode_opt_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_AvatarPermissionDenied():
-        sse_encode_i_32(9, serializer);
+        sse_encode_i_32(14, serializer);
       case CoreError_AvatarUnsupportedFormat():
-        sse_encode_i_32(10, serializer);
+        sse_encode_i_32(15, serializer);
       case CoreError_AvatarUnavailable():
-        sse_encode_i_32(11, serializer);
+        sse_encode_i_32(16, serializer);
       case CoreError_ImageTooLarge(maxBytes: final maxBytes):
-        sse_encode_i_32(12, serializer);
+        sse_encode_i_32(17, serializer);
         sse_encode_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_ImageUnsupportedFormat():
-        sse_encode_i_32(13, serializer);
-      case CoreError_ExternalImageConfirmationRequired():
-        sse_encode_i_32(14, serializer);
-      case CoreError_CloudCdkInvalid():
-        sse_encode_i_32(15, serializer);
-      case CoreError_CloudCdkExpired():
-        sse_encode_i_32(16, serializer);
-      case CoreError_CloudCdkBlocked():
-        sse_encode_i_32(17, serializer);
-      case CoreError_FileAlreadyExists():
         sse_encode_i_32(18, serializer);
-      case CoreError_FileNotFound():
+      case CoreError_ExternalImageConfirmationRequired():
         sse_encode_i_32(19, serializer);
-      case CoreError_FilePermissionDenied():
+      case CoreError_CloudCdkInvalid():
         sse_encode_i_32(20, serializer);
-      case CoreError_FileQuotaExceeded():
+      case CoreError_CloudCdkExpired():
         sse_encode_i_32(21, serializer);
-      case CoreError_FileInvalidPath():
+      case CoreError_CloudCdkBlocked():
         sse_encode_i_32(22, serializer);
-      case CoreError_OperationUnsupported():
+      case CoreError_CloudQuotaExceeded(resetsAt: final resetsAt):
         sse_encode_i_32(23, serializer);
-      case CoreError_TransferCancelled():
+        sse_encode_opt_CastedPrimitive_u_64(resetsAt, serializer);
+      case CoreError_CloudDailyIpLimit(resetsAt: final resetsAt):
         sse_encode_i_32(24, serializer);
-      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+        sse_encode_opt_CastedPrimitive_u_64(resetsAt, serializer);
+      case CoreError_CloudContentBlocked():
         sse_encode_i_32(25, serializer);
+      case CoreError_FileAlreadyExists():
+        sse_encode_i_32(26, serializer);
+      case CoreError_FileNotFound():
+        sse_encode_i_32(27, serializer);
+      case CoreError_FilePermissionDenied():
+        sse_encode_i_32(28, serializer);
+      case CoreError_FileQuotaExceeded():
+        sse_encode_i_32(29, serializer);
+      case CoreError_FileInvalidPath():
+        sse_encode_i_32(30, serializer);
+      case CoreError_ScreenShareUnsupported():
+        sse_encode_i_32(31, serializer);
+      case CoreError_OperationUnsupported():
+        sse_encode_i_32(32, serializer);
+      case CoreError_TransferCancelled():
+        sse_encode_i_32(33, serializer);
+      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+        sse_encode_i_32(34, serializer);
         sse_encode_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_SoundCueTooLong(maxSecs: final maxSecs):
-        sse_encode_i_32(26, serializer);
+        sse_encode_i_32(35, serializer);
         sse_encode_u_32(maxSecs, serializer);
       case CoreError_SoundCueUnsupportedFormat():
-        sse_encode_i_32(27, serializer);
+        sse_encode_i_32(36, serializer);
       case CoreError_Internal(message: final message):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(37, serializer);
         sse_encode_String(message, serializer);
     }
   }
@@ -9152,9 +9375,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(0, serializer);
         sse_encode_CastedPrimitive_u_64(transferred, serializer);
         sse_encode_opt_CastedPrimitive_u_64(total, serializer);
-      case CoreImageTransferEvent_Uploaded(url: final url):
+      case CoreImageTransferEvent_Uploaded(
+        url: final url,
+        cloudQuota: final cloudQuota,
+      ):
         sse_encode_i_32(1, serializer);
         sse_encode_String(url, serializer);
+        sse_encode_opt_box_autoadd_cloud_upload_quota_view(
+          cloudQuota,
+          serializer,
+        );
       case CoreImageTransferEvent_Downloaded(bytes: final bytes):
         sse_encode_i_32(2, serializer);
         sse_encode_list_prim_u_8_strict(bytes, serializer);
@@ -9243,10 +9473,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case CoreSessionState_Connected(
         clientId: final clientId,
         channelId: final channelId,
+        screenShareSupported: final screenShareSupported,
       ):
         sse_encode_i_32(2, serializer);
         sse_encode_i_32(clientId, serializer);
         sse_encode_CastedPrimitive_u_64(channelId, serializer);
+        sse_encode_bool(screenShareSupported, serializer);
       case CoreSessionState_Reconnecting(
         attempt: final attempt,
         delayMs: final delayMs,
@@ -9651,6 +9883,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_cloud_upload_quota_view(
+    CloudUploadQuotaView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_cloud_upload_quota_view(self, serializer);
     }
   }
 

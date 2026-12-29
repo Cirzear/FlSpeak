@@ -13,6 +13,7 @@ fn editing_an_active_address_requires_disconnect_before_persistence() {
     actor.state = SessionState::Connected {
         client_id: 1,
         channel_id: 1,
+        screen_share_supported: false,
     };
     assert!(matches!(
         actor.update_server(
@@ -144,7 +145,7 @@ fn reconnect_state_timeout_threshold_and_identity_upgrade_lifecycle() {
     assert!(!state.on_connect_timeout("srv1"));
     assert!(state.on_connect_timeout("srv1"));
 
-    let (signal, gen1) = state.begin_identity_upgrade(13, None);
+    let (signal, gen1) = state.begin_identity_upgrade(13, None, true);
     assert!(state.is_identity_upgrading());
     assert_eq!(state.identity_upgrade_target(), Some(13));
     assert!(!state.can_schedule_reconnect(true));
@@ -162,16 +163,16 @@ fn reconnect_state_timeout_threshold_and_identity_upgrade_lifecycle() {
     assert_eq!(state.identity_upgrade_target(), None);
     assert_eq!(state.consecutive_timeouts, IDENTITY_TIMEOUTS_BEFORE_UPGRADE);
 
-    let (_signal2, gen2) = state.begin_identity_upgrade(18, None);
+    let (_signal2, gen2) = state.begin_identity_upgrade(18, None, true);
     assert_eq!(state.identity_upgrade_target(), Some(18));
     assert_eq!(
         state.finish_identity_upgrade(gen2, false),
-        IdentityUpgradeFinish::Failed
+        IdentityUpgradeFinish::Failed { retry: true }
     );
     assert_eq!(state.identity_upgrade_target(), None);
     assert_eq!(state.consecutive_timeouts, IDENTITY_TIMEOUTS_BEFORE_UPGRADE);
 
-    let (_signal3, gen3) = state.begin_identity_upgrade(23, None);
+    let (_signal3, gen3) = state.begin_identity_upgrade(23, None, true);
     assert_eq!(state.identity_upgrade_target(), Some(23));
     state.reconnect_attempt = 3;
     assert_eq!(
@@ -189,7 +190,7 @@ fn reconnect_state_reset_manual_connect_and_auto_reconnect() {
     state.on_connected("srv1", "Bob");
     state.on_connect_timeout("srv1");
     state.reconnect_attempt = 2;
-    let (signal, old_gen) = state.begin_identity_upgrade(13, None);
+    let (signal, old_gen) = state.begin_identity_upgrade(13, None, true);
 
     state.reset_on_disconnect();
     assert!(signal.is_aborted());
@@ -203,7 +204,7 @@ fn reconnect_state_reset_manual_connect_and_auto_reconnect() {
     assert_ne!(state.generation, old_gen);
     assert!(!state.can_schedule_reconnect(true));
 
-    let (manual_signal, _) = state.begin_identity_upgrade(18, None);
+    let (manual_signal, _) = state.begin_identity_upgrade(18, None, false);
     state.reconnect_attempt = 4;
     state.on_connect_timeout("srv1");
     state.begin_manual_connect("srv1");
@@ -285,6 +286,34 @@ fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors
             failed_permission_id: None,
             failed_permission: None,
         },
+        tsclient_rs::Error::ServerError {
+            id: "1036".into(),
+            server_message: "server modal quit".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
+        tsclient_rs::Error::ServerError {
+            id: "519".into(),
+            server_message: "could not validate client identity".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
+        tsclient_rs::Error::ServerError {
+            id: "1541".into(),
+            server_message: "invalid parameter size".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
+        tsclient_rs::Error::ServerError {
+            id: "3840".into(),
+            server_message: "invalid privilege key".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
     ];
 
     for err in &permanent_errors {
@@ -353,7 +382,7 @@ fn manual_connect_consecutive_timeouts_trigger_upgrade_and_promote_retry_target(
     assert!(state.on_connect_timeout("srv1:9987"));
 
     let target = ConnectTarget::simple("srv1:9987", "Alice");
-    let (_signal, upgrade_gen) = state.begin_identity_upgrade(13, Some(target));
+    let (_signal, upgrade_gen) = state.begin_identity_upgrade(13, Some(target), false);
     assert_eq!(
         state.finish_identity_upgrade(upgrade_gen, true),
         IdentityUpgradeFinish::Succeeded
@@ -390,13 +419,16 @@ fn manual_connect_consecutive_timeouts_trigger_upgrade_and_promote_retry_target(
         cancel_state.begin_manual_connect("srv4:9987");
         assert_eq!(cancel_state.on_connect_timeout("srv4:9987"), expected);
     }
-    let (signal, gen_cancel) =
-        cancel_state.begin_identity_upgrade(13, Some(ConnectTarget::simple("srv4:9987", "Bob")));
+    let (signal, gen_cancel) = cancel_state.begin_identity_upgrade(
+        13,
+        Some(ConnectTarget::simple("srv4:9987", "Bob")),
+        false,
+    );
     cancel_state.cancel_identity_upgrade();
     assert!(signal.is_aborted());
     assert_eq!(
         cancel_state.finish_identity_upgrade(gen_cancel, false),
-        IdentityUpgradeFinish::Failed
+        IdentityUpgradeFinish::Cancelled
     );
     assert_eq!(cancel_state.last_target_id(), None);
     assert_eq!(cancel_state.plan_reconnect(), ReconnectPlan::Skip);
@@ -409,9 +441,11 @@ async fn schedule_reconnect_restores_active_server_id_after_manual_upgrade() {
         actor.reconnect.begin_manual_connect("srv1:9987");
         assert_eq!(actor.reconnect.on_connect_timeout("srv1:9987"), expected);
     }
-    let (_signal, upgrade_gen) = actor
-        .reconnect
-        .begin_identity_upgrade(13, Some(ConnectTarget::simple("srv1:9987", "Alice")));
+    let (_signal, upgrade_gen) = actor.reconnect.begin_identity_upgrade(
+        13,
+        Some(ConnectTarget::simple("srv1:9987", "Alice")),
+        false,
+    );
     assert_eq!(
         actor.reconnect.finish_identity_upgrade(upgrade_gen, true),
         IdentityUpgradeFinish::Succeeded
@@ -695,12 +729,29 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
     });
     let mut events = actor.events.subscribe();
 
-    // Empty / whitespace nickname fails locally without sending clientupdate.
-    assert!(matches!(
-        actor.update_nickname("   ".into()).await,
-        Err(SessionError::Protocol(_))
-    ));
+    // Empty, too-short (<3 chars, even multi-byte CJK), or too-long (>30 chars) fail locally without sending clientupdate.
+    let cjk = "\u{6d4b}";
+    let two_cjk = "\u{6d4b}\u{8bd5}";
+    let too_long_cjk = cjk.repeat(31);
+    for invalid in ["   ", "ab", two_cjk, too_long_cjk.as_str()] {
+        assert!(
+            matches!(
+                actor.update_nickname(invalid.into()).await,
+                Err(SessionError::InvalidParameterSize)
+            ),
+            "expected InvalidParameterSize for {invalid:?}"
+        );
+    }
     assert!(seen.lock().unwrap().is_empty());
+
+    // 30 Chinese characters (90 UTF-8 bytes) is valid and accepted locally.
+    let thirty_cjk = cjk.repeat(30);
+    assert_eq!(thirty_cjk.len(), 90);
+    actor
+        .update_nickname(thirty_cjk.clone())
+        .await
+        .expect("30 Chinese chars should be accepted");
+    assert_eq!(actor.reconnect.last_nickname(), Some(thirty_cjk.as_str()));
 
     // Connected success sends clientupdate, updates reconnect target, directory, and emits ClientUpdated.
     actor
@@ -729,6 +780,14 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
     }
     assert!(saw_updated);
 
+    // Server code 1541 maps to dedicated InvalidParameterSize without overwriting local nickname.
+    *error_id.lock().unwrap() = "1541";
+    assert!(matches!(
+        actor.update_nickname("ServerRejectedName".into()).await,
+        Err(SessionError::InvalidParameterSize)
+    ));
+    assert_eq!(actor.reconnect.last_nickname(), Some("NewName"));
+
     // Server rejection returns Protocol error and preserves previous nickname everywhere.
     *error_id.lock().unwrap() = "2568";
     assert!(matches!(
@@ -740,4 +799,913 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
         actor.directory.known_client_row(1).unwrap().nickname,
         "NewName"
     );
+}
+
+#[tokio::test]
+async fn fill_empty_server_label_persists_emits_and_preserves_custom_labels() {
+    let _guard = crate::settings::manager::TEST_SETTINGS_LOCK.lock().await;
+    let root = std::env::temp_dir().join(format!("flspeak-fill-label-{:x}", rand::random::<u64>()));
+    let path = root.join("preferences.json");
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    SettingsManager::init(path.clone()).unwrap();
+
+    let mut actor = audio_actor();
+    actor.store_path = path.clone();
+    let empty_profile = actor
+        .register(
+            "".into(),
+            "empty.example.com".into(),
+            server::ServerProfileOptions::default(),
+        )
+        .await
+        .unwrap();
+    let custom_profile = actor
+        .register(
+            "Custom Remark".into(),
+            "custom.example.com".into(),
+            server::ServerProfileOptions::default(),
+        )
+        .await
+        .unwrap();
+    let mut events = actor.events.subscribe();
+
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "   "));
+    assert!(events.try_recv().is_err());
+
+    assert!(actor.fill_empty_server_label(&empty_profile.id, "  Virtual Hall  "));
+    assert_eq!(
+        actor.registry.require(&empty_profile.id).unwrap().label,
+        "Virtual Hall"
+    );
+    let emitted = match events.try_recv().expect("Servers event should be emitted") {
+        SessionEvent::Servers(profiles) => profiles,
+        other => panic!("expected SessionEvent::Servers, got {other:?}"),
+    };
+    assert_eq!(
+        emitted
+            .iter()
+            .find(|p| p.id == empty_profile.id)
+            .unwrap()
+            .label,
+        "Virtual Hall"
+    );
+
+    let persisted = SettingsManager::with(|s| s.network.servers.clone()).unwrap();
+    assert_eq!(
+        persisted
+            .iter()
+            .find(|p| p.id == empty_profile.id)
+            .unwrap()
+            .label,
+        "Virtual Hall"
+    );
+    let raw_on_disk = tokio::fs::read_to_string(&path).await.unwrap();
+    assert!(raw_on_disk.contains("Virtual Hall"));
+
+    // Already filled or custom labels must never be overwritten.
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "Second Name"));
+    assert!(!actor.fill_empty_server_label(&custom_profile.id, "Override"));
+    assert_eq!(
+        actor.registry.require(&empty_profile.id).unwrap().label,
+        "Virtual Hall"
+    );
+    assert_eq!(
+        actor.registry.require(&custom_profile.id).unwrap().label,
+        "Custom Remark"
+    );
+    assert!(events.try_recv().is_err());
+
+    tokio::fs::remove_dir_all(&root).await.unwrap();
+}
+
+#[tokio::test]
+async fn fill_empty_server_label_preserves_memory_when_persistence_fails() {
+    let _guard = crate::settings::manager::TEST_SETTINGS_LOCK.lock().await;
+    let root = std::env::temp_dir().join(format!(
+        "flspeak-fill-label-fail-{:x}",
+        rand::random::<u64>()
+    ));
+    let path = root.join("preferences.json");
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    SettingsManager::init(path.clone()).unwrap();
+    tokio::fs::remove_file(&path).await.unwrap();
+    tokio::fs::create_dir_all(&path).await.unwrap();
+
+    let mut actor = audio_actor();
+    actor.store_path = path;
+    let empty_profile = actor.registry.register("", "readonly.example.com").unwrap();
+    let mut events = actor.events.subscribe();
+
+    assert!(!actor.fill_empty_server_label(&empty_profile.id, "Virtual Hall"));
+    assert!(
+        actor
+            .registry
+            .require(&empty_profile.id)
+            .unwrap()
+            .label
+            .is_empty()
+    );
+    assert!(events.try_recv().is_err());
+
+    tokio::fs::remove_dir_all(&root).await.unwrap();
+}
+
+#[test]
+fn format_removed_for_log_and_protocol_error_never_leak_reason_msg() {
+    let secret = "sensitive-ban-reason-text";
+    let removed = tsclient_rs::RemovedError::new(6, secret.into(), "Mod".into(), Some(60_000));
+    let formatted = format_protocol_error_for_log(&tsclient_rs::Error::Removed(removed));
+    assert!(formatted.contains("reason_id=6"));
+    assert!(formatted.contains(&format!("reason_len={}", secret.len())));
+    assert!(formatted.contains("ban_duration_ms=60000"));
+    assert!(!formatted.contains(secret));
+
+    let kick_formatted = format_removed_for_log(5, secret, None);
+    assert!(kick_formatted.contains("reason_id=5"));
+    assert!(kick_formatted.contains(&format!("reason_len={}", secret.len())));
+    assert!(!kick_formatted.contains("ban_duration_ms"));
+    assert!(!kick_formatted.contains(secret));
+}
+
+#[tokio::test]
+async fn reconnect_missing_profile_invalid_address_and_identity_read_failure_exit_reconnecting() {
+    // 1. Missing profile during reconnect emits Denied and exits Reconnecting without rescheduling.
+    let mut missing = audio_actor();
+    missing.reconnect.on_connected("ghost:9987", "Alice");
+    missing.active_server_id = Some("ghost:9987".into());
+    missing.state = SessionState::Reconnecting {
+        attempt: 1,
+        delay_ms: 1000,
+    };
+    let mut events = missing.events.subscribe();
+    let abort_gen = missing.connect_abort.current_generation();
+    assert!(
+        missing
+            .connect(
+                "ghost:9987",
+                "Alice",
+                crate::ConnectAuthOptions::default(),
+                true,
+                abort_gen,
+            )
+            .await
+            .is_err()
+    );
+    assert!(matches!(missing.state, SessionState::Disconnected));
+    assert!(missing.active_server_id.is_none());
+    assert_eq!(missing.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_CONNECT_DENIED)
+        {
+            saw_denied = true;
+        }
+    }
+    assert!(saw_denied);
+
+    // 2. Unreadable identity during reconnect emits Failed(SESSION_IDENTITY_READ_FAILED) and exits Reconnecting.
+    let root =
+        std::env::temp_dir().join(format!("flspeak-reconn-bad-id-{:x}", rand::random::<u64>()));
+    let store_path = root.join("preferences.json");
+    tokio::fs::create_dir_all(identity_path(&store_path))
+        .await
+        .unwrap();
+    let mut bad_id = audio_actor();
+    bad_id.store_path = store_path;
+    let prof = bad_id
+        .registry
+        .register("Home", "ts.example.com:9987")
+        .unwrap();
+    bad_id.reconnect.on_connected(&prof.id, "Alice");
+    bad_id.active_server_id = Some(prof.id.clone());
+    bad_id.state = SessionState::Reconnecting {
+        attempt: 2,
+        delay_ms: 2000,
+    };
+    let mut events = bad_id.events.subscribe();
+    let abort_gen = bad_id.connect_abort.current_generation();
+    assert!(
+        bad_id
+            .connect(
+                &prof.id,
+                "Alice",
+                crate::ConnectAuthOptions::default(),
+                true,
+                abort_gen,
+            )
+            .await
+            .is_err()
+    );
+    assert!(matches!(bad_id.state, SessionState::Disconnected));
+    assert!(bad_id.active_server_id.is_none());
+    assert_eq!(bad_id.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_id_failed = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Failed { ref message } if message == crate::notices::SESSION_IDENTITY_READ_FAILED)
+        {
+            saw_id_failed = true;
+        }
+    }
+    assert!(saw_id_failed);
+    let _ = tokio::fs::remove_dir_all(&root).await;
+}
+
+#[tokio::test]
+async fn code_519_starts_upgrade_and_silent_cancel_or_denies_at_max_level() {
+    let root = std::env::temp_dir().join(format!("flspeak-519-test-{:x}", rand::random::<u64>()));
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    let store_path = root.join("preferences.json");
+
+    // 1. Identity below cap receiving 519 triggers automatic upgrade and returns IdentityUpgradeStarted.
+    let id_low = tsclient_rs::generateIdentity(8);
+    let initial_level = id_low.security_level();
+    let expected_target = (initial_level + IDENTITY_STEP).min(IDENTITY_MAX_LEVEL);
+    store::save_identity_atomic(&identity_path(&store_path), &id_low)
+        .await
+        .unwrap();
+
+    let mut actor = audio_actor();
+    actor.store_path = store_path.clone();
+    let prof = actor
+        .registry
+        .register("HighSec", "highsec.example.com:9987")
+        .unwrap();
+    actor.reconnect.begin_manual_connect(&prof.id);
+    actor.active_server_id = Some(prof.id.clone());
+    actor.state = SessionState::Connecting;
+    let mut events = actor.events.subscribe();
+
+    let default_auth = crate::ConnectAuthOptions::default();
+    let err = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.5".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "519".into(),
+                server_message: "could not validate client identity".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err, SessionError::IdentityUpgradeStarted));
+    assert!(actor.reconnect.is_identity_upgrading());
+    assert_eq!(
+        actor.reconnect.identity_upgrade_target(),
+        Some(expected_target)
+    );
+
+    let mut saw_disconnected = false;
+    let mut saw_upgrade = false;
+    let mut saw_remote_host = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::State {
+                state: SessionState::Disconnected,
+                ..
+            } => {
+                assert!(
+                    !saw_upgrade,
+                    "Disconnected must be emitted before IdentityUpgrade so UI keeps banner target"
+                );
+                saw_disconnected = true;
+            }
+            SessionEvent::IdentityUpgrade { from, to }
+                if from == initial_level && to == expected_target =>
+            {
+                saw_upgrade = true;
+            }
+            SessionEvent::Log { message, .. } if message.contains("203.0.113.5") => {
+                saw_remote_host = true;
+            }
+            SessionEvent::Failed { .. } | SessionEvent::Denied { .. } => {
+                panic!("code 519 transitioning to upgrade must not emit error notice: {evt:?}");
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_disconnected && saw_upgrade && saw_remote_host);
+
+    // Cancelling the in-flight upgrade ends silently without emitting Failed.
+    let (tx, rx) = oneshot::channel();
+    actor
+        .handle(SessionCommand::CancelIdentityUpgrade { reply: tx })
+        .await;
+    rx.await.unwrap().unwrap();
+    let upgrade_gen = actor.reconnect.generation;
+    actor
+        .handle(SessionCommand::IdentityUpgradeFinished {
+            generation: upgrade_gen,
+            level: None,
+            error: Some("aborted".into()),
+        })
+        .await;
+    while let Ok(evt) = events.try_recv() {
+        assert!(
+            !matches!(evt, SessionEvent::Failed { .. }),
+            "cancelling identity upgrade must not emit Failed: {evt:?}"
+        );
+    }
+    assert_eq!(actor.reconnect.identity_upgrade_target(), None);
+
+    // 2. Identity already at max level receiving 519 stops retrying, emits Denied, and returns ConnectRejected.
+    let mut actor_max = audio_actor();
+    actor_max.store_path = store_path;
+    actor_max.reconnect.identity_max_level_override = Some(initial_level);
+    actor_max.reconnect.on_connected(&prof.id, "Alice");
+    actor_max.state = SessionState::Reconnecting {
+        attempt: 1,
+        delay_ms: 1000,
+    };
+    let mut max_events = actor_max.events.subscribe();
+    let err_max = actor_max
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: true,
+                remote_host: Some("203.0.113.5".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "519".into(),
+                server_message: "could not validate client identity".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_max, SessionError::ConnectRejected));
+    assert!(matches!(actor_max.state, SessionState::Disconnected));
+    assert!(!actor_max.reconnect.is_identity_upgrading());
+    assert_eq!(actor_max.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_denied = false;
+    while let Ok(evt) = max_events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_CONNECT_DENIED)
+        {
+            saw_denied = true;
+        }
+    }
+    assert!(saw_denied);
+
+    let _ = tokio::fs::remove_dir_all(&root).await;
+}
+
+#[tokio::test]
+async fn reconnect_code_519_invalidates_pending_retries_and_stops_loop_on_upgrade_failure() {
+    let root = std::env::temp_dir().join(format!(
+        "flspeak-reconn-519-test-{:x}",
+        rand::random::<u64>()
+    ));
+    tokio::fs::create_dir_all(&root).await.unwrap();
+    let store_path = root.join("preferences.json");
+
+    let id_low = tsclient_rs::generateIdentity(8);
+    let initial_level = id_low.security_level();
+    let expected_target = (initial_level + IDENTITY_STEP).min(IDENTITY_MAX_LEVEL);
+    store::save_identity_atomic(&identity_path(&store_path), &id_low)
+        .await
+        .unwrap();
+
+    // 1. Reconnect-phase 519 invalidates earlier RetryConnect generation, blocks concurrent retries,
+    //    and exits Reconnecting cleanly if the upgrade itself fails.
+    let mut actor = audio_actor();
+    actor.store_path = store_path.clone();
+    let prof = actor
+        .registry
+        .register("HighSec", "highsec.example.com:9987")
+        .unwrap();
+    actor.reconnect.on_connected(&prof.id, "Alice");
+    actor.active_server_id = Some(prof.id.clone());
+    actor.state = SessionState::Reconnecting {
+        attempt: 2,
+        delay_ms: 2000,
+    };
+    let old_gen = match actor.reconnect.plan_reconnect() {
+        ReconnectPlan::Schedule { generation, .. } => generation,
+        other => panic!("expected scheduled reconnect before 519, got {other:?}"),
+    };
+    assert!(
+        actor
+            .reconnect
+            .retry_target_for_generation(old_gen)
+            .is_some()
+    );
+
+    let mut events = actor.events.subscribe();
+    let default_auth = crate::ConnectAuthOptions::default();
+    let err = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: true,
+                remote_host: Some("203.0.113.9".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "519".into(),
+                server_message: "could not validate client identity".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err, SessionError::IdentityUpgradeStarted));
+    assert!(actor.reconnect.is_identity_upgrading());
+    let upgrade_gen = actor.reconnect.generation;
+    assert_ne!(upgrade_gen, old_gen);
+    assert!(
+        actor
+            .reconnect
+            .retry_target_for_generation(old_gen)
+            .is_none()
+    );
+    assert!(
+        actor
+            .reconnect
+            .retry_target_for_generation(upgrade_gen)
+            .is_none()
+    );
+    assert!(!actor.reconnect.can_schedule_reconnect(true));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+
+    // Queued RetryConnect from either the previous or current generation is a no-op during upgrade.
+    let abort_gen = actor.connect_abort.current_generation();
+    actor
+        .handle(SessionCommand::RetryConnect {
+            generation: old_gen,
+            abort_generation: abort_gen,
+        })
+        .await;
+    actor
+        .handle(SessionCommand::RetryConnect {
+            generation: upgrade_gen,
+            abort_generation: abort_gen,
+        })
+        .await;
+    assert!(actor.reconnect.is_identity_upgrading());
+
+    // Stop the background PoW thread before driving synthetic completion deterministically.
+    if let Some(sig) = actor.reconnect.identity_upgrade.as_ref() {
+        sig.abort();
+    }
+
+    // Upgrade failure after code 519 stops retrying and exits Reconnecting to avoid an infinite loop.
+    actor
+        .handle(SessionCommand::IdentityUpgradeFinished {
+            generation: upgrade_gen,
+            level: None,
+            error: Some("disk full".into()),
+        })
+        .await;
+    assert!(!actor.reconnect.is_identity_upgrading());
+    assert!(matches!(actor.state, SessionState::Disconnected));
+    assert!(actor.active_server_id.is_none());
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_upgrade_failed = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Failed { ref message } if message == crate::notices::SESSION_IDENTITY_UPGRADE_FAILED)
+        {
+            saw_upgrade_failed = true;
+        }
+    }
+    assert!(saw_upgrade_failed);
+
+    // 2. When reconnect-phase 519 upgrade succeeds, it schedules one clean reconnect at attempt 1.
+    let mut actor_ok = audio_actor();
+    actor_ok.store_path = store_path;
+    let prof_ok = actor_ok
+        .registry
+        .register("HighSec", "highsec.example.com:9987")
+        .unwrap();
+    actor_ok.reconnect.on_connected(&prof_ok.id, "Alice");
+    actor_ok.active_server_id = Some(prof_ok.id.clone());
+    actor_ok.state = SessionState::Reconnecting {
+        attempt: 3,
+        delay_ms: 4000,
+    };
+    let err_ok = actor_ok
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof_ok.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof_ok,
+                reconnecting: true,
+                remote_host: Some("203.0.113.10".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "519".into(),
+                server_message: "could not validate client identity".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_ok, SessionError::IdentityUpgradeStarted));
+    if let Some(sig) = actor_ok.reconnect.identity_upgrade.as_ref() {
+        sig.abort();
+    }
+    let ok_gen = actor_ok.reconnect.generation;
+    let mut ok_events = actor_ok.events.subscribe();
+    actor_ok
+        .handle(SessionCommand::IdentityUpgradeFinished {
+            generation: ok_gen,
+            level: Some(expected_target),
+            error: None,
+        })
+        .await;
+    assert!(!actor_ok.reconnect.is_identity_upgrading());
+    assert!(matches!(
+        actor_ok.state,
+        SessionState::Reconnecting { attempt: 1, .. }
+    ));
+    assert!(
+        actor_ok
+            .reconnect
+            .retry_target_for_generation(ok_gen)
+            .is_some()
+    );
+    let mut saw_upgraded = false;
+    while let Ok(evt) = ok_events.try_recv() {
+        if matches!(evt, SessionEvent::IdentityUpgraded { level } if level == expected_target) {
+            saw_upgraded = true;
+        }
+    }
+    assert!(saw_upgraded);
+
+    let _ = tokio::fs::remove_dir_all(&root).await;
+}
+
+#[tokio::test]
+async fn cold_connect_removed_banned_modal_quit_cancel_and_timeout_contracts() {
+    let mut actor = audio_actor();
+    let prof = actor
+        .registry
+        .register("Srv", "srv.example.com:9987")
+        .unwrap();
+
+    // 1. Cold connect Removed(6) emits Kicked with full UI reason, returns ConnectRejected, and redacts log.
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let mut events = actor.events.subscribe();
+    let secret_reason = "PRIVATE_BAN_REASON_XYZ";
+    let default_auth = crate::ConnectAuthOptions::default();
+    let err = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("198.51.100.20".into()),
+            },
+            tsclient_rs::Error::Removed(tsclient_rs::RemovedError::new(
+                6,
+                secret_reason.into(),
+                "Admin".into(),
+                Some(120_000),
+            )),
+        )
+        .await;
+    assert!(matches!(err, SessionError::ConnectRejected));
+    let mut saw_kicked = false;
+    let mut saw_sanitized_log = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::Kicked {
+                kind: crate::KickKind::Ban,
+                invoker_name,
+                reason,
+                ban_duration_ms: Some(120_000),
+            } => {
+                assert_eq!(invoker_name, "Admin");
+                assert_eq!(reason, secret_reason);
+                saw_kicked = true;
+            }
+            SessionEvent::Log { message, .. } => {
+                assert!(!message.contains(secret_reason));
+                assert!(message.contains("198.51.100.20"));
+                assert!(message.contains("reason_id=6"));
+                assert!(message.contains("ban_duration_ms=120000"));
+                saw_sanitized_log = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_kicked && saw_sanitized_log);
+
+    // 2. Cold connect 3329 (ConnectFailedBanned) emits Kicked(Ban) and returns ConnectRejected.
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_ban = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("198.51.100.21".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3329".into(),
+                server_message: "banned".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_ban, SessionError::ConnectRejected));
+    let mut saw_3329_ban = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(
+            evt,
+            SessionEvent::Kicked {
+                kind: crate::KickKind::Ban,
+                ..
+            }
+        ) {
+            saw_3329_ban = true;
+        }
+    }
+    assert!(saw_3329_ban);
+
+    // 3. Code 1036 (ServerModalQuit) stops reconnect, emits Denied, returns ConnectRejected.
+    actor.reconnect.on_connected(&prof.id, "Alice");
+    let err_modal = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: true,
+                remote_host: Some("198.51.100.22".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "1036".into(),
+                server_message: "modal quit".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_modal, SessionError::ConnectRejected));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_modal_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_CONNECT_DENIED)
+        {
+            saw_modal_denied = true;
+        }
+    }
+    assert!(saw_modal_denied);
+
+    // 4. Aborted cold connect returns ConnectCancelled.
+    let abort_err = actor.finish_aborted_connect(&prof.id, false, None).await;
+    assert!(matches!(abort_err, SessionError::ConnectCancelled));
+
+    // 5. Connect timeout logs captured remote_host and returns Timeout on attempts 1..2.
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let timeout_err = actor
+        .handle_connect_timeout(ConnectAttemptContext {
+            id: &prof.id,
+            nickname: "Alice",
+            options: &default_auth,
+            effective_profile: &prof,
+            reconnecting: false,
+            remote_host: Some("198.51.100.23".into()),
+        })
+        .await;
+    assert!(matches!(timeout_err, SessionError::Timeout));
+    let mut saw_timeout_host = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Log { ref message, .. } if message.contains("198.51.100.23"))
+        {
+            saw_timeout_host = true;
+        }
+    }
+    assert!(saw_timeout_host);
+}
+
+#[tokio::test]
+async fn code_1541_and_3329_flood_vs_manual_ban_contracts() {
+    assert_eq!(
+        parse_retry_duration_ms("flood prevention, you may retry in 300 seconds"),
+        Some(300_000)
+    );
+    assert_eq!(parse_retry_duration_ms("retry in 5272ms"), Some(5_272));
+    assert_eq!(parse_retry_duration_ms("retry in 5 minutes"), Some(300_000));
+    assert_eq!(parse_retry_duration_ms("retry in 2 hours"), Some(7_200_000));
+    assert_eq!(parse_retry_duration_ms("retry in 1 day"), Some(86_400_000));
+    assert_eq!(parse_retry_duration_ms("banned for 30s"), Some(30_000));
+    assert_eq!(parse_retry_duration_ms("manual ban by user 42"), None);
+
+    let mut actor = audio_actor();
+    let prof = actor
+        .registry
+        .register("Srv", "srv.example.com:9987")
+        .unwrap();
+    let default_auth = crate::ConnectAuthOptions::default();
+
+    // 1. Local connect rejects invalid nickname length before hitting network; reconnect exits cleanly.
+    actor.reconnect.on_connected(&prof.id, "ab");
+    actor.active_server_id = Some(prof.id.clone());
+    actor.state = SessionState::Reconnecting {
+        attempt: 1,
+        delay_ms: 1000,
+    };
+    let mut events = actor.events.subscribe();
+    let abort_gen = actor.connect_abort.current_generation();
+    let two_cjk = "\u{6d4b}\u{8bd5}";
+    assert!(matches!(
+        actor
+            .connect(&prof.id, two_cjk, default_auth.clone(), true, abort_gen)
+            .await,
+        Err(SessionError::InvalidParameterSize)
+    ));
+    assert!(matches!(actor.state, SessionState::Disconnected));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_local_size_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_INVALID_PARAMETER_SIZE)
+        {
+            saw_local_size_denied = true;
+        }
+    }
+    assert!(saw_local_size_denied);
+
+    // 2. Server-returned code 1541 during connect stops retries, returns ConnectRejected, and emits Denied(1541 notice).
+    actor.reconnect.on_connected(&prof.id, "Alice");
+    actor.state = SessionState::Reconnecting {
+        attempt: 2,
+        delay_ms: 2000,
+    };
+    let err_1541 = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: true,
+                remote_host: Some("203.0.113.30".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "1541".into(),
+                server_message: "invalid parameter size".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_1541, SessionError::ConnectRejected));
+    assert!(matches!(actor.state, SessionState::Disconnected));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_1541_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_INVALID_PARAMETER_SIZE)
+        {
+            saw_1541_denied = true;
+        }
+    }
+    assert!(saw_1541_denied);
+
+    // 3. Code 3329 containing "flood" classifies as FloodBan with duration, while redacting extra_message from logs.
+    let secret_flood_extra = "Flood prevention secret-tag, you may retry in 300 seconds";
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_flood = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.31".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3329".into(),
+                server_message: "connection failed, you are banned".into(),
+                extra_message: Some(secret_flood_extra.into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_flood, SessionError::ConnectRejected));
+    let mut saw_flood_kick = false;
+    let mut saw_redacted_flood_log = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::Kicked {
+                kind: crate::KickKind::FloodBan,
+                ban_duration_ms: Some(300_000),
+                ..
+            } => saw_flood_kick = true,
+            SessionEvent::Log { message, .. } if message.contains("203.0.113.31") => {
+                assert!(!message.contains("secret-tag"));
+                assert!(message.contains("flood=true"));
+                assert!(message.contains("ban_duration_ms=300000"));
+                saw_redacted_flood_log = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_flood_kick && saw_redacted_flood_log);
+
+    // 4. Code 3329 without "flood" stays KickKind::Ban and still redacts manual ban extra_message from logs.
+    let secret_manual_extra = "PRIVATE_MANUAL_BAN_REASON";
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_manual = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.32".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3329".into(),
+                server_message: "connection failed, you are banned".into(),
+                extra_message: Some(secret_manual_extra.into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_manual, SessionError::ConnectRejected));
+    let mut saw_manual_ban = false;
+    let mut saw_redacted_manual_log = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::Kicked {
+                kind: crate::KickKind::Ban,
+                ban_duration_ms: None,
+                ..
+            } => saw_manual_ban = true,
+            SessionEvent::Log { message, .. } if message.contains("203.0.113.32") => {
+                assert!(!message.contains(secret_manual_extra));
+                assert!(message.contains("flood=false"));
+                saw_redacted_manual_log = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_manual_ban && saw_redacted_manual_log);
+
+    // 5. Code 3331 (BanFlooding) maps directly to FloodBan.
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_3331 = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.33".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3331".into(),
+                server_message: "ban flooding".into(),
+                extra_message: Some("retry in 120 seconds".into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_3331, SessionError::ConnectRejected));
+    let mut saw_3331_flood = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(
+            evt,
+            SessionEvent::Kicked {
+                kind: crate::KickKind::FloodBan,
+                ban_duration_ms: Some(120_000),
+                ..
+            }
+        ) {
+            saw_3331_flood = true;
+        }
+    }
+    assert!(saw_3331_flood);
 }

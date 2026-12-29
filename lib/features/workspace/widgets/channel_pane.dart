@@ -74,24 +74,15 @@ class ChannelPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final scheme = context.scheme;
-    Widget buildTree(double extraBottomInset) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionLabel(label: l10n.channelsSection),
-        Expanded(
-          child: _ChannelTree(
-            onChannelSelected: onChannelSelected,
-            bottomInset: bottomInset + extraBottomInset,
-            onCompactDirectChat: onCompactDirectChat,
-            onCompactWatchStream: onCompactWatchStream,
-            onShowChannelDetails: onShowChannelDetails,
-            onShowChannelFiles: onShowChannelFiles,
-            onShowMemberDetails: onShowMemberDetails,
-          ),
-        ),
-      ],
+    Widget buildTree(double extraBottomInset) => _ChannelTree(
+      onChannelSelected: onChannelSelected,
+      bottomInset: bottomInset + extraBottomInset,
+      onCompactDirectChat: onCompactDirectChat,
+      onCompactWatchStream: onCompactWatchStream,
+      onShowChannelDetails: onShowChannelDetails,
+      onShowChannelFiles: onShowChannelFiles,
+      onShowMemberDetails: onShowMemberDetails,
     );
 
     return Surface(
@@ -126,7 +117,11 @@ class _ChannelHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final serverLabel = ref.watch(
-      sessionViewProvider.select((view) => view.activeServer?.label),
+      sessionViewProvider.select(
+        (view) => view.activeServer == null
+            ? null
+            : serverDisplayName(view.activeServer!),
+      ),
     );
     return SafeArea(
       bottom: false,
@@ -392,7 +387,7 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
         return const SizedBox.shrink();
       }
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: Text(
           l10n.workspaceNoChannels,
           style: context.texts.bodySmall?.copyWith(
@@ -406,7 +401,7 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
     final dividerColor = dividerColorOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return PrismListView(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + widget.bottomInset),
+      padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + widget.bottomInset),
       estimatedItemExtent: 40,
       itemCount: rows.length,
       itemBuilder: (context, index) {
@@ -1053,24 +1048,25 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
                     Expanded(
                       child: Consumer(
                         builder: (context, ref, _) {
-                          final (
-                            :isConnected,
-                            :network,
-                            :channelLabel,
-                          ) = ref.watch(
-                            sessionViewProvider.select((view) {
-                              final channel = view.selfChannelId == null
-                                  ? null
-                                  : view.channelById(view.selfChannelId!);
-                              return (
-                                isConnected: view.connected,
-                                network: view.network,
-                                channelLabel: channel == null
-                                    ? (view.activeServer?.label ?? l10n.appName)
-                                    : channelDisplayName(channel),
+                          final (:isConnected, :network, :channelLabel) = ref
+                              .watch(
+                                sessionViewProvider.select((view) {
+                                  final channel = view.selfChannelId == null
+                                      ? null
+                                      : view.channelById(view.selfChannelId!);
+                                  return (
+                                    isConnected: view.connected,
+                                    network: view.network,
+                                    channelLabel: channel == null
+                                        ? (view.activeServer == null
+                                              ? l10n.appName
+                                              : serverDisplayName(
+                                                  view.activeServer!,
+                                                ))
+                                        : channelDisplayName(channel),
+                                  );
+                                }),
                               );
-                            }),
-                          );
                           return NetworkStatus(
                             connected: isConnected,
                             network: network,

@@ -21,6 +21,7 @@ import 'package:flspeak/features/connect/widgets/connect_greeting.dart';
 import 'package:flspeak/features/connect/widgets/identity_card.dart';
 import 'package:flspeak/features/connect/widgets/server_row.dart';
 import 'package:flspeak/widgets/app_navigation_sidebar.dart';
+import 'package:flspeak/widgets/compact_navigation_shell.dart';
 import 'package:flspeak/widgets/expressive_frame.dart';
 import 'package:flspeak/widgets/monogram.dart';
 import 'package:flspeak/widgets/prism.dart';
@@ -1296,7 +1297,7 @@ void main() {
 
         final barTitle = find.descendant(
           of: barFinder,
-          matching: find.text(wide ? _zh.homeTitle : _zh.appName),
+          matching: find.text(_zh.homeTitle),
         );
         expect(tester.getTopLeft(barTitle).dy, greaterThanOrEqualTo(40.0));
 
@@ -1317,6 +1318,50 @@ void main() {
 
       await verifyForSize(const Size(390, 844), wide: false);
       await verifyForSize(const Size(900, 800), wide: true);
+    },
+  );
+
+  testWidgets(
+    'compact home tab omits the top bar title while clearing status bar and cutouts',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_FakeCore()),
+            sessionViewProvider.overrideWith(_TestSessionController.new),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(padding: const EdgeInsets.fromLTRB(24, 48, 12, 24)),
+              child: PrismRootScope(
+                brightness: Brightness.light,
+                child: child!,
+              ),
+            ),
+            home: const CompactRootTabScope(active: true, child: ConnectPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScaffoldBar), findsNothing);
+      expect(find.text(_zh.appName), findsNothing);
+      expect(find.byType(FloatingHeader), findsOneWidget);
+
+      final greetingRect = tester.getRect(find.byType(ConnectGreeting));
+      expect(greetingRect.top, 48.0 + 24.0);
+      expect(greetingRect.left, 20.0 + 24.0);
+      expect(390.0 - greetingRect.right, 20.0 + 12.0);
     },
   );
 
@@ -1353,6 +1398,163 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'connect page displays identity upgrade banner and cancels cleanly on tap',
+    (tester) async {
+      for (final (size, brightness) in [
+        (const Size(390, 844), Brightness.dark),
+        (const Size(1200, 800), Brightness.light),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final controller = _UpgradingIdentityController();
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey((size, brightness)),
+            overrides: [
+              coreSessionProvider.overrideWithValue(_FakeCore()),
+              sessionViewProvider.overrideWith(() => controller),
+            ],
+            child: MaterialApp(
+              theme: buildAppTheme(brightness),
+              locale: const Locale('zh'),
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) =>
+                  PrismRootScope(brightness: brightness, child: child!),
+              home: const ConnectPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        expect(
+          find.byKey(const ValueKey('connect-identity-upgrade-banner')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('13'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('identity-upgrade-cancel')));
+        await tester.pumpAndSettle();
+
+        expect(controller.cancelCalls, 1);
+        expect(
+          find.byKey(const ValueKey('connect-identity-upgrade-banner')),
+          findsNothing,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'cancelling server password prompt clears connecting state and re-enables row removal',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final controller = _PasswordRejectingSessionController();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            coreSessionProvider.overrideWithValue(_FakeCore()),
+            sessionViewProvider.overrideWith(() => controller),
+            preferencesStoreProvider.overrideWithValue(
+              PreferencesStore.inMemory(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                PrismRootScope(brightness: Brightness.light, child: child!),
+            home: const ConnectPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ServerRow).first);
+      // Dialog opens while the row behind it is still in connecting state (infinite spin).
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.byKey(const ValueKey('connect-auth-password-field')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('connect-auth-cancel')));
+      // Cancelling must immediately stop the connecting spinner and settle.
+      await tester.pumpAndSettle();
+
+      expect(find.text(_zh.sessionConnecting), findsNothing);
+      expect(
+        tester.widget<ServerRow>(find.byType(ServerRow).first).connecting,
+        isFalse,
+      );
+      expect(
+        tester.widget<ServerRow>(find.byType(ServerRow).first).enabled,
+        isTrue,
+      );
+
+      // Context menu must open again and allow removing the server.
+      await tester.tap(find.byType(ServerRow).first, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_zh.serverRemoveFromList));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('server-remove-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(controller.removedIds, ['a']);
+      expect(find.byType(ServerRow), findsOneWidget);
+    },
+  );
+}
+
+class _PasswordRejectingSessionController extends SessionController {
+  final removedIds = <String>[];
+
+  @override
+  SessionView build() => const SessionView(
+    state: CoreSessionState.disconnected(),
+    servers: _switchServers,
+  );
+
+  @override
+  Future<bool> connect({
+    required String id,
+    required String nickname,
+    ConnectAuthOptionsView? options,
+    bool passwordPrompt = false,
+  }) async {
+    state = state.copyWith(
+      state: const CoreSessionState.connecting(),
+      activeServerId: id,
+      busy: true,
+    );
+    state = state.copyWith(
+      state: const CoreSessionState.disconnected(),
+      activeServerId: null,
+      busy: false,
+    );
+    throw const CoreError.serverPasswordRequired(message: '1028');
+  }
+
+  @override
+  Future<void> removeServer(String id) async {
+    removedIds.add(id);
+    state = state.copyWith(
+      servers: state.servers.where((server) => server.id != id).toList(),
+    );
+  }
 }
 
 class _TwoServersSessionController extends SessionController {
@@ -1367,4 +1569,21 @@ class _EmptySessionController extends SessionController {
   @override
   SessionView build() =>
       const SessionView(state: CoreSessionState.disconnected(), servers: []);
+}
+
+class _UpgradingIdentityController extends SessionController {
+  int cancelCalls = 0;
+
+  @override
+  SessionView build() => const SessionView(
+    state: CoreSessionState.disconnected(),
+    servers: _switchServers,
+    identityUpgradeTarget: 13,
+  );
+
+  @override
+  Future<void> cancelIdentityUpgrade() async {
+    cancelCalls++;
+    state = state.copyWith(identityUpgradeTarget: null);
+  }
 }

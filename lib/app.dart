@@ -18,6 +18,7 @@ import 'core/hotkeys.dart';
 import 'core/identity/identity.dart';
 import 'core/logging/logger.dart';
 import 'core/notices.dart';
+import 'core/platform/android_dns_sync.dart';
 import 'core/platform/desktop_tray.dart';
 import 'core/platform/desktop_window.dart';
 import 'core/platform/global_hotkey.dart';
@@ -100,6 +101,9 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
         final imageCache = PaintingBinding.instance.imageCache;
         imageCache.clear();
         imageCache.clearLiveImages();
+      } else if (previous == AppPowerMode.deepSleep &&
+          next != AppPowerMode.deepSleep) {
+        unawaited(AndroidDnsSync.refresh());
       }
     });
     _hotkeysEnabled = isDesktopHotkeyPlatform();
@@ -318,11 +322,14 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
       );
       return;
     }
-    if (!_hotkeysEnabled) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(AndroidDnsSync.refresh());
+      if (_hotkeysEnabled) {
+        _retryRegistrationIfNeeded();
+      }
       return;
     }
-    if (state == AppLifecycleState.resumed) {
-      _retryRegistrationIfNeeded();
+    if (!_hotkeysEnabled) {
       return;
     }
     if (state == AppLifecycleState.inactive ||
@@ -522,6 +529,16 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
     try {
       if (ref.read(streamPublisherProvider).isActive) {
         await ref.read(sessionViewProvider.notifier).stopScreenShare();
+        return;
+      }
+      final view = ref.read(sessionViewProvider);
+      if (!view.connected || view.selfChannelId == null) {
+        return;
+      }
+      if (!view.screenShareSupported) {
+        ref
+            .read(noticeCenterProvider.notifier)
+            .showCode(NoticeCode.screenShareUnsupported, tone: NoticeTone.info);
         return;
       }
       if (!WindowChrome.isVisible.value || WindowChrome.isMinimized.value) {
@@ -1079,6 +1096,7 @@ class _NoticeBannerBridgeState extends ConsumerState<_NoticeBannerBridge> {
       NoticeCode.screenShareWindowAudioUnavailable =>
         l10n.noticeScreenShareWindowAudioUnavailable,
       NoticeCode.screenShareAudioEnded => l10n.noticeScreenShareAudioEnded,
+      NoticeCode.screenShareUnsupported => l10n.noticeScreenShareUnsupported,
     };
   }
 
@@ -1105,6 +1123,7 @@ class _NoticeBannerBridgeState extends ConsumerState<_NoticeBannerBridge> {
         message,
         level: switch (notice.tone) {
           NoticeTone.error => BannerLevel.error,
+          NoticeTone.warning => BannerLevel.warning,
           NoticeTone.info => BannerLevel.info,
         },
         onTap: onTap,

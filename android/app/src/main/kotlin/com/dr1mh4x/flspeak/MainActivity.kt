@@ -15,15 +15,19 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Log
+import android.webkit.MimeTypeMap
 import com.cloudwebrtc.webrtc.audio.AudioSwitchManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     companion object {
+        private const val LOG_TAG = "FlSpeakMainActivity"
         private const val MIC_PERMISSION_REQUEST_CODE = 1001
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
 
@@ -314,9 +318,14 @@ class MainActivity : FlutterActivity() {
                 Thread {
                     try {
                         val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                            val mimeType =
+                                ext.takeIf { it.isNotEmpty() }
+                                    ?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+                                    ?: "application/octet-stream"
                             val values = ContentValues().apply {
                                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                                put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                                 put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/FlSpeak")
                                 put(MediaStore.MediaColumns.IS_PENDING, 1)
                             }
@@ -376,16 +385,20 @@ class MainActivity : FlutterActivity() {
                         return
                     }
                     var lastSent: List<String>? = null
-                    fun emitIfChanged(servers: List<String>) {
+                    fun emitIfChanged(servers: List<String>, force: Boolean = false) {
                         runOnUiThread {
                             if (dnsCallback == null) return@runOnUiThread
-                            if (lastSent != servers) {
+                            if (force || lastSent != servers) {
                                 lastSent = servers
                                 sink.success(servers)
                             }
                         }
                     }
                     val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(network: Network) {
+                            emitIfChanged(currentDnsServers(), force = true)
+                        }
+
                         override fun onLinkPropertiesChanged(
                             network: Network,
                             linkProperties: LinkProperties,
@@ -394,14 +407,15 @@ class MainActivity : FlutterActivity() {
                         }
 
                         override fun onLost(network: Network) {
-                            emitIfChanged(currentDnsServers())
+                            emitIfChanged(currentDnsServers(), force = true)
                         }
                     }
                     dnsCallback = callback
                     try {
                         manager.registerDefaultNetworkCallback(callback)
                         emitIfChanged(currentDnsServers())
-                    } catch (_: SecurityException) {
+                    } catch (error: SecurityException) {
+                        Log.w(LOG_TAG, "Failed to register Android DNS callback", error)
                         dnsCallback = null
                         sink.success(emptyList<String>())
                     }
@@ -429,7 +443,8 @@ class MainActivity : FlutterActivity() {
         return try {
             val network = manager.activeNetwork ?: return emptyList()
             extractDnsServers(manager.getLinkProperties(network))
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            Log.w(LOG_TAG, "Failed to read Android DNS servers", error)
             emptyList()
         }
     }

@@ -55,7 +55,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonCopied => '已复制';
 
   @override
-  String get loggingUnavailable => '文件日志不可用。';
+  String get loggingUnavailable => '文件日志不可用';
 
   @override
   String get commonRetry => '重试';
@@ -64,10 +64,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectAddressLabel => '服务器地址';
 
   @override
-  String get connectAddressHint => '域名、IP、IPv6 或服务器昵称';
+  String get connectAddressHint => 'ts.example.com';
 
   @override
   String get connectNicknameLabel => '昵称';
+
+  @override
+  String nicknameInvalidLength(int min, int max) {
+    return '昵称需为 $min–$max 个字符';
+  }
 
   @override
   String get serverLabelField => '备注名（可选）';
@@ -203,33 +208,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get avatarDelete => '删除头像';
 
   @override
-  String get avatarTooLarge => '所选图片过大。';
+  String get avatarTooLarge => '所选图片过大';
 
   @override
   String avatarTooLargeWithLimit(String limit) {
-    return '所选图片过大，上限为 $limit。';
+    return '所选图片过大，上限为 $limit';
   }
 
   @override
-  String get avatarPermissionDenied => '你在该服务器不能更换头像。';
+  String get avatarPermissionDenied => '你在该服务器不能更换头像';
 
   @override
-  String get avatarUnsupportedFormat => '请选择 PNG、JPEG、GIF 或 WebP 图片。';
+  String get avatarUnsupportedFormat => '请选择 PNG、JPEG、GIF 或 WebP 图片';
 
   @override
-  String get avatarUnavailable => '头像未能更新，请重试。';
+  String get avatarUnavailable => '头像未能更新，请重试';
 
   @override
-  String get avatarRequiresConnection => '连接服务器后可管理头像。';
+  String get avatarRequiresConnection => '连接服务器后可管理头像';
 
   @override
   String get workspaceDropped => '连接丢失';
 
   @override
   String get workspaceRetrying => '正在重试…';
-
-  @override
-  String get channelsSection => '频道';
 
   @override
   String get workspaceNoChannels => '服务器还没有频道。';
@@ -744,11 +746,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatImageTooLargeWithLimit(String limit) {
-    return '图片不能超过 $limit。';
+    return '图片不能超过 $limit';
   }
 
   @override
-  String get chatImageUnsupportedFormat => '请选择 PNG、JPEG、GIF 或 WebP 图片。';
+  String get chatImageUnsupportedFormat => '请选择 PNG、JPEG、GIF 或 WebP 图片';
 
   @override
   String get chatImageInputFailed => '无法读取图片，请重新选择';
@@ -795,16 +797,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageHostSave => '保存';
 
   @override
-  String get imageHostErrorInvalid => '图床地址无效。';
+  String get imageHostErrorInvalid => '图床地址无效';
 
   @override
-  String get imageHostErrorBlocked => '图床地址已被阻止。';
+  String get imageHostErrorBlocked => '图床地址已被阻止';
 
   @override
-  String get imageHostErrorConnection => '无法连接到图床。';
+  String get imageHostErrorConnection => '无法连接到图床';
 
   @override
-  String get imageHostErrorInternal => '图床操作失败。';
+  String get imageHostErrorInternal => '图床操作失败';
 
   @override
   String get imageHostUploadHint => 'https://upload.example.com/images/';
@@ -864,28 +866,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileDownloadSaved => '文件已保存';
 
   @override
-  String get noticeVoiceInputUnavailable => '麦克风输入不可用。';
+  String get noticeVoiceInputUnavailable => '麦克风输入不可用';
 
   @override
-  String get noticeVoiceOutputUnavailable => '音频输出不可用。';
+  String get noticeVoiceOutputUnavailable => '音频输出不可用';
 
   @override
-  String get noticeVoiceCodecUnavailable => '无法读取频道编码。';
+  String get noticeVoiceCodecUnavailable => '无法读取频道编码';
 
   @override
-  String get noticeVoiceCodecUnsupported => '频道编码不受支持。';
+  String get noticeVoiceCodecUnsupported => '频道编码不受支持';
 
   @override
-  String get noticeVoiceCaptureFailed => '音频采集失败。';
+  String get noticeVoiceCaptureFailed => '音频采集失败';
 
   @override
-  String get noticeVoicePlaybackFailed => '音频播放失败。';
+  String get noticeVoicePlaybackFailed => '音频播放失败';
 
   @override
-  String get noticeVoiceCodecFailed => '音频编码失败。';
+  String get noticeVoiceCodecFailed => '音频编码失败';
 
   @override
-  String get noticeVoiceSyncFailed => '语音状态同步失败，将自动重试。';
+  String get noticeVoiceSyncFailed => '语音状态同步失败，将自动重试';
 
   @override
   String get noticeHotkeyInAppOnly => '全局快捷键不可用，当前仅应用内生效';
@@ -897,13 +899,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noticePttHotkeyPortalPermissionDenied => '全局快捷键未授权，在系统设置中重置';
 
   @override
-  String get noticeConnectionLost => '连接已断开。';
+  String get noticeConnectionLost => '连接已断开';
 
   @override
-  String get noticeKicked => '你已被移出服务器。';
+  String get noticeKicked => '你已被移出服务器';
 
   @override
-  String get noticeKickedChannel => '你已被踢出频道。';
+  String get noticeKickedChannel => '你已被踢出频道';
 
   @override
   String noticeKickedChannelWithReason(String reason) {
@@ -916,11 +918,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noticeBanned => '你已被服务器封禁。';
+  String get noticeBanned => '你已被服务器封禁';
 
   @override
   String noticeBannedWithReason(String reason) {
     return '你已被服务器封禁：$reason';
+  }
+
+  @override
+  String get noticeFloodBanned => '连接过于频繁，已被服务器临时限流，请几分钟后重试';
+
+  @override
+  String noticeFloodBannedWithDuration(String duration) {
+    return '连接过于频繁，已被服务器临时限流，请于 $duration 后重试';
   }
 
   @override
@@ -947,61 +957,67 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noticeConnectFailed => '无法连接到服务器。';
+  String get noticeConnectFailed => '无法连接到服务器';
 
   @override
-  String get noticeConnectTimeout => '连接超时。';
+  String get noticeConnectTimeout => '连接超时';
 
   @override
-  String get noticeConnectDenied => '服务器拒绝了连接。';
+  String get noticeConnectDenied => '服务器拒绝了连接';
 
   @override
-  String get noticeReconnectExhausted => '重连次数已用尽。';
+  String get noticeInvalidParameterSize => '昵称或参数长度不符合服务器要求，请使用 3–30 个字符';
 
   @override
-  String get noticeIdentityReadFailed => '无法读取身份。';
+  String get noticeReconnectExhausted => '重连次数已用尽';
 
   @override
-  String get noticeIdentityUpgradeFailed => '身份提升失败。';
+  String get noticeIdentityReadFailed => '无法读取身份';
 
   @override
-  String get noticeIdentityThreadFailed => '无法启动身份提升。';
+  String get noticeIdentityUpgradeFailed => '身份提升失败';
 
   @override
-  String get noticeHistoryWriteFailed => '无法保存消息历史。';
+  String get noticeIdentityThreadFailed => '无法启动身份提升';
 
   @override
-  String get noticeHistoryCompactFailed => '无法压缩消息历史。';
+  String get noticeHistoryWriteFailed => '无法保存消息历史';
 
   @override
-  String get noticeSettingsLoadFailed => '无法加载设置。';
+  String get noticeHistoryCompactFailed => '无法压缩消息历史';
 
   @override
-  String get noticeActorStartFailed => '无法启动连接服务。';
+  String get noticeSettingsLoadFailed => '无法加载设置';
 
   @override
-  String get noticeScreenShareAudioEchoWarning => '系统声音可能包含频道语音并产生回声。';
+  String get noticeActorStartFailed => '无法启动连接服务';
 
   @override
-  String get noticeScreenShareWindowAudioUnavailable => '无法采集该窗口声音，当前仅共享画面。';
+  String get noticeScreenShareAudioEchoWarning => '系统声音可能包含频道语音并产生回声';
 
   @override
-  String get noticeScreenShareAudioEnded => '共享声音已中断，画面继续共享。';
+  String get noticeScreenShareWindowAudioUnavailable => '无法采集该窗口声音，当前仅共享画面';
 
   @override
-  String get noticeUnknown => '操作失败。';
+  String get noticeScreenShareAudioEnded => '共享声音已中断，画面继续共享';
 
   @override
-  String get errorInvalidAddress => '服务器地址无效。';
+  String get noticeScreenShareUnsupported => '当前服务器不支持屏幕共享';
 
   @override
-  String get errorBlockedAddress => '该地址已被阻止。';
+  String get noticeUnknown => '操作失败';
 
   @override
-  String get errorConnectionFailed => '无法连接到服务器。';
+  String get errorInvalidAddress => '服务器地址无效';
 
   @override
-  String get errorInternal => '发生内部错误。';
+  String get errorBlockedAddress => '该地址已被阻止';
+
+  @override
+  String get errorConnectionFailed => '无法连接到服务器';
+
+  @override
+  String get errorInternal => '发生内部错误';
 
   @override
   String get fileConnectionChanged => '连接已变化，请重新下载';
@@ -1114,6 +1130,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get streamWatch => '观看';
 
   @override
+  String streamWatchMember(String name) {
+    return '观看 $name 的屏幕共享';
+  }
+
+  @override
   String get streamWatchScreen => '观看屏幕共享';
 
   @override
@@ -1133,12 +1154,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get streamVolume => '共享音量';
-
-  @override
-  String get streamPublisherMuteAudio => '静音共享声音';
-
-  @override
-  String get streamPublisherUnmuteAudio => '取消静音共享声音';
 
   @override
   String get streamExpand => '展开画面';
@@ -1595,22 +1610,22 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get fileAlreadyExists => '同名文件或目录已存在。';
+  String get fileAlreadyExists => '同名文件或目录已存在';
 
   @override
-  String get fileNotFound => '文件或目录不存在。';
+  String get fileNotFound => '文件或目录不存在';
 
   @override
-  String get filePermissionDenied => '没有执行该文件操作的权限。';
+  String get filePermissionDenied => '没有执行该文件操作的权限';
 
   @override
-  String get fileQuotaExceeded => '文件传输超出配额限制。';
+  String get fileQuotaExceeded => '文件传输超出配额限制';
 
   @override
-  String get fileInvalidPath => '文件或目录名称无效。';
+  String get fileInvalidPath => '文件或目录名称无效';
 
   @override
-  String get fileOperationUnsupported => '当前服务器不支持该操作。';
+  String get fileOperationUnsupported => '当前服务器不支持该操作';
 
   @override
   String get fileTransferCancelled => '已取消传输';
@@ -1622,19 +1637,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileUploadSuccess => '文件已上传';
 
   @override
-  String get fileUploadFailed => '文件上传失败，请重试。';
+  String get fileUploadFailed => '文件上传失败，请重试';
 
   @override
   String get fileDropHint => '松开上传文件';
 
   @override
   String fileDropDirectoriesUnsupported(int count) {
-    return '暂不支持拖拽目录，已跳过 $count 项。';
+    return '暂不支持拖拽目录，已跳过 $count 项';
   }
 
   @override
   String fileDropInvalidSkipped(int count) {
-    return '已跳过 $count 个无法读取的项目。';
+    return '已跳过 $count 个无法读取的项目';
   }
 
   @override
@@ -1664,7 +1679,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileNewFolderConfirm => '创建';
 
   @override
-  String get fileNewFolderUnsupported => '当前服务器不支持新建目录。';
+  String get fileNewFolderUnsupported => '当前服务器不支持新建目录';
 
   @override
   String get fileRename => '重命名';
@@ -1699,12 +1714,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String fileBatchPartialFailure(int succeeded, int failed) {
-    return '已完成 $succeeded 项，失败 $failed 项。';
+    return '已完成 $succeeded 项，失败 $failed 项';
   }
 
   @override
   String fileBatchCancelled(int succeeded) {
-    return '已取消，已完成 $succeeded 项。';
+    return '已取消，已完成 $succeeded 项';
   }
 
   @override
@@ -1717,7 +1732,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageUploadModeHttpPut => '自定义图床';
 
   @override
-  String get chatImageTsChannelOnly => '仅当前频道支持服务器文件发图，请切换为自定义图床。';
+  String get chatImageTsChannelOnly => '仅当前频道支持服务器文件发图，请切换为自定义图床';
 
   @override
   String get chatImageChannelLocked => '需先在频道文件中解锁以查看图片';
@@ -1777,7 +1792,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaSaveSuccess => '图片已保存';
 
   @override
-  String get mediaSaveFailed => '图片保存失败，请重试。';
+  String get mediaSaveFailed => '图片保存失败，请重试';
 
   @override
   String get mediaZoomIn => '放大';
@@ -1897,16 +1912,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String soundCueTooLarge(String maxSize) {
-    return '音频文件超过 $maxSize 上限。';
+    return '音频文件超过 $maxSize 上限';
   }
 
   @override
   String soundCueTooLong(int maxSecs) {
-    return '音频时长不能超过 $maxSecs 秒。';
+    return '音频时长不能超过 $maxSecs 秒';
   }
 
   @override
-  String get soundCueUnsupportedFormat => '不支持的音频格式或文件无法读取。';
+  String get soundCueUnsupportedFormat => '不支持的音频格式或文件无法读取';
 
   @override
   String get imageUploadModeCloud => '云图床';
@@ -1927,13 +1942,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudImageGetCode => '获取兑换码';
 
   @override
-  String get cloudImageErrorInvalid => '兑换码无效。';
+  String get cloudImageErrorInvalid => '兑换码无效';
 
   @override
-  String get cloudImageErrorExpired => '兑换码已过期。';
+  String get cloudImageErrorExpired => '兑换码已过期';
 
   @override
-  String get cloudImageErrorBlocked => '兑换码已停用。';
+  String get cloudImageErrorBlocked => '兑换码已停用';
+
+  @override
+  String get cloudImageErrorQuotaExceeded => '云图床本月额度已用完，点击查看';
+
+  @override
+  String cloudImageErrorQuotaExceededWithReset(String date) {
+    return '云图床本月额度已用完（$date 重置），点击查看';
+  }
+
+  @override
+  String get cloudImageErrorDailyIpLimit => '该兑换码今日共享设备已达上限，明日重置，点击查看';
+
+  @override
+  String get cloudImageErrorContentBlocked => '该图片未通过安全检查，无法上传';
+
+  @override
+  String cloudImageQuotaLowWarning(String remaining) {
+    return '云图床本月剩余额度不足 15%（剩余 $remaining），点击查看';
+  }
 
   @override
   String get cloudImageStatusActive => '有效';
@@ -1943,6 +1977,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudImageStatusBlocked => '已停用';
+
+  @override
+  String get cloudImageStatusQuotaExceeded => '额度已用尽';
+
+  @override
+  String get cloudImageStatusDailyIpLimit => '今日设备达上限';
+
+  @override
+  String cloudImageDailyDevices(int used, int limit) {
+    return '今日设备 $used / $limit';
+  }
+
+  @override
+  String get cloudImageSharedCodeHint => '共享兑换码可更换为个人兑换码以独享额度';
 
   @override
   String cloudImageExpiresAt(String date) {
@@ -2065,6 +2113,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageCopyPath => '复制路径';
+
+  @override
+  String get settingsStorageLogs => '日志';
+
+  @override
+  String get settingsExportLogs => '导出日志';
+
+  @override
+  String get settingsLogsExported => '已导出日志';
+
+  @override
+  String get settingsExportLogsEmpty => '暂无可导出的日志';
+
+  @override
+  String get settingsExportLogsFailed => '导出日志失败';
 
   @override
   String get settingsStorageCleanup => '清理';

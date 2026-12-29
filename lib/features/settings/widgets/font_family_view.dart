@@ -190,7 +190,7 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
                     slivers: [
                       if (matchesDefault)
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           sliver: SliverToBoxAdapter(
                             child: generateGroup([
                               _buildFontItem(
@@ -203,10 +203,14 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
                         ),
                       if (filteredInstalled.isNotEmpty) ...[
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           sliver: SliverToBoxAdapter(
                             child: ListHeader(
                               title: l10n.settingsInstalledFonts,
+                              padding: matchesDefault
+                                  ? null
+                                  : listHeaderPaddingOf(context)
+                                        .copyWith(top: 0),
                             ),
                           ),
                         ),

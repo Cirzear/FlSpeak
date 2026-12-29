@@ -14,6 +14,7 @@ pub const SESSION_KICKED: &str = "session.kicked";
 pub const SESSION_CONNECT_FAILED: &str = "session.connect_failed";
 pub const SESSION_CONNECT_TIMEOUT: &str = "session.connect_timeout";
 pub const SESSION_CONNECT_DENIED: &str = "session.connect_denied";
+pub const SESSION_INVALID_PARAMETER_SIZE: &str = "session.invalid_parameter_size";
 pub const SESSION_RECONNECT_EXHAUSTED: &str = "session.reconnect_exhausted";
 pub const SESSION_IDENTITY_READ_FAILED: &str = "session.identity_read_failed";
 pub const SESSION_IDENTITY_UPGRADE_FAILED: &str = "session.identity_upgrade_failed";

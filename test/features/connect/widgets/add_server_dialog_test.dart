@@ -322,4 +322,36 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'clearing server label submits empty string and displays host fallback until auto-filled',
+    (tester) async {
+      final core = _Core();
+      await _mount(tester, core);
+      await _openEditor(tester, homeRow: true);
+
+      final labelField = find.byKey(const ValueKey('server-label-field'));
+      await tester.enterText(labelField, '   ');
+      await tester.tap(find.byKey(const ValueKey('server-dialog-submit')));
+      await tester.pumpAndSettle();
+
+      expect(core.edits, [
+        (id: _original.id, label: '', address: 'old.example.com:9987'),
+      ]);
+      expect(
+        find.descendant(
+          of: find.byType(ServerRow),
+          matching: find.text('new.example.com'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppNavigationSidebar),
+          matching: find.text('new.example.com'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }

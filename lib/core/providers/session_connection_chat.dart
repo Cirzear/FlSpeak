@@ -98,6 +98,20 @@ mixin _SessionConnectionChatMixin on _SessionControllerBase {
   }) async {
     if (!ref.mounted || state.busy || state.connecting) return false;
     if (state.connected && state.activeServerId == id) return true;
+    final effectiveNickname = nickname.trim().isEmpty
+        ? SessionPreferences.fallbackNickname
+        : nickname.trim();
+    if (!isValidClientNicknameLength(effectiveNickname)) {
+      _notify(
+        ref
+            .read(appLocalizationsProvider)
+            .nicknameInvalidLength(
+              clientNicknameMinChars,
+              clientNicknameMaxChars,
+            ),
+      );
+      return false;
+    }
     clearPendingConnectPassword();
     _connectingServerId = id;
     _awaitingDisconnect = true;
@@ -132,7 +146,11 @@ mixin _SessionConnectionChatMixin on _SessionControllerBase {
           if (!ref.mounted || _connectingServerId != id) return;
         }
         attempted = true;
-        await session.connect(id: id, nickname: nickname, options: options);
+        await session.connect(
+          id: id,
+          nickname: effectiveNickname,
+          options: options,
+        );
       },
       passwordPrompt: passwordPrompt,
       recordFailure: true,
@@ -405,6 +423,17 @@ mixin _SessionConnectionChatMixin on _SessionControllerBase {
     final effective = trimmed.isEmpty
         ? SessionPreferences.fallbackNickname
         : trimmed;
+    if (!isValidClientNicknameLength(effective)) {
+      _notify(
+        ref
+            .read(appLocalizationsProvider)
+            .nicknameInvalidLength(
+              clientNicknameMinChars,
+              clientNicknameMaxChars,
+            ),
+      );
+      return false;
+    }
     if (!state.connected) {
       ref.read(preferencesProvider.notifier).setNickname(rawNickname);
       return true;

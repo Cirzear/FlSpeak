@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flspeak_ffi/flspeak_ffi.dart';
 
+import '../../../core/models.dart';
 import '../../../core/preferences.dart';
 import '../../../core/providers.dart';
 import '../../../core/server_icon.dart';
@@ -186,7 +187,7 @@ class _ServerRowState extends ConsumerState<ServerRow> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  widget.profile.label,
+                                  serverDisplayName(widget.profile),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: titleStyle,

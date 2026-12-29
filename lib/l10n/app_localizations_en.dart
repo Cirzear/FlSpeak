@@ -55,7 +55,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCopied => 'Copied';
 
   @override
-  String get loggingUnavailable => 'File logging is unavailable.';
+  String get loggingUnavailable => 'File logging is unavailable';
 
   @override
   String get commonRetry => 'Retry';
@@ -64,10 +64,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectAddressLabel => 'Server address';
 
   @override
-  String get connectAddressHint => 'Domain, IP, IPv6, or server nickname';
+  String get connectAddressHint => 'ts.example.com';
 
   @override
   String get connectNicknameLabel => 'Nickname';
+
+  @override
+  String nicknameInvalidLength(int min, int max) {
+    return 'Nickname must be $min–$max characters';
+  }
 
   @override
   String get serverLabelField => 'Label (optional)';
@@ -188,7 +193,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String identityUpgraded(int level) {
-    return 'Identity upgraded to level $level. Reconnecting…';
+    return 'Identity upgraded to level $level; reconnecting…';
   }
 
   @override
@@ -204,36 +209,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get avatarDelete => 'Delete avatar';
 
   @override
-  String get avatarTooLarge => 'The selected image is too large.';
+  String get avatarTooLarge => 'The selected image is too large';
 
   @override
   String avatarTooLargeWithLimit(String limit) {
-    return 'The selected image is too large. The limit is $limit.';
+    return 'The selected image is too large; the limit is $limit';
   }
 
   @override
   String get avatarPermissionDenied =>
-      'You cannot change your avatar on this server.';
+      'You cannot change your avatar on this server';
 
   @override
   String get avatarUnsupportedFormat =>
-      'Choose a PNG, JPEG, GIF, or WebP image.';
+      'Choose a PNG, JPEG, GIF, or WebP image';
 
   @override
-  String get avatarUnavailable => 'The avatar could not be updated. Try again.';
+  String get avatarUnavailable => 'The avatar could not be updated; try again';
 
   @override
   String get avatarRequiresConnection =>
-      'Connect to a server to manage your avatar.';
+      'Connect to a server to manage your avatar';
 
   @override
   String get workspaceDropped => 'Disconnected';
 
   @override
   String get workspaceRetrying => 'Retrying…';
-
-  @override
-  String get channelsSection => 'Channels';
 
   @override
   String get workspaceNoChannels => 'This server has no channels yet.';
@@ -707,11 +709,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatRecipientUnavailable =>
-      'Recipient is offline. Choose another recipient.';
+      'Recipient is offline; choose another recipient';
 
   @override
   String get chatChannelUnavailable =>
-      'Join this channel before sending a message.';
+      'Join this channel before sending a message';
 
   @override
   String get chatDirectAction => 'Direct message';
@@ -749,23 +751,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatDestinationChanged =>
-      'Destination changed. Confirm and try again.';
+      'Destination changed; confirm and try again';
 
   @override
   String get chatImageTooLarge => 'Images must be no larger than 20 MiB';
 
   @override
   String chatImageTooLargeWithLimit(String limit) {
-    return 'Images must be no larger than $limit.';
+    return 'Images must be no larger than $limit';
   }
 
   @override
   String get chatImageUnsupportedFormat =>
-      'Choose a PNG, JPEG, GIF, or WebP image.';
+      'Choose a PNG, JPEG, GIF, or WebP image';
 
   @override
   String get chatImageInputFailed =>
-      'Could not read the image. Please choose it again.';
+      'Could not read the image; please choose it again';
 
   @override
   String get chatAttachImage => 'Attach image';
@@ -810,16 +812,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get imageHostSave => 'Save';
 
   @override
-  String get imageHostErrorInvalid => 'The image host address is invalid.';
+  String get imageHostErrorInvalid => 'The image host address is invalid';
 
   @override
-  String get imageHostErrorBlocked => 'The image host address is blocked.';
+  String get imageHostErrorBlocked => 'The image host address is blocked';
 
   @override
-  String get imageHostErrorConnection => 'Could not connect to the image host.';
+  String get imageHostErrorConnection => 'Could not connect to the image host';
 
   @override
-  String get imageHostErrorInternal => 'The image host operation failed.';
+  String get imageHostErrorInternal => 'The image host operation failed';
 
   @override
   String get imageHostUploadHint => 'https://upload.example.com/images/';
@@ -834,7 +836,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelPasswordLabel => 'Channel password';
 
   @override
-  String get channelPasswordWrong => 'Incorrect password. Try again.';
+  String get channelPasswordWrong => 'Incorrect password; try again';
 
   @override
   String get memberPermissions => 'Manage permissions';
@@ -874,36 +876,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDownloadFailed =>
-      'Could not download or save the file. Try again.';
+      'Could not download or save the file; try again';
 
   @override
   String get fileDownloadSaved => 'File saved';
 
   @override
-  String get noticeVoiceInputUnavailable => 'Microphone input is unavailable.';
+  String get noticeVoiceInputUnavailable => 'Microphone input is unavailable';
 
   @override
-  String get noticeVoiceOutputUnavailable => 'Audio output is unavailable.';
+  String get noticeVoiceOutputUnavailable => 'Audio output is unavailable';
 
   @override
-  String get noticeVoiceCodecUnavailable => 'Could not read the channel codec.';
+  String get noticeVoiceCodecUnavailable => 'Could not read the channel codec';
 
   @override
   String get noticeVoiceCodecUnsupported =>
-      'The channel codec is not supported.';
+      'The channel codec is not supported';
 
   @override
-  String get noticeVoiceCaptureFailed => 'Audio capture failed.';
+  String get noticeVoiceCaptureFailed => 'Audio capture failed';
 
   @override
-  String get noticeVoicePlaybackFailed => 'Audio playback failed.';
+  String get noticeVoicePlaybackFailed => 'Audio playback failed';
 
   @override
-  String get noticeVoiceCodecFailed => 'The audio codec failed.';
+  String get noticeVoiceCodecFailed => 'The audio codec failed';
 
   @override
   String get noticeVoiceSyncFailed =>
-      'Voice state sync failed; it will retry automatically.';
+      'Voice state sync failed; it will retry automatically';
 
   @override
   String get noticeHotkeyInAppOnly =>
@@ -918,13 +920,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Global shortcut unauthorized; reset in System Settings';
 
   @override
-  String get noticeConnectionLost => 'Connection lost.';
+  String get noticeConnectionLost => 'Connection lost';
 
   @override
-  String get noticeKicked => 'You were removed from the server.';
+  String get noticeKicked => 'You were removed from the server';
 
   @override
-  String get noticeKickedChannel => 'You were kicked from the channel.';
+  String get noticeKickedChannel => 'You were kicked from the channel';
 
   @override
   String noticeKickedChannelWithReason(String reason) {
@@ -937,11 +939,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noticeBanned => 'You were banned from the server.';
+  String get noticeBanned => 'You were banned from the server';
 
   @override
   String noticeBannedWithReason(String reason) {
     return 'You were banned from the server: $reason';
+  }
+
+  @override
+  String get noticeFloodBanned =>
+      'Too many connection attempts, temporarily rate-limited by the server; try again in a few minutes';
+
+  @override
+  String noticeFloodBannedWithDuration(String duration) {
+    return 'Too many connection attempts, temporarily rate-limited by the server; try again in $duration';
   }
 
   @override
@@ -968,70 +979,77 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noticeConnectFailed => 'Could not connect to the server.';
+  String get noticeConnectFailed => 'Could not connect to the server';
 
   @override
-  String get noticeConnectTimeout => 'The connection timed out.';
+  String get noticeConnectTimeout => 'The connection timed out';
 
   @override
-  String get noticeConnectDenied => 'The server refused the connection.';
+  String get noticeConnectDenied => 'The server refused the connection';
 
   @override
-  String get noticeReconnectExhausted => 'Reconnect attempts exhausted.';
+  String get noticeInvalidParameterSize =>
+      'Nickname or parameter length was rejected by the server; use 3–30 characters';
 
   @override
-  String get noticeIdentityReadFailed => 'Could not read the identity.';
+  String get noticeReconnectExhausted => 'Reconnect attempts exhausted';
 
   @override
-  String get noticeIdentityUpgradeFailed => 'Identity upgrade failed.';
+  String get noticeIdentityReadFailed => 'Could not read the identity';
+
+  @override
+  String get noticeIdentityUpgradeFailed => 'Identity upgrade failed';
 
   @override
   String get noticeIdentityThreadFailed =>
-      'Could not start the identity upgrade.';
+      'Could not start the identity upgrade';
 
   @override
-  String get noticeHistoryWriteFailed => 'Could not save message history.';
+  String get noticeHistoryWriteFailed => 'Could not save message history';
 
   @override
-  String get noticeHistoryCompactFailed => 'Could not compact message history.';
+  String get noticeHistoryCompactFailed => 'Could not compact message history';
 
   @override
-  String get noticeSettingsLoadFailed => 'Could not load settings.';
+  String get noticeSettingsLoadFailed => 'Could not load settings';
 
   @override
-  String get noticeActorStartFailed =>
-      'Could not start the connection service.';
+  String get noticeActorStartFailed => 'Could not start the connection service';
 
   @override
   String get noticeScreenShareAudioEchoWarning =>
-      'System audio may include channel voice and cause echo.';
+      'System audio may include channel voice and cause echo';
 
   @override
   String get noticeScreenShareWindowAudioUnavailable =>
-      'Could not capture this window\'s audio; sharing video only.';
+      'Could not capture this window\'s audio; sharing video only';
 
   @override
   String get noticeScreenShareAudioEnded =>
-      'Shared audio stopped; continuing with video only.';
+      'Shared audio stopped; continuing with video only';
 
   @override
-  String get noticeUnknown => 'The operation failed.';
+  String get noticeScreenShareUnsupported =>
+      'This server does not support screen sharing';
 
   @override
-  String get errorInvalidAddress => 'The server address is invalid.';
+  String get noticeUnknown => 'The operation failed';
 
   @override
-  String get errorBlockedAddress => 'This address is blocked.';
+  String get errorInvalidAddress => 'The server address is invalid';
 
   @override
-  String get errorConnectionFailed => 'Could not connect to the server.';
+  String get errorBlockedAddress => 'This address is blocked';
 
   @override
-  String get errorInternal => 'An internal error occurred.';
+  String get errorConnectionFailed => 'Could not connect to the server';
+
+  @override
+  String get errorInternal => 'An internal error occurred';
 
   @override
   String get fileConnectionChanged =>
-      'Connection changed. Start the download again.';
+      'Connection changed; start the download again';
 
   @override
   String get fileCleanupFailed =>
@@ -1066,7 +1084,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kickTargetUnavailable =>
-      'The member is offline or has changed channel. Select them again.';
+      'The member is offline or has changed channel; select them again';
 
   @override
   String get kickConnectionChanged => 'Connection changed. Try again.';
@@ -1124,7 +1142,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateCheckFailed =>
-      'Failed to check for updates. Try again later.';
+      'Failed to check for updates; try again later';
 
   @override
   String get aboutLicense => 'License';
@@ -1146,6 +1164,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streamWatch => 'Watch';
 
   @override
+  String streamWatchMember(String name) {
+    return 'Watch $name\'s screen share';
+  }
+
+  @override
   String get streamWatchScreen => 'Watch screen share';
 
   @override
@@ -1165,12 +1188,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streamVolume => 'Stream volume';
-
-  @override
-  String get streamPublisherMuteAudio => 'Mute shared audio';
-
-  @override
-  String get streamPublisherUnmuteAudio => 'Unmute shared audio';
 
   @override
   String get streamExpand => 'Expand stream';
@@ -1195,7 +1212,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streamNegotiationFailed =>
-      'Screen share connection failed. Try again.';
+      'Screen share connection failed; try again';
 
   @override
   String get streamStartShare => 'Share screen';
@@ -1226,7 +1243,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streamPublishFailed =>
-      'Could not start screen share. Check screen recording permissions and try again.';
+      'Could not start screen share; check screen recording permissions and try again';
 
   @override
   String get streamPickerTitle => 'Share your screen';
@@ -1242,7 +1259,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streamPickerLoadFailed =>
-      'Could not load screens and windows. Check screen recording permissions and try again.';
+      'Could not load screens and windows; check screen recording permissions and try again';
 
   @override
   String get streamPickerEmpty => 'No shareable screens or windows found';
@@ -1571,7 +1588,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverPasswordTitle => 'Server password';
 
   @override
-  String get serverPasswordWrong => 'Server password is required or incorrect.';
+  String get serverPasswordWrong => 'Server password is required or incorrect';
 
   @override
   String get serverDefaultChannelPasswordTitle => 'Default channel password';
@@ -1605,22 +1622,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privilegeKeyRedeem => 'Redeem';
 
   @override
-  String get privilegeKeyInvalid => 'Invalid or already used privilege key.';
+  String get privilegeKeyInvalid => 'Invalid or already used privilege key';
 
   @override
   String get privilegeKeyPermissionDenied =>
-      'You do not have permission to use a privilege key.';
+      'You do not have permission to use a privilege key';
 
   @override
-  String get privilegeKeySuccess => 'Privilege key redeemed.';
+  String get privilegeKeySuccess => 'Privilege key redeemed';
 
   @override
   String get secretsLockedNotice =>
-      'Saved server credentials could not be unlocked.';
+      'Saved server credentials could not be unlocked';
 
   @override
   String get secretsLockedHint =>
-      'Reset local credentials to save new passwords.';
+      'Reset local credentials to save new passwords';
 
   @override
   String get secretsResetAction => 'Reset credentials';
@@ -1636,7 +1653,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secretsResetConfirm => 'Reset';
 
   @override
-  String get secretsResetSuccess => 'Local credentials reset.';
+  String get secretsResetSuccess => 'Local credentials reset';
 
   @override
   String get memberStatusPrioritySpeaker => 'Priority speaker';
@@ -1648,24 +1665,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileAlreadyExists =>
-      'A file or folder with this name already exists.';
+      'A file or folder with this name already exists';
 
   @override
-  String get fileNotFound => 'The file or folder no longer exists.';
+  String get fileNotFound => 'The file or folder no longer exists';
 
   @override
   String get filePermissionDenied =>
-      'You do not have permission for this file action.';
+      'You do not have permission for this file action';
 
   @override
-  String get fileQuotaExceeded => 'File transfer limit exceeded.';
+  String get fileQuotaExceeded => 'File transfer limit exceeded';
 
   @override
-  String get fileInvalidPath => 'Invalid file or folder name.';
+  String get fileInvalidPath => 'Invalid file or folder name';
 
   @override
   String get fileOperationUnsupported =>
-      'This server does not support this operation.';
+      'This server does not support this operation';
 
   @override
   String get fileTransferCancelled => 'Transfer cancelled';
@@ -1677,19 +1694,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileUploadSuccess => 'File uploaded';
 
   @override
-  String get fileUploadFailed => 'Could not upload the file. Try again.';
+  String get fileUploadFailed => 'Could not upload the file; try again';
 
   @override
   String get fileDropHint => 'Drop files to upload';
 
   @override
   String fileDropDirectoriesUnsupported(int count) {
-    return 'Folders cannot be uploaded; skipped $count.';
+    return 'Folders cannot be uploaded; skipped $count';
   }
 
   @override
   String fileDropInvalidSkipped(int count) {
-    return 'Skipped $count unreadable items.';
+    return 'Skipped $count unreadable items';
   }
 
   @override
@@ -1720,7 +1737,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileNewFolderUnsupported =>
-      'This server does not support creating folders.';
+      'This server does not support creating folders';
 
   @override
   String get fileRename => 'Rename';
@@ -1755,12 +1772,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String fileBatchPartialFailure(int succeeded, int failed) {
-    return 'Completed $succeeded, failed $failed.';
+    return 'Completed $succeeded, failed $failed';
   }
 
   @override
   String fileBatchCancelled(int succeeded) {
-    return 'Cancelled after $succeeded items.';
+    return 'Cancelled after $succeeded items';
   }
 
   @override
@@ -1774,7 +1791,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatImageTsChannelOnly =>
-      'Only the current channel supports server file images. Switch to a custom image host.';
+      'Only the current channel supports server file images; switch to a custom image host';
 
   @override
   String get chatImageChannelLocked =>
@@ -1836,7 +1853,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mediaSaveSuccess => 'Image saved';
 
   @override
-  String get mediaSaveFailed => 'Could not save the image. Try again.';
+  String get mediaSaveFailed => 'Could not save the image; try again';
 
   @override
   String get mediaZoomIn => 'Zoom in';
@@ -1956,17 +1973,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String soundCueTooLarge(String maxSize) {
-    return 'Audio file exceeds the $maxSize limit.';
+    return 'Audio file exceeds the $maxSize limit';
   }
 
   @override
   String soundCueTooLong(int maxSecs) {
-    return 'Audio clip must be $maxSecs seconds or shorter.';
+    return 'Audio clip must be $maxSecs seconds or shorter';
   }
 
   @override
   String get soundCueUnsupportedFormat =>
-      'Unsupported or unreadable audio file.';
+      'Unsupported or unreadable audio file';
 
   @override
   String get imageUploadModeCloud => 'Cloud host';
@@ -1979,7 +1996,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudImageCdkRequired =>
-      'Cloud host needs a redemption code. Open settings to add one.';
+      'Cloud host needs a redemption code; open settings to add one';
 
   @override
   String get cloudImageCdkMissingGuide =>
@@ -1989,14 +2006,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudImageGetCode => 'Get redemption code';
 
   @override
-  String get cloudImageErrorInvalid => 'Invalid redemption code.';
+  String get cloudImageErrorInvalid => 'Invalid redemption code';
 
   @override
-  String get cloudImageErrorExpired => 'This redemption code has expired.';
+  String get cloudImageErrorExpired => 'This redemption code has expired';
 
   @override
-  String get cloudImageErrorBlocked =>
-      'This redemption code has been disabled.';
+  String get cloudImageErrorBlocked => 'This redemption code has been disabled';
+
+  @override
+  String get cloudImageErrorQuotaExceeded =>
+      'Cloud image monthly quota reached; tap to view';
+
+  @override
+  String cloudImageErrorQuotaExceededWithReset(String date) {
+    return 'Cloud image monthly quota reached (resets $date); tap to view';
+  }
+
+  @override
+  String get cloudImageErrorDailyIpLimit =>
+      'Daily device limit reached for this code, resets tomorrow; tap to view';
+
+  @override
+  String get cloudImageErrorContentBlocked =>
+      'This image was blocked by safety policy';
+
+  @override
+  String cloudImageQuotaLowWarning(String remaining) {
+    return 'Cloud image quota below 15% ($remaining left); tap to view';
+  }
 
   @override
   String get cloudImageStatusActive => 'Active';
@@ -2006,6 +2044,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudImageStatusBlocked => 'Disabled';
+
+  @override
+  String get cloudImageStatusQuotaExceeded => 'Quota reached';
+
+  @override
+  String get cloudImageStatusDailyIpLimit => 'Device limit reached';
+
+  @override
+  String cloudImageDailyDevices(int used, int limit) {
+    return 'Devices today $used / $limit';
+  }
+
+  @override
+  String get cloudImageSharedCodeHint =>
+      'If this is a shared code, switch to your own code for dedicated quota.';
 
   @override
   String cloudImageExpiresAt(String date) {
@@ -2134,6 +2187,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStorageCopyPath => 'Copy path';
+
+  @override
+  String get settingsStorageLogs => 'Logs';
+
+  @override
+  String get settingsExportLogs => 'Export logs';
+
+  @override
+  String get settingsLogsExported => 'Logs exported';
+
+  @override
+  String get settingsExportLogsEmpty => 'No logs to export';
+
+  @override
+  String get settingsExportLogsFailed => 'Failed to export logs';
 
   @override
   String get settingsStorageCleanup => 'Cleanup';
