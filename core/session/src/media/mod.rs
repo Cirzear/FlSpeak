@@ -26,7 +26,7 @@ pub use image_upload::{
 };
 pub use images::{
     FetchImageOptions, ImageError, MAX_IMAGE_BYTES, fetch_image, fetch_image_with_options,
-    fetch_image_with_progress,
+    fetch_image_with_progress, load_cached_image,
 };
 pub use progress::ProgressCallback;
 

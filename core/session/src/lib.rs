@@ -54,7 +54,7 @@ pub use media::{
     MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, PreparedCloudImage, ProgressCallback, TsServerUploader,
     check_cloud_image_quota, configure_cache_root as configure_media_cache_dir,
     derive_cloud_thumbnail_url, fetch_image, fetch_image_with_options, fetch_image_with_progress,
-    prepare_cloud_image, prepare_cloud_image_with_thumb, upload_cloud_image,
+    load_cached_image, prepare_cloud_image, prepare_cloud_image_with_thumb, upload_cloud_image,
     upload_cloud_image_result_with_progress, upload_cloud_image_with_progress, upload_image,
     upload_image_with_progress, validate_cloud_public_url, validate_image_host,
 };

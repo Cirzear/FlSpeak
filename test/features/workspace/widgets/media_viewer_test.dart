@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flspeak_ffi/flspeak_ffi.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,12 +27,41 @@ final _png = base64Decode(
 );
 
 class _MockRustApi extends FakeRustLibApi {
+  final cachedImages = <String, Uint8List>{};
+  final fetchImageRequests = <String>[];
+  Stream<CoreImageTransferEvent> Function(String url)? streamHandler;
+
+  @override
+  Future<Uint8List?> crateApiSessionLoadCachedImage({
+    required String url,
+  }) async => cachedImages[url];
+
   @override
   Future<Uint8List> crateApiSessionFetchImage({
     required String url,
     required bool allowUntrustedNetwork,
     required bool bypassNegativeCache,
-  }) async => _png;
+  }) async {
+    fetchImageRequests.add(url);
+    return _png;
+  }
+
+  @override
+  Stream<CoreImageTransferEvent> crateApiSessionFetchImageStream({
+    required String url,
+    required bool allowUntrustedNetwork,
+    required bool bypassNegativeCache,
+  }) async* {
+    if (streamHandler != null) {
+      yield* streamHandler!(url);
+      return;
+    }
+    yield* super.crateApiSessionFetchImageStream(
+      url: url,
+      allowUntrustedNetwork: allowUntrustedNetwork,
+      bypassNegativeCache: bypassNegativeCache,
+    );
+  }
 }
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -38,6 +69,20 @@ class _FakePathProvider extends PathProviderPlatform {
   final String root;
   @override
   Future<String?> getTemporaryPath() async => root;
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() predicate, {
+  int maxAttempts = 50,
+}) async {
+  for (var i = 0; i < maxAttempts; i++) {
+    if (predicate()) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
 }
 
 Future<void> _waitForViewerImageLoaded(WidgetTester tester) async {
@@ -58,6 +103,13 @@ Future<void> _waitForViewerImageLoaded(WidgetTester tester) async {
 void main() {
   final api = _MockRustApi();
   setUpAll(() => overrideRustLibApi(api));
+  setUp(() {
+    api.cachedImages.clear();
+    api.fetchImageRequests.clear();
+    api.streamHandler = null;
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  });
 
   test('filenames are decoded exactly once for http and tsfile URIs', () {
     expect(mediaFileName('https://example.com/100%25.png'), '100%.png');
@@ -568,6 +620,195 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(pageCounter(), '1 / 2');
+    },
+  );
+
+  testWidgets(
+    'media viewer displays cached t_ placeholder while p_ loads, disables zoom and save until ready, keeps tap-on-placeholder open, and dismisses on scrim tap',
+    (tester) async {
+      const mainUrl =
+          'https://i.146514.xyz/202612/p_9999aaaabbbbccccddddeeeeffff0000.webp';
+      const thumbUrl =
+          'https://i.146514.xyz/202612/t_9999aaaabbbbccccddddeeeeffff0000.webp';
+      api.cachedImages[thumbUrl] = _png;
+      final finishMain = Completer<void>();
+      addTearDown(() {
+        if (!finishMain.isCompleted) finishMain.complete();
+      });
+      api.streamHandler = (url) async* {
+        if (url == mainUrl) {
+          yield const CoreImageTransferEvent.progress(
+            transferred: 0,
+            total: null,
+          );
+          await finishMain.future;
+          yield CoreImageTransferEvent.downloaded(bytes: _png);
+        }
+      };
+
+      final tempRoot = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('fls-viewer-prog-save-'),
+      ))!;
+      addTearDown(
+        () => tester.runAsync(() => tempRoot.delete(recursive: true)),
+      );
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _FakePathProvider(tempRoot.path);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+
+      String? exportedName;
+      final container = ProviderContainer(
+        overrides: [
+          fileExportProvider.overrideWithValue((path, name) async {
+            exportedName = name;
+            return true;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    showMediaViewer(context, urls: const [mainUrl]),
+                child: const Text('open', key: ValueKey('open-prog-viewer')),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open-prog-viewer')));
+      await tester.pump();
+      final placeholderFinder = find.byKey(
+        const ValueKey('remote-image-progressive-placeholder'),
+      );
+      await _pumpUntil(tester, () => placeholderFinder.evaluate().isNotEmpty);
+      await tester.pump();
+
+      expect(placeholderFinder, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('remote-image-progressive-indicator')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('media-viewer-zoom-in')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('media-viewer-zoom-out')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('media-viewer-save')))
+            .onPressed,
+        isNull,
+      );
+
+      // Right-clicking while p_ is still loading must not expose Save menu item.
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final placeholderCenter = tester.getCenter(placeholderFinder);
+      final secondaryBefore = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await secondaryBefore.down(placeholderCenter);
+      await secondaryBefore.up();
+      await tester.pump();
+      expect(find.text(l10n.commonSave), findsNothing);
+
+      // Tapping directly on the visible placeholder keeps viewer open.
+      await tester.tapAt(placeholderCenter);
+      await tester.pump();
+      expect(find.byType(MediaViewer), findsOneWidget);
+
+      // Completing p_ swaps out placeholder and enables zoom + save (exporting p_).
+      finishMain.complete();
+      await _waitForViewerImageLoaded(tester);
+      await tester.pump();
+
+      expect(placeholderFinder, findsNothing);
+      expect(
+        find.byKey(const ValueKey('remote-image-progressive-indicator')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('media-viewer-zoom-in')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('media-viewer-save')))
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('media-viewer-save')));
+      for (var i = 0; i < 50 && exportedName == null; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      expect(exportedName, 'p_9999aaaabbbbccccddddeeeeffff0000.webp');
+      expect(api.fetchImageRequests, [mainUrl]);
+
+      // Re-open with pending p_ and verify tapping outer scrim dismisses viewer.
+      await tester.tap(find.byKey(const ValueKey('media-viewer-close')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(MediaViewer), findsNothing);
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+      final pendingDismiss = Completer<void>();
+      addTearDown(() {
+        if (!pendingDismiss.isCompleted) pendingDismiss.complete();
+      });
+      api.streamHandler = (url) async* {
+        yield const CoreImageTransferEvent.progress(
+          transferred: 0,
+          total: null,
+        );
+        await pendingDismiss.future;
+        yield CoreImageTransferEvent.downloaded(bytes: _png);
+      };
+
+      await tester.tap(find.byKey(const ValueKey('open-prog-viewer')));
+      await tester.pump();
+      await _pumpUntil(tester, () => placeholderFinder.evaluate().isNotEmpty);
+      await tester.pump();
+      expect(placeholderFinder, findsOneWidget);
+
+      // Tap outer scrim margin outside the centered 1:1 placeholder rect.
+      await tester.tapAt(const Offset(24, 300));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(MediaViewer), findsNothing);
+      pendingDismiss.complete();
     },
   );
 }

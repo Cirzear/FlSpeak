@@ -1728,6 +1728,11 @@ fn image_progress_callback(
     })
 }
 
+/// 仅从本地磁盘缓存读取第三方图片字节，未命中或无效时返回 `None`，不发起任何网络请求。
+pub async fn load_cached_image(url: String) -> Option<Vec<u8>> {
+    session::load_cached_image(&url).await
+}
+
 /// 抓取第三方图片 URL。`ts.file.myts` 附件不经过这里。
 pub async fn fetch_image(
     url: String,

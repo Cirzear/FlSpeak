@@ -394,6 +394,45 @@ pub(super) async fn load_remote_image_cache_in(cache_base: PathBuf, url: &str) -
     rx.await.ok().flatten()
 }
 
+async fn load_valid_cached_bytes(
+    loader: &'static RemoteImageLoader,
+    cache_base: Option<PathBuf>,
+    file_name: &str,
+) -> Option<Vec<u8>> {
+    let base = cache_base?;
+    let (disk_tx, disk_rx) = oneshot::channel();
+    loader.disk.dispatch(RemoteImageDiskJob::Load {
+        cache_base: base.clone(),
+        file_name: file_name.to_owned(),
+        on_done: disk_tx,
+    });
+    if let Ok(Some(bytes)) = disk_rx.await {
+        if looks_like_image(&bytes) && validate_image_dimensions(&bytes).is_ok() {
+            return Some(bytes);
+        }
+        loader.disk.dispatch(RemoteImageDiskJob::Remove {
+            cache_base: base,
+            file_name: file_name.to_owned(),
+        });
+    }
+    None
+}
+
+/// 仅从本地磁盘缓存读取第三方图片字节（经 URL 与图像头校验），零外连且不写负缓存。
+pub async fn load_cached_image(raw_url: &str) -> Option<Vec<u8>> {
+    load_cached_image_with_loader(remote_loader(), cache::global_cache_root(), raw_url).await
+}
+
+async fn load_cached_image_with_loader(
+    loader: &'static RemoteImageLoader,
+    cache_base: Option<PathBuf>,
+    raw_url: &str,
+) -> Option<Vec<u8>> {
+    let validated = validate_url(raw_url).ok()?;
+    let file_name = cache_file_name(validated.as_str());
+    load_valid_cached_bytes(loader, cache_base, &file_name).await
+}
+
 /// 抓取一张第三方 URL 图片，返回原始字节（默认仅允许缓存命中与白名单源自动联网）。
 pub async fn fetch_image(raw_url: &str) -> Result<Vec<u8>, ImageError> {
     fetch_image_with_options(raw_url, FetchImageOptions::default(), None).await
@@ -456,23 +495,9 @@ where
     let file_name = cache_file_name(&key);
 
     // 先查本地磁盘缓存；命中且魔数与像素维度合法时免确认直接返回，零外连。
-    if let Some(base) = cache_base.clone() {
-        let (disk_tx, disk_rx) = oneshot::channel();
-        loader.disk.dispatch(RemoteImageDiskJob::Load {
-            cache_base: base.clone(),
-            file_name: file_name.clone(),
-            on_done: disk_tx,
-        });
-        if let Ok(Some(bytes)) = disk_rx.await {
-            if looks_like_image(&bytes) && validate_image_dimensions(&bytes).is_ok() {
-                negative_cache_remove(loader, &key);
-                return Ok(bytes);
-            }
-            loader.disk.dispatch(RemoteImageDiskJob::Remove {
-                cache_base: base,
-                file_name: file_name.clone(),
-            });
-        }
+    if let Some(bytes) = load_valid_cached_bytes(loader, cache_base.clone(), &file_name).await {
+        negative_cache_remove(loader, &key);
+        return Ok(bytes);
     }
 
     // 未命中缓存时，非白名单且未获用户显式确认直接拒绝，不查负缓存也不发起网络请求。
@@ -484,6 +509,11 @@ where
         && let Some(cached_err) = negative_cache_get(loader, &key, Instant::now())
     {
         return Err(cached_err);
+    }
+
+    // 未命中本地缓存且即将进入网络路径时立即发出不确定态进度，便于前端区分磁盘直出与联网下载。
+    if let Some(cb) = &on_progress {
+        cb(0, None);
     }
 
     let (reply_tx, reply_rx) = oneshot::channel();
@@ -1579,5 +1609,142 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn load_cached_image_reads_valid_disk_entry_rejects_blocked_and_cleans_corrupt_entries() {
+        let loader = leak_loader();
+        let cache_base = std::env::temp_dir().join(format!(
+            "flspeak-remote-cache-only-test-{:x}",
+            rand::random::<u64>()
+        ));
+        let _ = std::fs::create_dir_all(&cache_base);
+        let png = make_png(4, 4);
+        let url = "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp";
+
+        // Miss returns None without touching network or negative cache.
+        assert_eq!(
+            load_cached_image_with_loader(loader, Some(cache_base.clone()), url).await,
+            None
+        );
+
+        // Valid cached entry returns bytes directly.
+        cache::save_flat(&cache_base, REMOTE_IMAGE_CACHE, &cache_file_name(url), &png).unwrap();
+        assert_eq!(
+            load_cached_image_with_loader(loader, Some(cache_base.clone()), url).await,
+            Some(png.clone())
+        );
+
+        // Corrupt entry returns None and is purged from disk.
+        let corrupt_url = "https://i.146514.xyz/202612/p_fedcba9876543210fedcba9876543210.webp";
+        let corrupt_file = cache_file_name(corrupt_url);
+        cache::save_flat(&cache_base, REMOTE_IMAGE_CACHE, &corrupt_file, b"not-image").unwrap();
+        assert_eq!(
+            load_cached_image_with_loader(loader, Some(cache_base.clone()), corrupt_url).await,
+            None
+        );
+        loader.disk.flush().await;
+        assert!(
+            !cache_base
+                .join(REMOTE_IMAGE_CACHE.dir_name)
+                .join(&corrupt_file)
+                .exists()
+        );
+
+        // Blocked local URL never returns cached bytes even if pre-seeded on disk.
+        let blocked_url = "http://localhost/secret.png";
+        cache::save_flat(
+            &cache_base,
+            REMOTE_IMAGE_CACHE,
+            &cache_file_name(blocked_url),
+            &png,
+        )
+        .unwrap();
+        assert_eq!(
+            load_cached_image_with_loader(loader, Some(cache_base.clone()), blocked_url).await,
+            None
+        );
+
+        let _ = std::fs::remove_dir_all(&cache_base);
+    }
+
+    #[tokio::test]
+    async fn fetch_with_loader_emits_indeterminate_progress_only_on_cache_miss_not_disk_hit() {
+        let loader = leak_loader();
+        let cache_base = std::env::temp_dir().join(format!(
+            "flspeak-remote-progress-test-{:x}",
+            rand::random::<u64>()
+        ));
+        let _ = std::fs::create_dir_all(&cache_base);
+        let png = make_png(4, 4);
+        let url = "https://i.146514.xyz/202612/p_11112222333344445555666677778888.webp";
+
+        // First fetch misses disk cache and emits (0, None) before network completes.
+        let miss_events = Arc::new(Mutex::new(Vec::new()));
+        let miss_capture = Arc::clone(&miss_events);
+        let miss_cb: ProgressCallback = Arc::new(move |done, total| {
+            miss_capture.lock().push((done, total));
+        });
+        let p1 = png.clone();
+        let fetched = fetch_with_loader(
+            loader,
+            Some(cache_base.clone()),
+            url,
+            FetchImageOptions::default(),
+            AutoLoadPolicy::default(),
+            Some(miss_cb),
+            move |_url, _cb| async move { Ok((p1, true)) },
+        )
+        .await
+        .unwrap();
+        assert_eq!(fetched, png);
+        assert_eq!(*miss_events.lock(), vec![(0, None)]);
+
+        loader.disk.flush().await;
+
+        // Second fetch hits disk cache and emits zero progress events.
+        let hit_events = Arc::new(Mutex::new(Vec::new()));
+        let hit_capture = Arc::clone(&hit_events);
+        let hit_cb: ProgressCallback = Arc::new(move |done, total| {
+            hit_capture.lock().push((done, total));
+        });
+        let cached = fetch_with_loader(
+            loader,
+            Some(cache_base.clone()),
+            url,
+            FetchImageOptions::default(),
+            AutoLoadPolicy::default(),
+            Some(hit_cb),
+            move |_url, _cb| async move {
+                panic!("disk hit must not invoke network fetcher");
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(cached, png);
+        assert!(hit_events.lock().is_empty());
+
+        // Untrusted uncached rejection emits zero progress events.
+        let denied_events = Arc::new(Mutex::new(Vec::new()));
+        let denied_capture = Arc::clone(&denied_events);
+        let denied_cb: ProgressCallback = Arc::new(move |done, total| {
+            denied_capture.lock().push((done, total));
+        });
+        let denied = fetch_with_loader(
+            loader,
+            Some(cache_base.clone()),
+            "https://tracker.example.com/no-progress.png",
+            FetchImageOptions::default(),
+            AutoLoadPolicy::default(),
+            Some(denied_cb),
+            move |_url, _cb| async move {
+                panic!("untrusted rejection must not invoke network fetcher");
+            },
+        )
+        .await;
+        assert!(matches!(denied, Err(ImageError::ConfirmationRequired)));
+        assert!(denied_events.lock().is_empty());
+
+        let _ = std::fs::remove_dir_all(&cache_base);
     }
 }

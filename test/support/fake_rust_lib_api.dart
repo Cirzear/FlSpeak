@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flspeak_ffi/flspeak_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +101,11 @@ class FakeRustLibApi extends Fake implements RustLibApi {
       crateApiSessionTsEscapedLen(text: sdp) +
           streamOfferCommandOverheadBytes <=
       maxCommandLineBytes;
+
+  @override
+  Future<Uint8List?> crateApiSessionLoadCachedImage({
+    required String url,
+  }) async => null;
 
   @override
   Stream<CoreImageTransferEvent> crateApiSessionFetchImageStream({

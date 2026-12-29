@@ -567,6 +567,7 @@ class _ZoomableMediaPageState extends State<_ZoomableMediaPage>
   Animation<Matrix4>? _matrixAnimation;
   Offset _doubleTapPosition = Offset.zero;
   double _lastReportedScale = _minViewerScale;
+  bool _hasPlaceholder = false;
 
   // 在未放大状态下自行追踪双指捏合与触控板捏合，避免 InteractiveViewer 的
   // ScaleGestureRecognizer 抢占单指/鼠标/触控板的左右翻页滑动。
@@ -596,6 +597,9 @@ class _ZoomableMediaPageState extends State<_ZoomableMediaPage>
     if (oldWidget.zoomBridge != widget.zoomBridge) {
       _unbindZoomBridge(oldWidget.zoomBridge);
       _bindZoomBridge(widget.zoomBridge);
+    }
+    if (oldWidget.item.url != widget.item.url) {
+      _hasPlaceholder = false;
     }
     if ((oldWidget.isActive && !widget.isActive) ||
         (oldWidget.isLoaded && !widget.isLoaded)) {
@@ -733,7 +737,9 @@ class _ZoomableMediaPageState extends State<_ZoomableMediaPage>
       return;
     }
     final imageBox = _imageKey.currentContext?.findRenderObject() as RenderBox?;
-    if (widget.isLoaded && imageBox != null && imageBox.hasSize) {
+    if ((widget.isLoaded || _hasPlaceholder) &&
+        imageBox != null &&
+        imageBox.hasSize) {
       final local = imageBox.globalToLocal(details.globalPosition);
       if (imageBox.paintBounds.contains(local)) {
         return;
@@ -839,7 +845,13 @@ class _ZoomableMediaPageState extends State<_ZoomableMediaPage>
         url: widget.item.url,
         channelId: widget.item.channelId,
         foregroundColor: _viewerScrimForeground,
+        progressiveThumbnail: true,
         onLoaded: widget.onLoaded,
+        onPlaceholderChanged: (visible) {
+          if (mounted && _hasPlaceholder != visible) {
+            setState(() => _hasPlaceholder = visible);
+          }
+        },
       ),
     );
     final interactiveViewer = InteractiveViewer(
@@ -868,9 +880,14 @@ class _ZoomableMediaPageState extends State<_ZoomableMediaPage>
         onPointerPanZoomStart: _handlePanZoomStart,
         onPointerPanZoomUpdate: _handlePanZoomUpdate,
         child: ContextMenuRegion(
-          menuItems: [
-            PopupMenuItem(label: l10n.commonSave, onPressed: widget.onSave),
-          ],
+          menuItems: widget.isLoaded
+              ? [
+                  PopupMenuItem(
+                    label: l10n.commonSave,
+                    onPressed: widget.onSave,
+                  ),
+                ]
+              : null,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _zoomed ? null : _handleTapUp,
