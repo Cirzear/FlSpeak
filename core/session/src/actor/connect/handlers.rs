@@ -206,9 +206,7 @@ pub(super) fn register_handlers(
                 Some(tsclient_rs::Error::Removed(removed)) => Some(removed.clone()),
                 _ => None,
             };
-            let banned_connect = ev.error.as_ref().is_some_and(|e| {
-                e.is_server_error_code(tsclient_rs::ErrorCode::ConnectFailedBanned)
-            });
+            let banned_connect = ev.error.as_ref().and_then(classify_connect_ban);
             let should_retry = ev.error.as_ref().is_none_or(should_retry_connect_error);
             tracing::info!(
                 target: "session",

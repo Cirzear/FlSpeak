@@ -794,6 +794,7 @@ String describeCoreError(
   CoreError_ConnectCancelled() => l10n.errorConnectionFailed,
   CoreError_ConnectRejected() => l10n.noticeConnectDenied,
   CoreError_IdentityUpgradeStarted() => l10n.errorConnectionFailed,
+  CoreError_InvalidParameterSize() => l10n.noticeInvalidParameterSize,
   CoreError_ServerPasswordRequired() => l10n.serverPasswordWrong,
   CoreError_ChannelPasswordRequired() => l10n.channelPasswordWrong,
   CoreError_PrivilegeKeyInvalid() => l10n.privilegeKeyInvalid,
@@ -854,6 +855,7 @@ String describeBackendNotice(String code, AppLocalizations l10n) =>
       'session.connect_failed' => l10n.noticeConnectFailed,
       'session.connect_timeout' => l10n.noticeConnectTimeout,
       'session.connect_denied' => l10n.noticeConnectDenied,
+      'session.invalid_parameter_size' => l10n.noticeInvalidParameterSize,
       'session.reconnect_exhausted' => l10n.noticeReconnectExhausted,
       'session.identity_read_failed' => l10n.noticeIdentityReadFailed,
       'session.identity_upgrade_failed' => l10n.noticeIdentityUpgradeFailed,
@@ -910,6 +912,12 @@ String describeKickedNotice({
           : l10n.noticeKickedServerWithReason(detail),
     CoreKickKind.ban =>
       detail.isEmpty ? l10n.noticeBanned : l10n.noticeBannedWithReason(detail),
+    CoreKickKind.floodBan =>
+      (banDurationMs != null && banDurationMs > 0)
+          ? l10n.noticeFloodBannedWithDuration(
+              formatBanDuration(banDurationMs, l10n),
+            )
+          : l10n.noticeFloodBanned,
   };
 }
 

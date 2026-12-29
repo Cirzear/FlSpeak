@@ -236,7 +236,9 @@ class _ConnectedSession extends SessionController {
     channels: const [
       ChannelView(id: 5, parentId: 0, name: 'A', description: ''),
     ],
-    clients: const [ClientView(id: 1, nickname: 'Me', uid: 'me', channelId: 5)],
+    clients: const [
+      ClientView(id: 1, nickname: 'Alice', uid: 'me', channelId: 5),
+    ],
   );
 }
 
@@ -299,7 +301,7 @@ void main() {
       });
       final attempt = container
           .read(sessionViewProvider.notifier)
-          .connect(id: 'server-b', nickname: 'Me');
+          .connect(id: 'server-b', nickname: 'Alice');
       events.add(const CoreEvent.state(state: CoreSessionState.connecting()));
       events.add(
         const CoreEvent.state(
@@ -341,7 +343,7 @@ void main() {
       });
       final attempt = container
           .read(sessionViewProvider.notifier)
-          .connect(id: 'server-b', nickname: 'Me');
+          .connect(id: 'server-b', nickname: 'Alice');
       expect(core.calls, ['disconnect']);
       core.disconnectReply.complete();
       events.add(const CoreEvent.state(state: CoreSessionState.disconnected()));
@@ -418,7 +420,7 @@ void main() {
       expect(
         await container
             .read(sessionViewProvider.notifier)
-            .connect(id: 'server-a', nickname: 'Me'),
+            .connect(id: 'server-a', nickname: 'Alice'),
         isTrue,
       );
       expect(core.calls, isEmpty);
@@ -443,7 +445,7 @@ void main() {
       });
       final switching = container
           .read(sessionViewProvider.notifier)
-          .connect(id: 'server-b', nickname: 'Me');
+          .connect(id: 'server-b', nickname: 'Alice');
       core.disconnectReply.complete();
       events.add(const CoreEvent.state(state: CoreSessionState.disconnected()));
       await Future<void>.value();
@@ -470,11 +472,14 @@ void main() {
       await events.close();
     });
     final controller = container.read(sessionViewProvider.notifier);
-    final switching = controller.connect(id: 'server-b', nickname: 'Me');
+    final switching = controller.connect(id: 'server-b', nickname: 'Alice');
     expect(core.calls, ['disconnect']);
     expect(container.read(sessionViewProvider).activeServerId, 'server-a');
     expect(container.read(sessionViewProvider).channels, hasLength(1));
-    expect(await controller.connect(id: 'server-c', nickname: 'Me'), isFalse);
+    expect(
+      await controller.connect(id: 'server-c', nickname: 'Alice'),
+      isFalse,
+    );
     core.disconnectReply.complete();
     await Future<void>.value();
     expect(core.calls, ['disconnect', 'connect:server-b']);
@@ -520,7 +525,7 @@ void main() {
     });
     final switching = container
         .read(sessionViewProvider.notifier)
-        .connect(id: 'server-b', nickname: 'Me');
+        .connect(id: 'server-b', nickname: 'Alice');
     core.disconnectReply.completeError(
       const CoreError.connection(message: 'disconnect failed'),
     );
@@ -544,7 +549,7 @@ void main() {
       container.read(sessionViewProvider);
       final connecting = container
           .read(sessionViewProvider.notifier)
-          .connect(id: 'server-b', nickname: 'Me');
+          .connect(id: 'server-b', nickname: 'Alice');
       core.disconnectReply.complete();
       await Future<void>.value();
       core.connectReply.completeError(
@@ -719,7 +724,12 @@ void main() {
 
   test('kick preserves UID and native epoch, rejects moved/offline/self targets and retains members on refusal', () async {
     const peer = ClientView(id: 2, nickname: 'Peer', uid: 'peer', channelId: 5);
-    const myself = ClientView(id: 1, nickname: 'Me', uid: 'self', channelId: 5);
+    const myself = ClientView(
+      id: 1,
+      nickname: 'Alice',
+      uid: 'self',
+      channelId: 5,
+    );
     final events = StreamController<CoreEvent>.broadcast(sync: true);
     final core = _Core(events);
     final container = ProviderContainer(
@@ -739,7 +749,7 @@ void main() {
       const CoreEvent.snapshot(
         channels: [],
         clients: [
-          ClientView(id: 1, nickname: 'Me', uid: 'self', channelId: 5),
+          ClientView(id: 1, nickname: 'Alice', uid: 'self', channelId: 5),
           ClientView(id: 2, nickname: 'Peer', uid: 'peer', channelId: 5),
         ],
       ),
@@ -1096,7 +1106,7 @@ void main() {
       const CoreEvent.snapshot(
         channels: [],
         clients: [
-          ClientView(id: 1, nickname: 'Me', uid: 'self', channelId: 5),
+          ClientView(id: 1, nickname: 'Alice', uid: 'self', channelId: 5),
           ClientView(id: 2, nickname: 'Peer', uid: 'peer', channelId: 5),
         ],
       ),
@@ -2856,6 +2866,84 @@ void main() {
     expect(core.cancelIdentityUpgradeCalls, 1);
     expect(container.read(sessionViewProvider).identityUpgradeTarget, isNull);
     expect(notices, isEmpty);
+
+    // 5. Local nickname bounds reject <3 chars (including 2-char CJK) and >30 chars before FFI,
+    //    while allowing 30 Chinese characters (90 UTF-8 bytes) and surfacing CoreError.invalidParameterSize.
+    notices.clear();
+    var connectInvocations = 0;
+    core.onConnect = () async {
+      connectInvocations++;
+    };
+    for (final invalid in ['ab', '测试', '测' * 31]) {
+      expect(
+        await container
+            .read(sessionViewProvider.notifier)
+            .connect(id: 'srv1:9987', nickname: invalid),
+        isFalse,
+      );
+      expect(
+        await container
+            .read(sessionViewProvider.notifier)
+            .updateNickname(invalid),
+        isFalse,
+      );
+    }
+    expect(connectInvocations, 0);
+    expect(notices.length, 6);
+    expect(
+      notices.every((n) => n.message == l10n.nicknameInvalidLength(3, 30)),
+      isTrue,
+    );
+
+    notices.clear();
+    final thirtyChinese = '测' * 30;
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: thirtyChinese),
+      isTrue,
+    );
+    expect(connectInvocations, 1);
+    expect(notices, isEmpty);
+
+    // 6. FloodBan event surfaces temporary rate-limit notice with duration, separate from manual ban.
+    notices.clear();
+    core.onConnect = () async {
+      events.add(
+        const CoreEvent.kicked(
+          kind: CoreKickKind.floodBan,
+          invokerName: '',
+          reason: '',
+          banDurationMs: 300000,
+        ),
+      );
+      throw const CoreError.connectRejected();
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices.length, 1);
+    expect(
+      notices.single.message,
+      l10n.noticeFloodBannedWithDuration(formatBanDuration(300000, l10n)),
+    );
+
+    // 7. Server-returned CoreError.invalidParameterSize maps to clear localized copy.
+    notices.clear();
+    core.onConnect = () async {
+      throw const CoreError.invalidParameterSize();
+    };
+    expect(
+      await container
+          .read(sessionViewProvider.notifier)
+          .connect(id: 'srv1:9987', nickname: 'Alice'),
+      isFalse,
+    );
+    expect(notices.length, 1);
+    expect(notices.single.message, l10n.noticeInvalidParameterSize);
   });
 }
 

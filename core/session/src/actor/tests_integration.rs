@@ -374,7 +374,7 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
                         invoker_name: "Mod".into(),
                         ban_duration_ms: Some(60_000),
                     }),
-                    banned_connect: false,
+                    banned_connect: None,
                     should_retry: false,
                 })
                 .await;
@@ -426,7 +426,7 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
                         invoker_name: "Owner".into(),
                         ban_duration_ms: None,
                     }),
-                    banned_connect: false,
+                    banned_connect: None,
                     should_retry: false,
                 })
                 .await;
@@ -475,7 +475,7 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
                     epoch: epoch3,
                     message: "invalid server password".into(),
                     removed: None,
-                    banned_connect: false,
+                    banned_connect: None,
                     should_retry: false,
                 })
                 .await;

@@ -32,6 +32,7 @@ String _describeImageHostError(
   CoreError_ConnectRejected() ||
   CoreError_IdentityUpgradeStarted() => l10n.imageHostErrorConnection,
   CoreError_Timeout() => l10n.noticeConnectTimeout,
+  CoreError_InvalidParameterSize() => l10n.noticeInvalidParameterSize,
   CoreError_ServerPasswordRequired() => l10n.serverPasswordWrong,
   CoreError_ChannelPasswordRequired() => l10n.channelPasswordWrong,
   CoreError_PrivilegeKeyInvalid() => l10n.privilegeKeyInvalid,

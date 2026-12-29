@@ -64,10 +64,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectAddressLabel => 'Server address';
 
   @override
-  String get connectAddressHint => 'Domain, IP, IPv6, or server nickname';
+  String get connectAddressHint => 'ts.example.com:9987';
 
   @override
   String get connectNicknameLabel => 'Nickname';
+
+  @override
+  String nicknameInvalidLength(int min, int max) {
+    return 'Nickname must be $min–$max characters.';
+  }
 
   @override
   String get serverLabelField => 'Label (optional)';
@@ -942,6 +947,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get noticeFloodBanned =>
+      'Too many connection attempts. Temporarily rate-limited by the server; try again in a few minutes.';
+
+  @override
+  String noticeFloodBannedWithDuration(String duration) {
+    return 'Too many connection attempts. Temporarily rate-limited by the server; try again in $duration.';
+  }
+
+  @override
   String get noticeBanPermanent => 'permanent';
 
   @override
@@ -972,6 +986,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noticeConnectDenied => 'The server refused the connection.';
+
+  @override
+  String get noticeInvalidParameterSize =>
+      'Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.';
 
   @override
   String get noticeReconnectExhausted => 'Reconnect attempts exhausted.';

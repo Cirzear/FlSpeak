@@ -16,6 +16,14 @@ void main() {
       en.noticeVoiceSyncFailed,
     );
     expect(describeBackendNotice('session.kicked', zh), zh.noticeKicked);
+    expect(
+      describeBackendNotice('session.invalid_parameter_size', en),
+      en.noticeInvalidParameterSize,
+    );
+    expect(
+      describeBackendNotice('session.invalid_parameter_size', zh),
+      zh.noticeInvalidParameterSize,
+    );
     expect(describeBackendNotice('unknown.code', en), en.noticeUnknown);
   });
 
@@ -38,6 +46,14 @@ void main() {
     expect(
       describeCoreError(const CoreError.connectRejected(), zh),
       zh.noticeConnectDenied,
+    );
+    expect(
+      describeCoreError(const CoreError.invalidParameterSize(), en),
+      en.noticeInvalidParameterSize,
+    );
+    expect(
+      describeCoreError(const CoreError.invalidParameterSize(), zh),
+      zh.noticeInvalidParameterSize,
     );
     expect(
       describeCoreError(const CoreError.blockedAddress(message: 'detail'), zh),
@@ -145,6 +161,45 @@ void main() {
     expect(timedBan, contains('Mod'));
     expect(timedBan, contains('Flood'));
     expect(timedBan, contains('2'));
+
+    expect(
+      describeKickedNotice(
+        kind: CoreKickKind.floodBan,
+        invokerName: '',
+        reason: '',
+        banDurationMs: null,
+        l10n: zh,
+      ),
+      zh.noticeFloodBanned,
+    );
+    expect(
+      describeKickedNotice(
+        kind: CoreKickKind.floodBan,
+        invokerName: '',
+        reason: '',
+        banDurationMs: null,
+        l10n: en,
+      ),
+      en.noticeFloodBanned,
+    );
+    final timedFloodZh = describeKickedNotice(
+      kind: CoreKickKind.floodBan,
+      invokerName: '',
+      reason: '',
+      banDurationMs: 300000,
+      l10n: zh,
+    );
+    expect(timedFloodZh, isNot(contains(zh.noticeBanned)));
+    expect(timedFloodZh, contains('5'));
+    final timedFloodEn = describeKickedNotice(
+      kind: CoreKickKind.floodBan,
+      invokerName: '',
+      reason: '',
+      banDurationMs: 300000,
+      l10n: en,
+    );
+    expect(timedFloodEn, isNot(contains(en.noticeBanned)));
+    expect(timedFloodEn, contains('5'));
 
     expect(formatBanDuration(45000, en), contains('45'));
     expect(formatBanDuration(7200000, en), contains('2'));

@@ -1185,7 +1185,7 @@ async fn peer_move_leave_unsupported_and_reset_cleanup() {
                 epoch,
                 message: "gone".into(),
                 removed: None,
-                banned_connect: false,
+                banned_connect: None,
                 should_retry: false,
             })
             .await;
@@ -1216,7 +1216,7 @@ async fn peer_move_leave_unsupported_and_reset_cleanup() {
                 epoch,
                 message: "gone".into(),
                 removed: None,
-                banned_connect: false,
+                banned_connect: None,
                 should_retry: false,
             })
             .await;

@@ -124,6 +124,7 @@ pub enum CoreKickKind {
     Channel,
     Server,
     Ban,
+    FloodBan,
 }
 
 #[frb]
@@ -561,6 +562,8 @@ pub enum CoreError {
     ConnectRejected,
     /// 已转入身份安全等级提升流程，由升级进度事件与横幅接管提示。
     IdentityUpgradeStarted,
+    /// 参数或昵称长度不符合协议要求（本地校验或 TS 错误码 `1541`）。
+    InvalidParameterSize,
     /// 服务器要求密码或密码错误（TS 错误码 `1028`）。
     ServerPasswordRequired {
         message: String,
@@ -2274,6 +2277,7 @@ impl From<CoreSessionKickKind> for CoreKickKind {
             CoreSessionKickKind::Channel => Self::Channel,
             CoreSessionKickKind::Server => Self::Server,
             CoreSessionKickKind::Ban => Self::Ban,
+            CoreSessionKickKind::FloodBan => Self::FloodBan,
         }
     }
 }
@@ -2725,6 +2729,7 @@ impl From<SessionError> for CoreError {
             SessionError::ConnectCancelled => CoreError::ConnectCancelled,
             SessionError::ConnectRejected => CoreError::ConnectRejected,
             SessionError::IdentityUpgradeStarted => CoreError::IdentityUpgradeStarted,
+            SessionError::InvalidParameterSize => CoreError::InvalidParameterSize,
             SessionError::ChannelPasswordRequired => CoreError::ChannelPasswordRequired {
                 message: err.to_string(),
             },
@@ -3029,6 +3034,20 @@ mod tests {
                 reason,
                 ban_duration_ms: Some(60_000),
             } if invoker_name == "Admin" && reason == "spam"
+        ));
+        let flood_kicked = SessionEvent::Kicked {
+            kind: session::KickKind::FloodBan,
+            invoker_name: String::new(),
+            reason: String::new(),
+            ban_duration_ms: Some(300_000),
+        };
+        assert!(matches!(
+            CoreEvent::from(flood_kicked),
+            CoreEvent::Kicked {
+                kind: CoreKickKind::FloodBan,
+                ban_duration_ms: Some(300_000),
+                ..
+            }
         ));
     }
 
@@ -3462,6 +3481,10 @@ mod tests {
         assert!(matches!(
             CoreError::from(SessionError::IdentityUpgradeStarted),
             CoreError::IdentityUpgradeStarted
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::InvalidParameterSize),
+            CoreError::InvalidParameterSize
         ));
 
         assert!(matches!(

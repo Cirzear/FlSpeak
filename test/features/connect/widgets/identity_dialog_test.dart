@@ -477,4 +477,69 @@ void main() {
       expect(find.text(_zh.identityTitle), findsNothing);
     },
   );
+
+  testWidgets(
+    'rejects nicknames outside 3..=30 Unicode characters via NoticeCenter and accepts 30 CJK characters',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final submitted = <String>[];
+      await tester.pumpWidget(
+        buildTestWidget(
+          nickname: 'InitialName',
+          serverCount: 1,
+          onRename: submitted.add,
+          container: container,
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open-identity-dialog')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('identity-edit')));
+      await tester.pumpAndSettle();
+
+      // 2 Chinese characters (6 UTF-8 bytes) is under the 3-character minimum -> blocked with NoticeCenter.
+      await tester.enterText(
+        find.byKey(const ValueKey('identity-nickname-field')),
+        '测试',
+      );
+      await tester.tap(find.byKey(const ValueKey('identity-save')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isEmpty);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        container.read(noticeCenterProvider).first.message,
+        _zh.nicknameInvalidLength(3, 30),
+      );
+
+      // 31 Chinese characters exceeds max 30 -> blocked with NoticeCenter.
+      await tester.enterText(
+        find.byKey(const ValueKey('identity-nickname-field')),
+        '测' * 31,
+      );
+      await tester.tap(find.byKey(const ValueKey('identity-save')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isEmpty);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        container.read(noticeCenterProvider).first.message,
+        _zh.nicknameInvalidLength(3, 30),
+      );
+
+      // 30 Chinese characters (90 UTF-8 bytes) is valid -> commits cleanly.
+      final thirtyChinese = '测' * 30;
+      await tester.enterText(
+        find.byKey(const ValueKey('identity-nickname-field')),
+        thirtyChinese,
+      );
+      await tester.tap(find.byKey(const ValueKey('identity-save')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, equals([thirtyChinese]));
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text(thirtyChinese), findsOneWidget);
+    },
+  );
 }

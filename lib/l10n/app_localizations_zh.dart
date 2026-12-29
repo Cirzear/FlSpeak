@@ -64,10 +64,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectAddressLabel => '服务器地址';
 
   @override
-  String get connectAddressHint => '域名、IP、IPv6 或服务器昵称';
+  String get connectAddressHint => 'ts.example.com:9987';
 
   @override
   String get connectNicknameLabel => '昵称';
+
+  @override
+  String nicknameInvalidLength(int min, int max) {
+    return '昵称需为 $min–$max 个字符。';
+  }
 
   @override
   String get serverLabelField => '备注名（可选）';
@@ -921,6 +926,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get noticeFloodBanned => '连接过于频繁，已被服务器临时限流，请几分钟后重试。';
+
+  @override
+  String noticeFloodBannedWithDuration(String duration) {
+    return '连接过于频繁，已被服务器临时限流，请于 $duration 后重试。';
+  }
+
+  @override
   String get noticeBanPermanent => '永久';
 
   @override
@@ -951,6 +964,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noticeConnectDenied => '服务器拒绝了连接。';
+
+  @override
+  String get noticeInvalidParameterSize => '昵称或参数长度不符合服务器要求，请使用 3–30 个字符且不宜过长。';
 
   @override
   String get noticeReconnectExhausted => '重连次数已用尽。';

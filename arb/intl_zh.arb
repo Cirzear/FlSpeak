@@ -18,8 +18,19 @@
   "loggingUnavailable": "文件日志不可用。",
   "commonRetry": "重试",
   "connectAddressLabel": "服务器地址",
-  "connectAddressHint": "域名、IP、IPv6 或服务器昵称",
+  "connectAddressHint": "ts.example.com:9987",
   "connectNicknameLabel": "昵称",
+  "nicknameInvalidLength": "昵称需为 {min}–{max} 个字符。",
+  "@nicknameInvalidLength": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "serverLabelField": "备注名（可选）",
   "serverLabelHint": "例如：旅行摄影社",
   "serverAdd": "添加服务器",
@@ -463,6 +474,15 @@
       }
     }
   },
+  "noticeFloodBanned": "连接过于频繁，已被服务器临时限流，请几分钟后重试。",
+  "noticeFloodBannedWithDuration": "连接过于频繁，已被服务器临时限流，请于 {duration} 后重试。",
+  "@noticeFloodBannedWithDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "noticeBanPermanent": "永久",
   "noticeBanDurationSeconds": "{count} 秒",
   "@noticeBanDurationSeconds": {
@@ -499,6 +519,7 @@
   "noticeConnectFailed": "无法连接到服务器。",
   "noticeConnectTimeout": "连接超时。",
   "noticeConnectDenied": "服务器拒绝了连接。",
+  "noticeInvalidParameterSize": "昵称或参数长度不符合服务器要求，请使用 3–30 个字符且不宜过长。",
   "noticeReconnectExhausted": "重连次数已用尽。",
   "noticeIdentityReadFailed": "无法读取身份。",
   "noticeIdentityUpgradeFailed": "身份提升失败。",

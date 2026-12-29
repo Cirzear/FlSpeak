@@ -300,6 +300,13 @@ fn reconnect_state_reuses_default_should_retry_for_permanent_vs_transient_errors
             failed_permission: None,
         },
         tsclient_rs::Error::ServerError {
+            id: "1541".into(),
+            server_message: "invalid parameter size".into(),
+            extra_message: None,
+            failed_permission_id: None,
+            failed_permission: None,
+        },
+        tsclient_rs::Error::ServerError {
             id: "3840".into(),
             server_message: "invalid privilege key".into(),
             extra_message: None,
@@ -721,12 +728,29 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
     });
     let mut events = actor.events.subscribe();
 
-    // Empty / whitespace nickname fails locally without sending clientupdate.
-    assert!(matches!(
-        actor.update_nickname("   ".into()).await,
-        Err(SessionError::Protocol(_))
-    ));
+    // Empty, too-short (<3 chars, even multi-byte CJK), or too-long (>30 chars) fail locally without sending clientupdate.
+    let cjk = "\u{6d4b}";
+    let two_cjk = "\u{6d4b}\u{8bd5}";
+    let too_long_cjk = cjk.repeat(31);
+    for invalid in ["   ", "ab", two_cjk, too_long_cjk.as_str()] {
+        assert!(
+            matches!(
+                actor.update_nickname(invalid.into()).await,
+                Err(SessionError::InvalidParameterSize)
+            ),
+            "expected InvalidParameterSize for {invalid:?}"
+        );
+    }
     assert!(seen.lock().unwrap().is_empty());
+
+    // 30 Chinese characters (90 UTF-8 bytes) is valid and accepted locally.
+    let thirty_cjk = cjk.repeat(30);
+    assert_eq!(thirty_cjk.len(), 90);
+    actor
+        .update_nickname(thirty_cjk.clone())
+        .await
+        .expect("30 Chinese chars should be accepted");
+    assert_eq!(actor.reconnect.last_nickname(), Some(thirty_cjk.as_str()));
 
     // Connected success sends clientupdate, updates reconnect target, directory, and emits ClientUpdated.
     actor
@@ -754,6 +778,14 @@ async fn update_nickname_validates_sends_clientupdate_and_syncs_state() {
         }
     }
     assert!(saw_updated);
+
+    // Server code 1541 maps to dedicated InvalidParameterSize without overwriting local nickname.
+    *error_id.lock().unwrap() = "1541";
+    assert!(matches!(
+        actor.update_nickname("ServerRejectedName".into()).await,
+        Err(SessionError::InvalidParameterSize)
+    ));
+    assert_eq!(actor.reconnect.last_nickname(), Some("NewName"));
 
     // Server rejection returns Protocol error and preserves previous nickname everywhere.
     *error_id.lock().unwrap() = "2568";
@@ -1468,4 +1500,211 @@ async fn cold_connect_removed_banned_modal_quit_cancel_and_timeout_contracts() {
         }
     }
     assert!(saw_timeout_host);
+}
+
+#[tokio::test]
+async fn code_1541_and_3329_flood_vs_manual_ban_contracts() {
+    assert_eq!(
+        parse_retry_duration_ms("flood prevention, you may retry in 300 seconds"),
+        Some(300_000)
+    );
+    assert_eq!(parse_retry_duration_ms("retry in 5272ms"), Some(5_272));
+    assert_eq!(parse_retry_duration_ms("retry in 5 minutes"), Some(300_000));
+    assert_eq!(parse_retry_duration_ms("retry in 2 hours"), Some(7_200_000));
+    assert_eq!(parse_retry_duration_ms("retry in 1 day"), Some(86_400_000));
+    assert_eq!(parse_retry_duration_ms("banned for 30s"), Some(30_000));
+    assert_eq!(parse_retry_duration_ms("manual ban by user 42"), None);
+
+    let mut actor = audio_actor();
+    let prof = actor
+        .registry
+        .register("Srv", "srv.example.com:9987")
+        .unwrap();
+    let default_auth = crate::ConnectAuthOptions::default();
+
+    // 1. Local connect rejects invalid nickname length before hitting network; reconnect exits cleanly.
+    actor.reconnect.on_connected(&prof.id, "ab");
+    actor.active_server_id = Some(prof.id.clone());
+    actor.state = SessionState::Reconnecting {
+        attempt: 1,
+        delay_ms: 1000,
+    };
+    let mut events = actor.events.subscribe();
+    let abort_gen = actor.connect_abort.current_generation();
+    let two_cjk = "\u{6d4b}\u{8bd5}";
+    assert!(matches!(
+        actor
+            .connect(&prof.id, two_cjk, default_auth.clone(), true, abort_gen)
+            .await,
+        Err(SessionError::InvalidParameterSize)
+    ));
+    assert!(matches!(actor.state, SessionState::Disconnected));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_local_size_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_INVALID_PARAMETER_SIZE)
+        {
+            saw_local_size_denied = true;
+        }
+    }
+    assert!(saw_local_size_denied);
+
+    // 2. Server-returned code 1541 during connect stops retries, returns ConnectRejected, and emits Denied(1541 notice).
+    actor.reconnect.on_connected(&prof.id, "Alice");
+    actor.state = SessionState::Reconnecting {
+        attempt: 2,
+        delay_ms: 2000,
+    };
+    let err_1541 = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: true,
+                remote_host: Some("203.0.113.30".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "1541".into(),
+                server_message: "invalid parameter size".into(),
+                extra_message: None,
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_1541, SessionError::ConnectRejected));
+    assert!(matches!(actor.state, SessionState::Disconnected));
+    assert_eq!(actor.reconnect.plan_reconnect(), ReconnectPlan::Skip);
+    let mut saw_1541_denied = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(evt, SessionEvent::Denied { ref message } if message == crate::notices::SESSION_INVALID_PARAMETER_SIZE)
+        {
+            saw_1541_denied = true;
+        }
+    }
+    assert!(saw_1541_denied);
+
+    // 3. Code 3329 containing "flood" classifies as FloodBan with duration, while redacting extra_message from logs.
+    let secret_flood_extra = "Flood prevention secret-tag, you may retry in 300 seconds";
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_flood = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.31".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3329".into(),
+                server_message: "connection failed, you are banned".into(),
+                extra_message: Some(secret_flood_extra.into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_flood, SessionError::ConnectRejected));
+    let mut saw_flood_kick = false;
+    let mut saw_redacted_flood_log = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::Kicked {
+                kind: crate::KickKind::FloodBan,
+                ban_duration_ms: Some(300_000),
+                ..
+            } => saw_flood_kick = true,
+            SessionEvent::Log { message, .. } if message.contains("203.0.113.31") => {
+                assert!(!message.contains("secret-tag"));
+                assert!(message.contains("flood=true"));
+                assert!(message.contains("ban_duration_ms=300000"));
+                saw_redacted_flood_log = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_flood_kick && saw_redacted_flood_log);
+
+    // 4. Code 3329 without "flood" stays KickKind::Ban and still redacts manual ban extra_message from logs.
+    let secret_manual_extra = "PRIVATE_MANUAL_BAN_REASON";
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_manual = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.32".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3329".into(),
+                server_message: "connection failed, you are banned".into(),
+                extra_message: Some(secret_manual_extra.into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_manual, SessionError::ConnectRejected));
+    let mut saw_manual_ban = false;
+    let mut saw_redacted_manual_log = false;
+    while let Ok(evt) = events.try_recv() {
+        match evt {
+            SessionEvent::Kicked {
+                kind: crate::KickKind::Ban,
+                ban_duration_ms: None,
+                ..
+            } => saw_manual_ban = true,
+            SessionEvent::Log { message, .. } if message.contains("203.0.113.32") => {
+                assert!(!message.contains(secret_manual_extra));
+                assert!(message.contains("flood=false"));
+                saw_redacted_manual_log = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_manual_ban && saw_redacted_manual_log);
+
+    // 5. Code 3331 (BanFlooding) maps directly to FloodBan.
+    actor.reconnect.begin_manual_connect(&prof.id);
+    let err_3331 = actor
+        .handle_connect_failure(
+            ConnectAttemptContext {
+                id: &prof.id,
+                nickname: "Alice",
+                options: &default_auth,
+                effective_profile: &prof,
+                reconnecting: false,
+                remote_host: Some("203.0.113.33".into()),
+            },
+            tsclient_rs::Error::ServerError {
+                id: "3331".into(),
+                server_message: "ban flooding".into(),
+                extra_message: Some("retry in 120 seconds".into()),
+                failed_permission_id: None,
+                failed_permission: None,
+            },
+        )
+        .await;
+    assert!(matches!(err_3331, SessionError::ConnectRejected));
+    let mut saw_3331_flood = false;
+    while let Ok(evt) = events.try_recv() {
+        if matches!(
+            evt,
+            SessionEvent::Kicked {
+                kind: crate::KickKind::FloodBan,
+                ban_duration_ms: Some(120_000),
+                ..
+            }
+        ) {
+            saw_3331_flood = true;
+        }
+    }
+    assert!(saw_3331_flood);
 }

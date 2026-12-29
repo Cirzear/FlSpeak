@@ -136,10 +136,96 @@ pub(super) enum IdentityUpgradeStart {
     FailedToStart,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ConnectBanInfo {
+    pub(crate) kind: crate::KickKind,
+    pub(crate) ban_duration_ms: Option<u64>,
+}
+
+/// 从 TeamSpeak 封禁/防洪附加文本中提取重试时长（如 `you may retry in 300 seconds`、`retry in 5272ms`）。
+pub(super) fn parse_retry_duration_ms(text: &str) -> Option<u64> {
+    let lower = text.to_ascii_lowercase();
+    let after = lower
+        .split_once("retry in ")
+        .map(|(_, rest)| rest)
+        .unwrap_or(lower.as_str());
+    let bytes = after.as_bytes();
+    let mut idx = 0;
+    while idx < bytes.len() && !bytes[idx].is_ascii_digit() {
+        idx += 1;
+    }
+    let start = idx;
+    while idx < bytes.len() && bytes[idx].is_ascii_digit() {
+        idx += 1;
+    }
+    if start == idx {
+        return None;
+    }
+    let value: u64 = after[start..idx].parse().ok()?;
+    if value == 0 {
+        return None;
+    }
+    let tail = &after[idx..];
+    let has_space = tail.as_bytes().first().is_some_and(u8::is_ascii_whitespace);
+    let unit = tail
+        .trim_start()
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .next()
+        .unwrap_or("");
+    let factor = match unit {
+        "ms" | "msec" | "msecs" | "millisecond" | "milliseconds" => 1,
+        "sec" | "secs" | "second" | "seconds" => 1_000,
+        "min" | "mins" | "minute" | "minutes" => 60_000,
+        "hr" | "hrs" | "hour" | "hours" => 3_600_000,
+        "day" | "days" => 86_400_000,
+        "s" if !has_space => 1_000,
+        "m" if !has_space => 60_000,
+        "h" if !has_space => 3_600_000,
+        "d" if !has_space => 86_400_000,
+        _ => return None,
+    };
+    Some(value.saturating_mul(factor))
+}
+
+/// 在日志脱敏之前检查服务端封禁错误原文，区分防洪临时限流（`3329` 含 `flood` 或 `3331`）与常规封禁。
+pub(in crate::actor) fn classify_connect_ban(err: &tsclient_rs::Error) -> Option<ConnectBanInfo> {
+    let tsclient_rs::Error::ServerError {
+        server_message,
+        extra_message,
+        ..
+    } = err
+    else {
+        return None;
+    };
+    let is_3329 = err.is_server_error_code(tsclient_rs::ErrorCode::ConnectFailedBanned);
+    let is_3331 = err.is_server_error_code(tsclient_rs::ErrorCode::BanFlooding);
+    if !is_3329 && !is_3331 {
+        return None;
+    }
+    let ban_duration_ms = extra_message
+        .as_deref()
+        .and_then(parse_retry_duration_ms)
+        .or_else(|| parse_retry_duration_ms(server_message));
+    let has_flood = is_3331
+        || server_message.to_ascii_lowercase().contains("flood")
+        || extra_message
+            .as_deref()
+            .is_some_and(|extra| extra.to_ascii_lowercase().contains("flood"));
+    Some(ConnectBanInfo {
+        kind: if has_flood {
+            crate::KickKind::FloodBan
+        } else {
+            crate::KickKind::Ban
+        },
+        ban_duration_ms,
+    })
+}
+
 pub(super) fn should_retry_connect_error(err: &tsclient_rs::Error) -> bool {
     !err.is_server_error_code(tsclient_rs::ErrorCode::PrivilegeKeyInvalid)
         && !err.is_server_error_code(tsclient_rs::ErrorCode::ServerModalQuit)
         && !err.is_server_error_code(tsclient_rs::ErrorCode::ClientCouldNotValidateIdentity)
+        && !err.is_server_error_code(tsclient_rs::ErrorCode::ParameterInvalidSize)
         && tsclient_rs::default_client_should_retry(err)
 }
 
@@ -158,7 +244,7 @@ pub(in crate::actor) fn format_removed_for_log(
     }
 }
 
-/// 协议错误写入日志前的安全格式化器，避免 `RemovedError::Display` 携带 `reason_msg` 原文。
+/// 协议错误写入日志前的安全格式化器，避免 `RemovedError` 与封禁 `ServerError` 携带理由原文。
 pub(in crate::actor) fn format_protocol_error_for_log(err: &tsclient_rs::Error) -> String {
     match err {
         tsclient_rs::Error::Removed(removed) => format_removed_for_log(
@@ -166,6 +252,27 @@ pub(in crate::actor) fn format_protocol_error_for_log(err: &tsclient_rs::Error) 
             &removed.reason_msg,
             removed.ban_duration_ms,
         ),
+        tsclient_rs::Error::ServerError {
+            id,
+            server_message,
+            extra_message,
+            ..
+        } => {
+            if let Some(ban) = classify_connect_ban(err) {
+                let extra_len = extra_message.as_deref().map_or(0, str::len);
+                let flood = ban.kind == crate::KickKind::FloodBan;
+                match ban.ban_duration_ms {
+                    Some(ms) => format!(
+                        "server error (id={id}, msg={server_message}, extra_len={extra_len}, flood={flood}, ban_duration_ms={ms})"
+                    ),
+                    None => format!(
+                        "server error (id={id}, msg={server_message}, extra_len={extra_len}, flood={flood})"
+                    ),
+                }
+            } else {
+                err.to_string()
+            }
+        }
         other => other.to_string(),
     }
 }
@@ -524,6 +631,7 @@ impl Actor {
             reconnecting,
             remote_host,
         } = attempt;
+        let connect_ban = classify_connect_ban(&err);
         let error_detail = format_protocol_error_for_log(&err);
         if err.is_server_error_code(tsclient_rs::ErrorCode::ClientCouldNotValidateIdentity) {
             self.reconnect.on_connect_prepare_failed();
@@ -605,12 +713,25 @@ impl Actor {
                     ban_duration_ms: removed.ban_duration_ms,
                 });
                 return SessionError::ConnectRejected;
-            } else if err.is_server_error_code(tsclient_rs::ErrorCode::ConnectFailedBanned) {
+            } else if let Some(ban) = connect_ban {
                 self.emit(SessionEvent::Kicked {
-                    kind: crate::KickKind::Ban,
+                    kind: ban.kind,
                     invoker_name: String::new(),
                     reason: String::new(),
-                    ban_duration_ms: None,
+                    ban_duration_ms: ban.ban_duration_ms,
+                });
+                return SessionError::ConnectRejected;
+            } else if err.is_server_error_code(tsclient_rs::ErrorCode::ParameterInvalidSize) {
+                tracing::warn!(
+                    target: "session",
+                    server_id = %id,
+                    code = 1541,
+                    reconnecting,
+                    "connect aborted: invalid parameter size"
+                );
+                self.reconnect.reset_on_disconnect();
+                self.emit(SessionEvent::Denied {
+                    message: crate::notices::SESSION_INVALID_PARAMETER_SIZE.into(),
                 });
                 return SessionError::ConnectRejected;
             } else if err.is_server_error_code(tsclient_rs::ErrorCode::ServerModalQuit) {
@@ -763,6 +884,28 @@ impl Actor {
                     });
                 }
                 return Err(err.into());
+            }
+        };
+
+        let nickname = match server::validate_client_nickname(nickname) {
+            Ok(valid) => valid,
+            Err(err) => {
+                self.reconnect.on_connect_prepare_failed();
+                tracing::warn!(
+                    target: "session",
+                    server_id = %id,
+                    reconnecting,
+                    code = "1541",
+                    error = %err,
+                    "connect rejected: invalid nickname length"
+                );
+                if reconnecting {
+                    self.abandon_reconnect_to_disconnected();
+                    self.emit(SessionEvent::Denied {
+                        message: crate::notices::SESSION_INVALID_PARAMETER_SIZE.into(),
+                    });
+                }
+                return Err(SessionError::InvalidParameterSize);
             }
         };
 
@@ -1440,10 +1583,18 @@ impl Actor {
         &mut self,
         nickname: String,
     ) -> Result<(), SessionError> {
-        let trimmed = nickname.trim();
-        if trimmed.is_empty() {
-            return Err(SessionError::Protocol("nickname must not be empty".into()));
-        }
+        let trimmed = match server::validate_client_nickname(&nickname) {
+            Ok(valid) => valid,
+            Err(err) => {
+                tracing::warn!(
+                    target: "session",
+                    code = "1541",
+                    error = %err,
+                    "nickname update rejected: invalid length"
+                );
+                return Err(SessionError::InvalidParameterSize);
+            }
+        };
         let client = self
             .client
             .as_ref()
@@ -1459,11 +1610,15 @@ impl Actor {
             Err(err) => Err(err),
         };
         if let Err(err) = result {
+            let error_detail = format_protocol_error_for_log(&err);
             tracing::warn!(
                 target: "session",
-                error = %err,
+                error = %error_detail,
                 "failed to update client nickname"
             );
+            if err.is_server_error_code(tsclient_rs::ErrorCode::ParameterInvalidSize) {
+                return Err(SessionError::InvalidParameterSize);
+            }
             return Err(SessionError::Protocol(err.to_string()));
         }
         self.reconnect.update_last_nickname(trimmed);

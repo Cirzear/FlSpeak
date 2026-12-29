@@ -503,12 +503,12 @@ impl Actor {
                         )
                         .await;
                     }
-                } else if banned_connect {
+                } else if let Some(ban) = banned_connect {
                     self.on_removed_from_server(
-                        crate::KickKind::Ban,
+                        ban.kind,
                         String::new(),
                         String::new(),
-                        None,
+                        ban.ban_duration_ms,
                         message,
                     )
                     .await;

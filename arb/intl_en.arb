@@ -18,8 +18,19 @@
   "loggingUnavailable": "File logging is unavailable.",
   "commonRetry": "Retry",
   "connectAddressLabel": "Server address",
-  "connectAddressHint": "Domain, IP, IPv6, or server nickname",
+  "connectAddressHint": "ts.example.com:9987",
   "connectNicknameLabel": "Nickname",
+  "nicknameInvalidLength": "Nickname must be {min}–{max} characters.",
+  "@nicknameInvalidLength": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "serverLabelField": "Label (optional)",
   "serverLabelHint": "For example: Photo club",
   "serverAdd": "Add server",
@@ -463,6 +474,15 @@
       }
     }
   },
+  "noticeFloodBanned": "Too many connection attempts. Temporarily rate-limited by the server; try again in a few minutes.",
+  "noticeFloodBannedWithDuration": "Too many connection attempts. Temporarily rate-limited by the server; try again in {duration}.",
+  "@noticeFloodBannedWithDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "noticeBanPermanent": "permanent",
   "noticeBanDurationSeconds": "{count} s",
   "@noticeBanDurationSeconds": {
@@ -499,6 +519,7 @@
   "noticeConnectFailed": "Could not connect to the server.",
   "noticeConnectTimeout": "The connection timed out.",
   "noticeConnectDenied": "The server refused the connection.",
+  "noticeInvalidParameterSize": "Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.",
   "noticeReconnectExhausted": "Reconnect attempts exhausted.",
   "noticeIdentityReadFailed": "Could not read the identity.",
   "noticeIdentityUpgradeFailed": "Identity upgrade failed.",

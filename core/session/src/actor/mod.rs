@@ -443,7 +443,7 @@ pub(crate) enum SessionSignal {
         epoch: u64,
         message: String,
         removed: Option<tsclient_rs::RemovedError>,
-        banned_connect: bool,
+        banned_connect: Option<connect::ConnectBanInfo>,
         should_retry: bool,
     },
     Kicked {
@@ -1487,6 +1487,7 @@ pub(super) fn command_error_code(err: &SessionError) -> String {
         SessionError::ConnectCancelled => "cancelled".into(),
         SessionError::ConnectRejected => "rejected".into(),
         SessionError::IdentityUpgradeStarted => "identity_upgrade_started".into(),
+        SessionError::InvalidParameterSize => "1541".into(),
         SessionError::NotConnected => "not_connected".into(),
         SessionError::Closed => "closed".into(),
         SessionError::Protocol(text) => text

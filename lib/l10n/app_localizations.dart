@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectAddressHint.
   ///
   /// In en, this message translates to:
-  /// **'Domain, IP, IPv6, or server nickname'**
+  /// **'ts.example.com:9987'**
   String get connectAddressHint;
 
   /// No description provided for @connectNicknameLabel.
@@ -214,6 +214,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nickname'**
   String get connectNicknameLabel;
+
+  /// No description provided for @nicknameInvalidLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname must be {min}–{max} characters.'**
+  String nicknameInvalidLength(int min, int max);
 
   /// No description provided for @serverLabelField.
   ///
@@ -1799,6 +1805,18 @@ abstract class AppLocalizations {
   /// **'You were banned from the server: {reason}'**
   String noticeBannedWithReason(String reason);
 
+  /// No description provided for @noticeFloodBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many connection attempts. Temporarily rate-limited by the server; try again in a few minutes.'**
+  String get noticeFloodBanned;
+
+  /// No description provided for @noticeFloodBannedWithDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many connection attempts. Temporarily rate-limited by the server; try again in {duration}.'**
+  String noticeFloodBannedWithDuration(String duration);
+
   /// No description provided for @noticeBanPermanent.
   ///
   /// In en, this message translates to:
@@ -1846,6 +1864,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server refused the connection.'**
   String get noticeConnectDenied;
+
+  /// No description provided for @noticeInvalidParameterSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname or parameter length was rejected by the server. Use 3–30 characters and keep it concise.'**
+  String get noticeInvalidParameterSize;
 
   /// No description provided for @noticeReconnectExhausted.
   ///

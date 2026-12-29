@@ -1168,6 +1168,10 @@ sealed class CoreError with _$CoreError implements FrbException {
   const factory CoreError.identityUpgradeStarted() =
       CoreError_IdentityUpgradeStarted;
 
+  /// 参数或昵称长度不符合协议要求（本地校验或 TS 错误码 `1541`）。
+  const factory CoreError.invalidParameterSize() =
+      CoreError_InvalidParameterSize;
+
   /// 服务器要求密码或密码错误（TS 错误码 `1028`）。
   const factory CoreError.serverPasswordRequired({required String message}) =
       CoreError_ServerPasswordRequired;
@@ -1539,7 +1543,7 @@ class CoreImageUploadSettings {
           cloudCdk == other.cloudCdk;
 }
 
-enum CoreKickKind { channel, server, ban }
+enum CoreKickKind { channel, server, ban, floodBan }
 
 class CoreMemberAudioOverride {
   final String uid;

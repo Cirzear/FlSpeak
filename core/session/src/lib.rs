@@ -171,6 +171,8 @@ pub enum KickKind {
     Channel,
     Server,
     Ban,
+    /// 连接过于频繁触发服务端防洪保护的临时限流。
+    FloodBan,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -964,6 +966,9 @@ pub enum SessionError {
 
     #[error("identity security level upgrade started")]
     IdentityUpgradeStarted,
+
+    #[error("parameter size is invalid (nickname must be 3-30 characters)")]
+    InvalidParameterSize,
 
     #[error("not connected to a server")]
     NotConnected,
