@@ -1,6 +1,6 @@
 # Flutter 界面文案、操作按钮与无障碍
 
-禁用 `Tooltip`/`tooltip:`、`SnackBar`、`package:flutter/material.dart` 与圆弧角 API 由 `tool/check_repo_rules.dart` 校验；以下为界面文案、视觉与无障碍语义准则：
+禁用 `Tooltip`/`tooltip:`、`SnackBar`、`package:flutter/material.dart`、圆弧角 API 与 `NoticeCenter` 通知句号由 `tool/check_repo_rules.dart` 校验；以下为界面文案、视觉与无障碍语义准则：
 
 ## 操作按钮与文案
 

@@ -15,12 +15,12 @@
   "commonDone": "完成",
   "commonCopy": "复制",
   "commonCopied": "已复制",
-  "loggingUnavailable": "文件日志不可用。",
+  "loggingUnavailable": "文件日志不可用",
   "commonRetry": "重试",
   "connectAddressLabel": "服务器地址",
   "connectAddressHint": "ts.example.com",
   "connectNicknameLabel": "昵称",
-  "nicknameInvalidLength": "昵称需为 {min}–{max} 个字符。",
+  "nicknameInvalidLength": "昵称需为 {min}–{max} 个字符",
   "@nicknameInvalidLength": {
     "placeholders": {
       "min": {
@@ -118,8 +118,8 @@
   "avatarTitle": "头像",
   "avatarChoose": "选择图片",
   "avatarDelete": "删除头像",
-  "avatarTooLarge": "所选图片过大。",
-  "avatarTooLargeWithLimit": "所选图片过大，上限为 {limit}。",
+  "avatarTooLarge": "所选图片过大",
+  "avatarTooLargeWithLimit": "所选图片过大，上限为 {limit}",
   "@avatarTooLargeWithLimit": {
     "placeholders": {
       "limit": {
@@ -127,10 +127,10 @@
       }
     }
   },
-  "avatarPermissionDenied": "你在该服务器不能更换头像。",
-  "avatarUnsupportedFormat": "请选择 PNG、JPEG、GIF 或 WebP 图片。",
-  "avatarUnavailable": "头像未能更新，请重试。",
-  "avatarRequiresConnection": "连接服务器后可管理头像。",
+  "avatarPermissionDenied": "你在该服务器不能更换头像",
+  "avatarUnsupportedFormat": "请选择 PNG、JPEG、GIF 或 WebP 图片",
+  "avatarUnavailable": "头像未能更新，请重试",
+  "avatarRequiresConnection": "连接服务器后可管理头像",
   "workspaceDropped": "连接丢失",
   "workspaceRetrying": "正在重试…",
   "workspaceNoChannels": "服务器还没有频道。",
@@ -382,7 +382,7 @@
   },
   "chatDestinationChanged": "发送目标已变更，请确认后重试",
   "chatImageTooLarge": "图片不能超过 20 MiB",
-  "chatImageTooLargeWithLimit": "图片不能超过 {limit}。",
+  "chatImageTooLargeWithLimit": "图片不能超过 {limit}",
   "@chatImageTooLargeWithLimit": {
     "placeholders": {
       "limit": {
@@ -390,7 +390,7 @@
       }
     }
   },
-  "chatImageUnsupportedFormat": "请选择 PNG、JPEG、GIF 或 WebP 图片。",
+  "chatImageUnsupportedFormat": "请选择 PNG、JPEG、GIF 或 WebP 图片",
   "chatImageInputFailed": "无法读取图片，请重新选择",
   "chatAttachImage": "添加图片",
   "chatRemoveImage": "移除图片",
@@ -412,10 +412,10 @@
   "imageHostToken": "访问令牌（可选）",
   "imageHostRemove": "清除配置",
   "imageHostSave": "保存",
-  "imageHostErrorInvalid": "图床地址无效。",
-  "imageHostErrorBlocked": "图床地址已被阻止。",
-  "imageHostErrorConnection": "无法连接到图床。",
-  "imageHostErrorInternal": "图床操作失败。",
+  "imageHostErrorInvalid": "图床地址无效",
+  "imageHostErrorBlocked": "图床地址已被阻止",
+  "imageHostErrorConnection": "无法连接到图床",
+  "imageHostErrorInternal": "图床操作失败",
   "imageHostUploadHint": "https://upload.example.com/images/",
   "imageHostPublicHint": "https://images.example.com/",
   "channelPasswordTitle": "频道需要密码",
@@ -435,20 +435,20 @@
   "fileListEmpty": "此频道暂无文件",
   "fileDownloadFailed": "文件下载或保存失败，请重试",
   "fileDownloadSaved": "文件已保存",
-  "noticeVoiceInputUnavailable": "麦克风输入不可用。",
-  "noticeVoiceOutputUnavailable": "音频输出不可用。",
-  "noticeVoiceCodecUnavailable": "无法读取频道编码。",
-  "noticeVoiceCodecUnsupported": "频道编码不受支持。",
-  "noticeVoiceCaptureFailed": "音频采集失败。",
-  "noticeVoicePlaybackFailed": "音频播放失败。",
-  "noticeVoiceCodecFailed": "音频编码失败。",
-  "noticeVoiceSyncFailed": "语音状态同步失败，将自动重试。",
+  "noticeVoiceInputUnavailable": "麦克风输入不可用",
+  "noticeVoiceOutputUnavailable": "音频输出不可用",
+  "noticeVoiceCodecUnavailable": "无法读取频道编码",
+  "noticeVoiceCodecUnsupported": "频道编码不受支持",
+  "noticeVoiceCaptureFailed": "音频采集失败",
+  "noticeVoicePlaybackFailed": "音频播放失败",
+  "noticeVoiceCodecFailed": "音频编码失败",
+  "noticeVoiceSyncFailed": "语音状态同步失败，将自动重试",
   "noticeHotkeyInAppOnly": "全局快捷键不可用，当前仅应用内生效",
   "noticePttHotkeyPermissionDenied": "全局快捷键需要输入监控权限，当前仅应用内生效",
   "noticePttHotkeyPortalPermissionDenied": "全局快捷键未授权，在系统设置中重置",
-  "noticeConnectionLost": "连接已断开。",
-  "noticeKicked": "你已被移出服务器。",
-  "noticeKickedChannel": "你已被踢出频道。",
+  "noticeConnectionLost": "连接已断开",
+  "noticeKicked": "你已被移出服务器",
+  "noticeKickedChannel": "你已被踢出频道",
   "noticeKickedChannelWithReason": "你已被踢出频道：{reason}",
   "@noticeKickedChannelWithReason": {
     "placeholders": {
@@ -465,7 +465,7 @@
       }
     }
   },
-  "noticeBanned": "你已被服务器封禁。",
+  "noticeBanned": "你已被服务器封禁",
   "noticeBannedWithReason": "你已被服务器封禁：{reason}",
   "@noticeBannedWithReason": {
     "placeholders": {
@@ -474,8 +474,8 @@
       }
     }
   },
-  "noticeFloodBanned": "连接过于频繁，已被服务器临时限流，请几分钟后重试。",
-  "noticeFloodBannedWithDuration": "连接过于频繁，已被服务器临时限流，请于 {duration} 后重试。",
+  "noticeFloodBanned": "连接过于频繁，已被服务器临时限流，请几分钟后重试",
+  "noticeFloodBannedWithDuration": "连接过于频繁，已被服务器临时限流，请于 {duration} 后重试",
   "@noticeFloodBannedWithDuration": {
     "placeholders": {
       "duration": {
@@ -516,27 +516,27 @@
       }
     }
   },
-  "noticeConnectFailed": "无法连接到服务器。",
-  "noticeConnectTimeout": "连接超时。",
-  "noticeConnectDenied": "服务器拒绝了连接。",
-  "noticeInvalidParameterSize": "昵称或参数长度不符合服务器要求，请使用 3–30 个字符。",
-  "noticeReconnectExhausted": "重连次数已用尽。",
-  "noticeIdentityReadFailed": "无法读取身份。",
-  "noticeIdentityUpgradeFailed": "身份提升失败。",
-  "noticeIdentityThreadFailed": "无法启动身份提升。",
-  "noticeHistoryWriteFailed": "无法保存消息历史。",
-  "noticeHistoryCompactFailed": "无法压缩消息历史。",
-  "noticeSettingsLoadFailed": "无法加载设置。",
-  "noticeActorStartFailed": "无法启动连接服务。",
-  "noticeScreenShareAudioEchoWarning": "系统声音可能包含频道语音并产生回声。",
-  "noticeScreenShareWindowAudioUnavailable": "无法采集该窗口声音，当前仅共享画面。",
-  "noticeScreenShareAudioEnded": "共享声音已中断，画面继续共享。",
-  "noticeScreenShareUnsupported": "当前服务器不支持屏幕共享。",
-  "noticeUnknown": "操作失败。",
-  "errorInvalidAddress": "服务器地址无效。",
-  "errorBlockedAddress": "该地址已被阻止。",
-  "errorConnectionFailed": "无法连接到服务器。",
-  "errorInternal": "发生内部错误。",
+  "noticeConnectFailed": "无法连接到服务器",
+  "noticeConnectTimeout": "连接超时",
+  "noticeConnectDenied": "服务器拒绝了连接",
+  "noticeInvalidParameterSize": "昵称或参数长度不符合服务器要求，请使用 3–30 个字符",
+  "noticeReconnectExhausted": "重连次数已用尽",
+  "noticeIdentityReadFailed": "无法读取身份",
+  "noticeIdentityUpgradeFailed": "身份提升失败",
+  "noticeIdentityThreadFailed": "无法启动身份提升",
+  "noticeHistoryWriteFailed": "无法保存消息历史",
+  "noticeHistoryCompactFailed": "无法压缩消息历史",
+  "noticeSettingsLoadFailed": "无法加载设置",
+  "noticeActorStartFailed": "无法启动连接服务",
+  "noticeScreenShareAudioEchoWarning": "系统声音可能包含频道语音并产生回声",
+  "noticeScreenShareWindowAudioUnavailable": "无法采集该窗口声音，当前仅共享画面",
+  "noticeScreenShareAudioEnded": "共享声音已中断，画面继续共享",
+  "noticeScreenShareUnsupported": "当前服务器不支持屏幕共享",
+  "noticeUnknown": "操作失败",
+  "errorInvalidAddress": "服务器地址无效",
+  "errorBlockedAddress": "该地址已被阻止",
+  "errorConnectionFailed": "无法连接到服务器",
+  "errorInternal": "发生内部错误",
   "fileConnectionChanged": "连接已变化，请重新下载",
   "fileCleanupFailed": "临时下载文件未能清理",
   "kickChannel": "踢出频道",
@@ -790,18 +790,18 @@
       }
     }
   },
-  "fileAlreadyExists": "同名文件或目录已存在。",
-  "fileNotFound": "文件或目录不存在。",
-  "filePermissionDenied": "没有执行该文件操作的权限。",
-  "fileQuotaExceeded": "文件传输超出配额限制。",
-  "fileInvalidPath": "文件或目录名称无效。",
-  "fileOperationUnsupported": "当前服务器不支持该操作。",
+  "fileAlreadyExists": "同名文件或目录已存在",
+  "fileNotFound": "文件或目录不存在",
+  "filePermissionDenied": "没有执行该文件操作的权限",
+  "fileQuotaExceeded": "文件传输超出配额限制",
+  "fileInvalidPath": "文件或目录名称无效",
+  "fileOperationUnsupported": "当前服务器不支持该操作",
   "fileTransferCancelled": "已取消传输",
   "fileUpload": "上传文件",
   "fileUploadSuccess": "文件已上传",
-  "fileUploadFailed": "文件上传失败，请重试。",
+  "fileUploadFailed": "文件上传失败，请重试",
   "fileDropHint": "松开上传文件",
-  "fileDropDirectoriesUnsupported": "暂不支持拖拽目录，已跳过 {count} 项。",
+  "fileDropDirectoriesUnsupported": "暂不支持拖拽目录，已跳过 {count} 项",
   "@fileDropDirectoriesUnsupported": {
     "placeholders": {
       "count": {
@@ -809,7 +809,7 @@
       }
     }
   },
-  "fileDropInvalidSkipped": "已跳过 {count} 个无法读取的项目。",
+  "fileDropInvalidSkipped": "已跳过 {count} 个无法读取的项目",
   "@fileDropInvalidSkipped": {
     "placeholders": {
       "count": {
@@ -832,7 +832,7 @@
   "fileNewFolderTitle": "新建目录",
   "fileNewFolderHint": "目录名称",
   "fileNewFolderConfirm": "创建",
-  "fileNewFolderUnsupported": "当前服务器不支持新建目录。",
+  "fileNewFolderUnsupported": "当前服务器不支持新建目录",
   "fileRename": "重命名",
   "fileRenameTitle": "重命名",
   "fileRenameHint": "新名称",
@@ -859,7 +859,7 @@
     }
   },
   "fileDeleteConfirm": "删除",
-  "fileBatchPartialFailure": "已完成 {succeeded} 项，失败 {failed} 项。",
+  "fileBatchPartialFailure": "已完成 {succeeded} 项，失败 {failed} 项",
   "@fileBatchPartialFailure": {
     "placeholders": {
       "succeeded": {
@@ -870,7 +870,7 @@
       }
     }
   },
-  "fileBatchCancelled": "已取消，已完成 {succeeded} 项。",
+  "fileBatchCancelled": "已取消，已完成 {succeeded} 项",
   "@fileBatchCancelled": {
     "placeholders": {
       "succeeded": {
@@ -881,7 +881,7 @@
   "fileMoreActions": "更多操作",
   "imageUploadModeTsServer": "服务器文件",
   "imageUploadModeHttpPut": "自定义图床",
-  "chatImageTsChannelOnly": "仅当前频道支持服务器文件发图，请切换为自定义图床。",
+  "chatImageTsChannelOnly": "仅当前频道支持服务器文件发图，请切换为自定义图床",
   "chatImageChannelLocked": "需先在频道文件中解锁以查看图片",
   "chatImageChannelUnavailable": "图片仅可在原频道查看",
   "chatExternalImageTapToLoad": "点击加载外部图片",
@@ -901,7 +901,7 @@
   "streamQualityCodec": "编码",
   "mediaSaveImage": "保存图片",
   "mediaSaveSuccess": "图片已保存",
-  "mediaSaveFailed": "图片保存失败，请重试。",
+  "mediaSaveFailed": "图片保存失败，请重试",
   "mediaZoomIn": "放大",
   "mediaZoomOut": "缩小",
   "chatImageStackExpand": "展开 {count}",
@@ -947,7 +947,7 @@
   "settingsSoundCueReset": "恢复默认",
   "settingsSoundCueDefault": "默认",
   "settingsSoundCueCustom": "自定义",
-  "soundCueTooLarge": "音频文件超过 {maxSize} 上限。",
+  "soundCueTooLarge": "音频文件超过 {maxSize} 上限",
   "@soundCueTooLarge": {
     "placeholders": {
       "maxSize": {
@@ -955,7 +955,7 @@
       }
     }
   },
-  "soundCueTooLong": "音频时长不能超过 {maxSecs} 秒。",
+  "soundCueTooLong": "音频时长不能超过 {maxSecs} 秒",
   "@soundCueTooLong": {
     "placeholders": {
       "maxSecs": {
@@ -963,16 +963,16 @@
       }
     }
   },
-  "soundCueUnsupportedFormat": "不支持的音频格式或文件无法读取。",
+  "soundCueUnsupportedFormat": "不支持的音频格式或文件无法读取",
   "imageUploadModeCloud": "云图床",
   "cloudImageCdkLabel": "兑换码",
   "cloudImageCdkHint": "FLS-XXXX-XXXX-XXXX-XXXX",
   "cloudImageCdkRequired": "云图床未填写兑换码，点击前往设置",
   "cloudImageCdkMissingGuide": "尚未填写兑换码，填写后即可使用云图床",
   "cloudImageGetCode": "获取兑换码",
-  "cloudImageErrorInvalid": "兑换码无效。",
-  "cloudImageErrorExpired": "兑换码已过期。",
-  "cloudImageErrorBlocked": "兑换码已停用。",
+  "cloudImageErrorInvalid": "兑换码无效",
+  "cloudImageErrorExpired": "兑换码已过期",
+  "cloudImageErrorBlocked": "兑换码已停用",
   "cloudImageErrorQuotaExceeded": "云图床本月额度已用完，点击查看",
   "cloudImageErrorQuotaExceededWithReset": "云图床本月额度已用完（{date} 重置），点击查看",
   "@cloudImageErrorQuotaExceededWithReset": {
@@ -983,7 +983,7 @@
     }
   },
   "cloudImageErrorDailyIpLimit": "该兑换码今日共享设备已达上限，明日重置，点击查看",
-  "cloudImageErrorContentBlocked": "该图片未通过安全检查，无法上传。",
+  "cloudImageErrorContentBlocked": "该图片未通过安全检查，无法上传",
   "cloudImageQuotaLowWarning": "云图床本月剩余额度不足 15%（剩余 {remaining}），点击查看",
   "@cloudImageQuotaLowWarning": {
     "placeholders": {
