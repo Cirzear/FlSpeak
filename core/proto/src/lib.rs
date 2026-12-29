@@ -359,6 +359,13 @@ async fn query_srv_with_fallback(
                 );
             }
         }
+    } else {
+        tracing::warn!(
+            target: "proto",
+            query = %name,
+            fallback = ?ANDROID_FALLBACK_DNS,
+            "Android system DNS list is empty; using fallback public upstreams for SRV lookup"
+        );
     }
 
     match query_srv_with_abort(fallback, name, signal).await {
@@ -399,6 +406,13 @@ async fn query_ip_with_fallback(
                 );
             }
         }
+    } else {
+        tracing::warn!(
+            target: "proto",
+            host = %host,
+            fallback = ?ANDROID_FALLBACK_DNS,
+            "Android system DNS list is empty; using fallback public upstreams for A/AAAA lookup"
+        );
     }
 
     match query_ip_with_abort(fallback, host, prefer_ipv6, signal).await {

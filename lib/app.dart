@@ -18,6 +18,7 @@ import 'core/hotkeys.dart';
 import 'core/identity/identity.dart';
 import 'core/logging/logger.dart';
 import 'core/notices.dart';
+import 'core/platform/android_dns_sync.dart';
 import 'core/platform/desktop_tray.dart';
 import 'core/platform/desktop_window.dart';
 import 'core/platform/global_hotkey.dart';
@@ -100,6 +101,9 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
         final imageCache = PaintingBinding.instance.imageCache;
         imageCache.clear();
         imageCache.clearLiveImages();
+      } else if (previous == AppPowerMode.deepSleep &&
+          next != AppPowerMode.deepSleep) {
+        unawaited(AndroidDnsSync.refresh());
       }
     });
     _hotkeysEnabled = isDesktopHotkeyPlatform();
@@ -318,11 +322,14 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
       );
       return;
     }
-    if (!_hotkeysEnabled) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(AndroidDnsSync.refresh());
+      if (_hotkeysEnabled) {
+        _retryRegistrationIfNeeded();
+      }
       return;
     }
-    if (state == AppLifecycleState.resumed) {
-      _retryRegistrationIfNeeded();
+    if (!_hotkeysEnabled) {
       return;
     }
     if (state == AppLifecycleState.inactive ||
