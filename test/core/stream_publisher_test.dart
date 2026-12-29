@@ -218,11 +218,13 @@ class _FakeMediaStreamTrack extends Fake implements MediaStreamTrack {
     required this.trackId,
     required this.trackKind,
     this.callLog,
+    this.settings,
   });
 
   final String trackId;
   final String trackKind;
   final List<String>? callLog;
+  final Map<String, dynamic>? settings;
   bool isEnabled = true;
   bool isStopped = false;
   Map<String, dynamic>? appliedConstraints;
@@ -251,7 +253,8 @@ class _FakeMediaStreamTrack extends Fake implements MediaStreamTrack {
 
   @override
   Map<String, dynamic> getSettings() =>
-      trackKind == 'video' ? const {'width': 1920, 'height': 1080} : const {};
+      settings ??
+      (trackKind == 'video' ? const {'width': 1920, 'height': 1080} : const {});
 
   @override
   Future<void> stop() async {
@@ -311,6 +314,9 @@ class _FakeMediaStream extends Fake implements MediaStream {
 }
 
 class _FakeVideoRenderer extends RTCVideoRenderer {
+  _FakeVideoRenderer({this.asyncFrameDimensions = false});
+
+  final bool asyncFrameDimensions;
   bool initialized = false;
   bool isDisposed = false;
   MediaStream? attachedStream;
@@ -327,9 +333,13 @@ class _FakeVideoRenderer extends RTCVideoRenderer {
   @override
   set srcObject(MediaStream? stream) {
     attachedStream = stream;
-    value = stream == null
-        ? RTCVideoValue.empty
-        : value.copyWith(width: 1920, height: 1080, renderVideo: true);
+    if (stream == null) {
+      value = RTCVideoValue.empty;
+    } else if (asyncFrameDimensions) {
+      value = value.copyWith(renderVideo: true);
+    } else {
+      value = value.copyWith(width: 1920, height: 1080, renderVideo: true);
+    }
   }
 
   @override
@@ -581,6 +591,7 @@ class _FakePublisherWebRtcBindings extends WebRtcBindings {
     this.capabilities = ScreenAudioCapabilities.unsupported,
     this.hostScreenAudioTrack,
     this.hostScreenAudioGate,
+    this.asyncRendererFrameDimensions = false,
   }) : sources =
            sources ??
            [
@@ -618,6 +629,7 @@ class _FakePublisherWebRtcBindings extends WebRtcBindings {
   ScreenAudioCapabilities capabilities;
   MediaStreamTrack? hostScreenAudioTrack;
   Completer<MediaStreamTrack?>? hostScreenAudioGate;
+  final bool asyncRendererFrameDimensions;
   Exception? capturePermissionError;
   Exception? displayMediaError;
   bool throwOnModifiedSetLocalDescription = false;
@@ -720,7 +732,9 @@ class _FakePublisherWebRtcBindings extends WebRtcBindings {
 
   @override
   RTCVideoRenderer createVideoRenderer() {
-    final renderer = _FakeVideoRenderer();
+    final renderer = _FakeVideoRenderer(
+      asyncFrameDimensions: asyncRendererFrameDimensions,
+    );
     createdRenderers.add(renderer);
     return renderer;
   }
@@ -3753,5 +3767,200 @@ void main() {
         );
       },
     );
+
+    test('probes Retina source dimensions when getSettings is empty, detaches preview once measured, and scales viewers', () async {
+      expect(
+        computeScaleResolutionDownBy(
+          sourceWidth: 1936,
+          sourceHeight: 1088,
+          resolution: ScreenShareResolutionPreset.p1080,
+        ),
+        closeTo(1936 / 1920, 0.0001),
+      );
+
+      final events = StreamController<CoreEvent>.broadcast();
+      final core = _FakeCoreSession(events);
+      final displayStream = _FakeMediaStream(
+        'retina-display-stream',
+        videoTracks: [
+          _FakeMediaStreamTrack(
+            trackId: 'video-retina',
+            trackKind: 'video',
+            settings: const {},
+          ),
+        ],
+      );
+      final bindings = _FakePublisherWebRtcBindings(
+        displayStream: displayStream,
+        asyncRendererFrameDimensions: true,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          webRtcBindingsProvider.overrideWithValue(bindings),
+          deepSleepDelayProvider.overrideWithValue(Duration.zero),
+        ],
+      );
+      addTearDown(() async {
+        await events.close();
+        container.dispose();
+      });
+
+      container.read(sessionViewProvider);
+      events.add(
+        const CoreEvent.state(
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
+        ),
+      );
+      await _pumpEventQueue();
+
+      final publisher = container.read(streamPublisherProvider.notifier);
+      expect(
+        await publisher.startScreenShare(
+          sourceId: 'screen:0',
+          sourceName: 'Retina Display',
+          resolution: ScreenShareResolutionPreset.p720,
+          frameRate: ScreenShareFrameRatePreset.fps30,
+        ),
+        isTrue,
+      );
+      events.add(
+        const CoreEvent.screenSharePublished(streamId: 'pub-retina-probe'),
+      );
+      await _pumpEventQueue();
+
+      final renderer = bindings.createdRenderers.single;
+      expect(
+        container.read(streamPublisherProvider).isPreviewExpanded,
+        isFalse,
+      );
+      // Temporarily attached while probing unknown capture dimensions.
+      expect(renderer.srcObject, same(displayStream));
+
+      // Entering deep sleep before the first frame still detaches the preview texture.
+      container
+          .read(appPowerModeProvider.notifier)
+          .updateWindowState(minimized: true);
+      expect(renderer.srcObject, isNull);
+      container
+          .read(appPowerModeProvider.notifier)
+          .updateWindowState(minimized: false);
+      expect(renderer.srcObject, same(displayStream));
+
+      // A viewer joining before the first frame starts at 1.0 until the probe lands.
+      events.add(
+        const CoreEvent.streamViewerJoinRequested(
+          streamId: 'pub-retina-probe',
+          viewerClid: 211,
+        ),
+      );
+      await _pumpEventQueue();
+      final earlySender = bindings.createdPeers.single.sendersList.single;
+      expect(
+        earlySender.updatedParameters?.encodings?.single.scaleResolutionDownBy,
+        1.0,
+      );
+
+      // First captured Retina frame reports 2940x1912: immediately detaches collapsed
+      // preview texture and updates the active viewer's sender scaling.
+      renderer.value = renderer.value.copyWith(width: 2940, height: 1912);
+      renderer.onResize?.call();
+      await _pumpEventQueue();
+
+      expect(renderer.srcObject, isNull);
+      expect(
+        earlySender.updatedParameters?.encodings?.single.scaleResolutionDownBy,
+        closeTo(1912 / 720, 0.0001),
+      );
+
+      // Subsequent viewers immediately receive the cached Retina scale factor
+      // without re-attaching the collapsed preview renderer.
+      events.add(
+        const CoreEvent.streamViewerJoinRequested(
+          streamId: 'pub-retina-probe',
+          viewerClid: 212,
+        ),
+      );
+      await _pumpEventQueue();
+      expect(renderer.srcObject, isNull);
+      final laterSender = bindings.createdPeers.last.sendersList.single;
+      expect(
+        laterSender.updatedParameters?.encodings?.single.scaleResolutionDownBy,
+        closeTo(1912 / 720, 0.0001),
+      );
+    });
+
+    test('preserves probed source dimensions over stale track getSettings after collapsing preview', () async {
+      final events = StreamController<CoreEvent>.broadcast();
+      final core = _FakeCoreSession(events);
+      final bindings = _FakePublisherWebRtcBindings(
+        asyncRendererFrameDimensions: true,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          webRtcBindingsProvider.overrideWithValue(bindings),
+        ],
+      );
+      addTearDown(() async {
+        await events.close();
+        container.dispose();
+      });
+
+      container.read(sessionViewProvider);
+      events.add(
+        const CoreEvent.state(
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
+        ),
+      );
+      await _pumpEventQueue();
+
+      final publisher = container.read(streamPublisherProvider.notifier);
+      expect(
+        await publisher.startScreenShare(
+          sourceId: 'window:42',
+          sourceName: 'Code Editor',
+          resolution: ScreenShareResolutionPreset.p1080,
+        ),
+        isTrue,
+      );
+      events.add(
+        const CoreEvent.screenSharePublished(streamId: 'pub-resize-preserve'),
+      );
+      await _pumpEventQueue();
+
+      // Expand preview, receive real Retina resize, then collapse preview.
+      publisher.togglePreviewExpanded();
+      final renderer = bindings.createdRenderers.single;
+      renderer.value = renderer.value.copyWith(width: 2940, height: 1912);
+      renderer.onResize?.call();
+      await _pumpEventQueue();
+      publisher.togglePreviewExpanded();
+      expect(renderer.srcObject, isNull);
+
+      // New viewer after collapsing must use 2940x1912 instead of stale 1920x1080 track settings.
+      events.add(
+        const CoreEvent.streamViewerJoinRequested(
+          streamId: 'pub-resize-preserve',
+          viewerClid: 301,
+        ),
+      );
+      await _pumpEventQueue();
+      final sender = bindings.createdPeers.single.sendersList.single;
+      expect(
+        sender.updatedParameters?.encodings?.single.scaleResolutionDownBy,
+        closeTo(1912 / 1080, 0.0001),
+      );
+    });
   });
 }
