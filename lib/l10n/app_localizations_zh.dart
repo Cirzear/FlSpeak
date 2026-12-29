@@ -2113,6 +2113,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageCopyPath => '复制路径';
 
   @override
+  String get settingsStorageLogs => '日志';
+
+  @override
+  String get settingsExportLogs => '导出日志';
+
+  @override
+  String get settingsLogsExported => '已导出日志';
+
+  @override
+  String get settingsExportLogsEmpty => '暂无可导出的日志';
+
+  @override
+  String get settingsExportLogsFailed => '导出日志失败';
+
+  @override
   String get settingsStorageCleanup => '清理';
 
   @override

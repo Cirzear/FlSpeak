@@ -4043,6 +4043,36 @@ abstract class AppLocalizations {
   /// **'Copy path'**
   String get settingsStorageCopyPath;
 
+  /// No description provided for @settingsStorageLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get settingsStorageLogs;
+
+  /// No description provided for @settingsExportLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Export logs'**
+  String get settingsExportLogs;
+
+  /// No description provided for @settingsLogsExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs exported'**
+  String get settingsLogsExported;
+
+  /// No description provided for @settingsExportLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No logs to export'**
+  String get settingsExportLogsEmpty;
+
+  /// No description provided for @settingsExportLogsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to export logs'**
+  String get settingsExportLogsFailed;
+
   /// No description provided for @settingsStorageCleanup.
   ///
   /// In en, this message translates to:

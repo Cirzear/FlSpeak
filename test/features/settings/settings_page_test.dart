@@ -26,9 +26,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flspeak/core/audio_selection.dart';
 import 'package:flspeak/core/hotkey_runtime.dart';
 import 'package:flspeak/core/hotkeys.dart';
+import 'package:flspeak/core/logging/log_export.dart';
 import 'package:flspeak/core/logging/logger.dart';
 import 'package:flspeak/core/models.dart';
 import 'package:flspeak/core/notices.dart';
+import 'package:flspeak/core/platform/file_export.dart';
 import 'package:flspeak/core/preferences.dart';
 import 'package:flspeak/core/providers.dart';
 import 'package:flspeak/core/update_check.dart';
@@ -2118,11 +2120,19 @@ void main() {
 
         final core = _Core();
         final session = _Session();
+        LogExporter exportBehavior = (_, _) async => LogExportStatus.exported;
+        final exportCalls = <(String, bool)>[];
+        Future<bool> fakeFileExport(String path, String name) async => true;
         final container = ProviderContainer(
           overrides: [
             coreSessionProvider.overrideWithValue(core),
             storePathProvider.overrideWithValue(storePath),
             cacheDirProvider.overrideWithValue(cacheDir),
+            fileExportProvider.overrideWithValue(fakeFileExport),
+            logExportProvider.overrideWithValue((dir, exporter) {
+              exportCalls.add((dir.path, identical(exporter, fakeFileExport)));
+              return exportBehavior(dir, exporter);
+            }),
             sessionViewProvider.overrideWith(() => session),
             preferencesStoreProvider.overrideWithValue(
               PreferencesStore.inMemory(
@@ -2172,9 +2182,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Two ListHeader sections and zero Tooltip widgets.
+        // Three ListHeader sections and zero Tooltip widgets.
         expect(
           find.widgetWithText(ListHeader, _zh.settingsStorageDirectories),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(ListHeader, _zh.settingsStorageLogs),
           findsOneWidget,
         );
         expect(
@@ -2224,6 +2238,56 @@ void main() {
         expect(
           container.read(noticeCenterProvider).first.message,
           equals(_zh.commonCopied),
+        );
+
+        // Export logs delegates to logExportProvider + fileExportProvider across outcomes.
+        final exportLogsTile = find.byKey(
+          const ValueKey('settings-storage-export-logs'),
+        );
+        expect(exportLogsTile, findsOneWidget);
+        await tester.tap(exportLogsTile);
+        await tester.pumpAndSettle();
+        expect(exportCalls, equals([(logDir, true)]));
+        expect(
+          container.read(noticeCenterProvider).first.message,
+          equals(_zh.settingsLogsExported),
+        );
+        expect(
+          container.read(noticeCenterProvider).first.tone,
+          equals(NoticeTone.info),
+        );
+
+        exportBehavior = (_, _) async => LogExportStatus.empty;
+        await tester.tap(exportLogsTile);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(noticeCenterProvider).first.message,
+          equals(_zh.settingsExportLogsEmpty),
+        );
+        expect(
+          container.read(noticeCenterProvider).first.tone,
+          equals(NoticeTone.info),
+        );
+
+        final noticesBeforeCancel = container.read(noticeCenterProvider).length;
+        exportBehavior = (_, _) async => LogExportStatus.cancelled;
+        await tester.tap(exportLogsTile);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(noticeCenterProvider).length,
+          equals(noticesBeforeCancel),
+        );
+
+        exportBehavior = (_, _) async => throw StateError('export failed');
+        await tester.tap(exportLogsTile);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(noticeCenterProvider).first.message,
+          equals(_zh.settingsExportLogsFailed),
+        );
+        expect(
+          container.read(noticeCenterProvider).first.tone,
+          equals(NoticeTone.error),
         );
 
         // Clear cache executes immediately without confirmation modal.

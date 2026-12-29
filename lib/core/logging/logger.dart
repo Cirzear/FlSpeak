@@ -134,6 +134,11 @@ void setFrontendLogLevel(LogLevel level) {
   _fileObserver?.minimumLevel = level;
 }
 
+/// 刷新前端文件日志观察器的待写队列。
+Future<void> flushFrontendLogs() async {
+  await _fileObserver?.flush();
+}
+
 /// 同步前后端日志等级；测试可通过 [setRust] 注入替代的后端回调。
 Future<void> syncLogLevel(
   LogLevel level, {

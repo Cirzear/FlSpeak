@@ -1106,6 +1106,11 @@
   "settingsStorageCacheDir": "Cache directory",
   "settingsStorageLogDir": "Log directory",
   "settingsStorageCopyPath": "Copy path",
+  "settingsStorageLogs": "Logs",
+  "settingsExportLogs": "Export logs",
+  "settingsLogsExported": "Logs exported",
+  "settingsExportLogsEmpty": "No logs to export",
+  "settingsExportLogsFailed": "Failed to export logs",
   "settingsStorageCleanup": "Cleanup",
   "settingsClearCache": "Clear cache",
   "settingsCacheCleared": "Cache cleared"

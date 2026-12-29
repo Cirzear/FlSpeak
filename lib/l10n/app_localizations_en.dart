@@ -2188,6 +2188,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsStorageCopyPath => 'Copy path';
 
   @override
+  String get settingsStorageLogs => 'Logs';
+
+  @override
+  String get settingsExportLogs => 'Export logs';
+
+  @override
+  String get settingsLogsExported => 'Logs exported';
+
+  @override
+  String get settingsExportLogsEmpty => 'No logs to export';
+
+  @override
+  String get settingsExportLogsFailed => 'Failed to export logs';
+
+  @override
   String get settingsStorageCleanup => 'Cleanup';
 
   @override

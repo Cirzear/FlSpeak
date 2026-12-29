@@ -1099,6 +1099,11 @@
   "settingsStorageCacheDir": "缓存目录",
   "settingsStorageLogDir": "日志目录",
   "settingsStorageCopyPath": "复制路径",
+  "settingsStorageLogs": "日志",
+  "settingsExportLogs": "导出日志",
+  "settingsLogsExported": "已导出日志",
+  "settingsExportLogsEmpty": "暂无可导出的日志",
+  "settingsExportLogsFailed": "导出日志失败",
   "settingsStorageCleanup": "清理",
   "settingsClearCache": "清理缓存",
   "settingsCacheCleared": "已清理缓存"

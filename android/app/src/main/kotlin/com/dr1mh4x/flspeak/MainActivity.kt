@@ -16,12 +16,14 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import android.webkit.MimeTypeMap
 import com.cloudwebrtc.webrtc.audio.AudioSwitchManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -316,9 +318,14 @@ class MainActivity : FlutterActivity() {
                 Thread {
                     try {
                         val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                            val mimeType =
+                                ext.takeIf { it.isNotEmpty() }
+                                    ?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+                                    ?: "application/octet-stream"
                             val values = ContentValues().apply {
                                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                                put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                                 put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/FlSpeak")
                                 put(MediaStore.MediaColumns.IS_PENDING, 1)
                             }
