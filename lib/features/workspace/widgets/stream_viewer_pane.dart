@@ -265,7 +265,7 @@ class _StreamBanner extends StatelessWidget {
   const _StreamBanner({
     this.containerKey,
     required this.title,
-    this.subtitle,
+    this.leadingSemanticLabel,
     this.badge,
     required this.actions,
     this.content,
@@ -274,7 +274,7 @@ class _StreamBanner extends StatelessWidget {
 
   final Key? containerKey;
   final String title;
-  final String? subtitle;
+  final String? leadingSemanticLabel;
   final Widget? badge;
   final List<Widget> actions;
   final Widget? content;
@@ -301,31 +301,17 @@ class _StreamBanner extends StatelessWidget {
                     Icons.screen_share_rounded,
                     size: IconSizes.medium,
                     color: scheme.primary,
+                    semanticLabel: leadingSemanticLabel,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.texts.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (subtitle case final sub?)
-                          Text(
-                            sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.texts.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (badge != null) ...[const SizedBox(width: 8), badge!],
@@ -413,9 +399,9 @@ class _StreamPublisherBanner extends ConsumerWidget {
     return _StreamBanner(
       containerKey: const ValueKey('stream-publisher-banner'),
       title: sourceLabel,
-      subtitle: sourceLabel == l10n.streamSharing
+      leadingSemanticLabel: sourceLabel == l10n.streamSharing
           ? null
-          : l10n.streamPublishing,
+          : l10n.streamSharing,
       badge: _PublisherViewerCountTrigger(
         viewerCount: publisher.viewerCount,
         explicitView: explicitView,
@@ -539,8 +525,6 @@ class _RemoteStreamBannerState extends ConsumerState<_RemoteStreamBanner> {
         widget.stageHeight ??
         math.min(216.0, math.max(100.0, (viewportHeight - 290.0) * 0.45));
 
-    final statusLabel = isWatching ? l10n.streamWatching : l10n.streamSharing;
-
     final actions = isWatching
         ? <Widget>[
             if (stream.hasAudio)
@@ -595,7 +579,7 @@ class _RemoteStreamBannerState extends ConsumerState<_RemoteStreamBanner> {
                   icon: Icon(
                     Icons.visibility_rounded,
                     size: IconSizes.medium,
-                    semanticLabel: l10n.streamWatch,
+                    semanticLabel: l10n.streamWatchMember(publisherName),
                   ),
                 ),
               ),
@@ -607,7 +591,6 @@ class _RemoteStreamBannerState extends ConsumerState<_RemoteStreamBanner> {
           ? const ValueKey('stream-viewer-stage')
           : ValueKey('stream-banner-${stream.id}'),
       title: publisherName,
-      subtitle: statusLabel,
       actions: actions,
       contentHeight: isWatching && !viewer.isFullScreen ? stageHeight : null,
       content: isWatching && !viewer.isFullScreen

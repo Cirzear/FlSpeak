@@ -599,6 +599,14 @@
   "aboutCopySuccess": "Link copied to clipboard",
   "streamSharing": "Sharing screen",
   "streamWatch": "Watch",
+  "streamWatchMember": "Watch {name}'s screen share",
+  "@streamWatchMember": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "streamWatchScreen": "Watch screen share",
   "streamWatching": "Watching",
   "streamStopWatching": "Close stream",

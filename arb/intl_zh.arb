@@ -599,6 +599,14 @@
   "aboutCopySuccess": "链接已复制到剪贴板",
   "streamSharing": "正在共享屏幕",
   "streamWatch": "观看",
+  "streamWatchMember": "观看 {name} 的屏幕共享",
+  "@streamWatchMember": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "streamWatchScreen": "观看屏幕共享",
   "streamWatching": "正在观看",
   "streamStopWatching": "关闭观看",

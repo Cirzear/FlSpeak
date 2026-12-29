@@ -2177,6 +2177,12 @@ abstract class AppLocalizations {
   /// **'Watch'**
   String get streamWatch;
 
+  /// No description provided for @streamWatchMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch {name}\'s screen share'**
+  String streamWatchMember(String name);
+
   /// No description provided for @streamWatchScreen.
   ///
   /// In en, this message translates to:

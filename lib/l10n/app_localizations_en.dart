@@ -1164,6 +1164,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streamWatch => 'Watch';
 
   @override
+  String streamWatchMember(String name) {
+    return 'Watch $name\'s screen share';
+  }
+
+  @override
   String get streamWatchScreen => 'Watch screen share';
 
   @override

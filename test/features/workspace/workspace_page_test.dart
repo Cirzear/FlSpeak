@@ -30,6 +30,7 @@ import 'package:flspeak/features/workspace/widgets/channel_pane.dart';
 import 'package:flspeak/features/workspace/widgets/chat_pane.dart';
 import 'package:flspeak/features/workspace/widgets/chat_scope_picker.dart';
 import 'package:flspeak/features/workspace/widgets/member_avatar.dart';
+import 'package:flspeak/features/workspace/widgets/screen_share_picker_dialog.dart';
 import 'package:flspeak/features/workspace/workspace_page.dart';
 import 'package:flspeak/features/workspace/workspace_shell.dart';
 import 'package:flspeak/features/workspace/workspace_state.dart';
@@ -2350,72 +2351,55 @@ void main() {
   );
 
   testWidgets(
-    'desktop and compact layouts gate screen share toggles on server capability',
+    'desktop and compact screen share toggles stay visible and post unsupported notice when server lacks STREAM_P2P',
     (tester) async {
-      // Desktop voice status card hides toggle when screenShareSupported is false.
+      // Desktop voice status card keeps toggle visible and routes tap to NoticeCenter.
+      final desktopCore = _Core();
+      final desktopBindings = _FakeWidgetWebRtcBindings();
       final desktopContainer = await _mountChannelPanel(
         tester,
-        core: _Core(),
-        bindings: _FakeWidgetWebRtcBindings(),
+        core: desktopCore,
+        bindings: desktopBindings,
         screenShareSupported: false,
       );
-      expect(
-        find.byKey(const ValueKey('voice-screen-share-toggle')),
-        findsNothing,
+      final desktopToggle = find.byKey(
+        const ValueKey('voice-screen-share-toggle'),
       );
+      expect(desktopToggle, findsOneWidget);
 
-      // Enabling capability shows the desktop toggle.
-      final desktopSession =
-          desktopContainer.read(sessionViewProvider.notifier) as _Session;
-      desktopSession.publishView(
-        desktopContainer
-            .read(sessionViewProvider)
-            .copyWith(
-              state: const CoreSessionState.connected(
-                clientId: 1,
-                channelId: 5,
-                screenShareSupported: true,
-              ),
-            ),
-      );
+      await tester.tap(desktopToggle);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('voice-screen-share-toggle')),
-        findsOneWidget,
-      );
 
-      // Compact layout hides toggle when screenShareSupported is false.
+      expect(find.byType(ScreenSharePickerSheet), findsNothing);
+      expect(desktopBindings.desktopSourceRequests, 0);
+      expect(desktopBindings.lastDisplayMediaConstraints, isNull);
+      expect(desktopCore.startedShares, isEmpty);
+      final desktopNotices = desktopContainer.read(noticeCenterProvider);
+      expect(desktopNotices, hasLength(1));
+      expect(desktopNotices.single.code, NoticeCode.screenShareUnsupported);
+      expect(desktopNotices.single.tone, NoticeTone.info);
+
+      // Compact layout keeps toggle visible and routes tap to NoticeCenter.
       final compactContainer = await _mount(
         tester,
         size: const Size(390, 844),
         screenShareSupported: false,
       );
-      expect(
-        find.byKey(const ValueKey('compact-screen-share-toggle')),
-        findsNothing,
+      final compactToggle = find.byKey(
+        const ValueKey('compact-screen-share-toggle'),
       );
+      expect(compactToggle, findsOneWidget);
 
-      // Enabling capability shows the compact toggle.
-      final compactSession =
-          compactContainer.read(sessionViewProvider.notifier) as _Session;
-      compactSession.publishView(
-        compactContainer
-            .read(sessionViewProvider)
-            .copyWith(
-              state: const CoreSessionState.connected(
-                clientId: 1,
-                channelId: 5,
-                screenShareSupported: true,
-              ),
-            ),
-      );
+      await tester.tap(compactToggle);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('compact-screen-share-toggle')),
-        findsOneWidget,
-      );
 
-      // Active publisher keeps both desktop and compact toggles visible to allow stopping even when unsupported.
+      expect(find.byType(ScreenSharePickerSheet), findsNothing);
+      final compactNotices = compactContainer.read(noticeCenterProvider);
+      expect(compactNotices, hasLength(1));
+      expect(compactNotices.single.code, NoticeCode.screenShareUnsupported);
+      expect(compactNotices.single.tone, NoticeTone.info);
+
+      // Active publisher keeps both desktop and compact toggles visible to allow stopping.
       await _mountChannelPanel(
         tester,
         core: _Core(),
@@ -2423,10 +2407,7 @@ void main() {
         screenShareSupported: false,
         initiallySharing: true,
       );
-      expect(
-        find.byKey(const ValueKey('voice-screen-share-toggle')),
-        findsOneWidget,
-      );
+      expect(desktopToggle, findsOneWidget);
 
       await _mount(
         tester,
@@ -2434,10 +2415,7 @@ void main() {
         screenShareSupported: false,
         initiallySharing: true,
       );
-      expect(
-        find.byKey(const ValueKey('compact-screen-share-toggle')),
-        findsOneWidget,
-      );
+      expect(compactToggle, findsOneWidget);
     },
   );
 

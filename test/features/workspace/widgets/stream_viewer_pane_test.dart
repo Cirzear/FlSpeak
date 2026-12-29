@@ -872,4 +872,101 @@ void main() {
       expect(find.text('2.5 Mbps'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'stream banners omit redundant sharing subtitle, align title with leading icon, and expose member watch semantics',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final zh = lookupAppLocalizations(const Locale('zh'));
+        final bindings = _FakeBindings();
+        final container = await _mountViewerPane(
+          tester,
+          bindings: bindings,
+          locale: const Locale('zh'),
+        );
+
+        final session =
+            container.read(sessionViewProvider.notifier) as _ViewerSession;
+        session.publishStreams(const [
+          StreamView(
+            id: 'stream-alice',
+            clientId: 2,
+            name: 'Alice Desktop',
+            hasAudio: false,
+          ),
+        ]);
+        await tester.pump();
+
+        final remoteBanner = find.byKey(
+          const ValueKey('stream-banner-stream-alice'),
+        );
+        expect(remoteBanner, findsOneWidget);
+        expect(find.text(zh.streamSharing), findsNothing);
+        expect(find.text(zh.streamWatching), findsNothing);
+
+        final iconFinder = find.descendant(
+          of: remoteBanner,
+          matching: find.byIcon(Icons.screen_share_rounded),
+        );
+        final titleFinder = find.descendant(
+          of: remoteBanner,
+          matching: find.text('Alice'),
+        );
+        expect(iconFinder, findsOneWidget);
+        expect(titleFinder, findsOneWidget);
+        expect(
+          (tester.getCenter(titleFinder).dy - tester.getCenter(iconFinder).dy)
+              .abs(),
+          lessThanOrEqualTo(1.0),
+        );
+
+        final watchButton = find.byKey(
+          const ValueKey('stream-watch-stream-alice'),
+        );
+        expect(
+          find.bySemanticsLabel(zh.streamWatchMember('Alice')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(watchButton).label,
+          zh.streamWatchMember('Alice'),
+        );
+
+        // Publisher banner also omits redundant subtitle and aligns source name with leading icon.
+        final started = await container
+            .read(sessionViewProvider.notifier)
+            .startScreenShare(
+              sourceId: 'screen:1',
+              sourceName: 'Display 1',
+              audio: false,
+            );
+        expect(started, isTrue);
+        container
+            .read(streamPublisherProvider.notifier)
+            .handlePublished(streamId: 'pub-1');
+        await tester.pump();
+
+        final publisherBanner = find.byKey(
+          const ValueKey('stream-publisher-banner'),
+        );
+        expect(publisherBanner, findsOneWidget);
+        expect(find.text(zh.streamPublishing), findsNothing);
+        final pubIcon = find.descendant(
+          of: publisherBanner,
+          matching: find.byIcon(Icons.screen_share_rounded),
+        );
+        final pubTitle = find.descendant(
+          of: publisherBanner,
+          matching: find.text('Display 1'),
+        );
+        expect(
+          (tester.getCenter(pubTitle).dy - tester.getCenter(pubIcon).dy).abs(),
+          lessThanOrEqualTo(1.0),
+        );
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }

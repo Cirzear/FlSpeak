@@ -1130,6 +1130,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get streamWatch => '观看';
 
   @override
+  String streamWatchMember(String name) {
+    return '观看 $name 的屏幕共享';
+  }
+
+  @override
   String get streamWatchScreen => '观看屏幕共享';
 
   @override

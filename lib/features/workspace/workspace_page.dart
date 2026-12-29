@@ -370,7 +370,6 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       :connectionEpoch,
       :identityUpgradeTarget,
       :selfChannelId,
-      :screenShareSupported,
       :channel,
     ) = ref.watch(
       sessionViewProvider.select(
@@ -383,7 +382,6 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           connectionEpoch: view.connectionEpoch,
           identityUpgradeTarget: view.identityUpgradeTarget,
           selfChannelId: view.selfChannelId,
-          screenShareSupported: view.screenShareSupported,
           channel: channelId == null ? null : view.channelById(channelId),
         ),
       ),
@@ -392,9 +390,6 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     if (compact) {
       final fullScreen = ref.watch(
         streamViewerProvider.select((state) => state.isFullScreen),
-      );
-      final sharingScreen = ref.watch(
-        streamPublisherProvider.select((state) => state.isActive),
       );
       final menuItems = channel == null
           ? const <PopupMenuItem>[]
@@ -425,9 +420,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               ),
             ];
       final trailingGroup = <Widget>[
-        if (connected &&
-            selfChannelId != null &&
-            (screenShareSupported || sharingScreen))
+        if (connected && selfChannelId != null)
           const _CompactScreenShareButton(),
         if (menuItems.isNotEmpty) _CompactMoreMenuButton(items: menuItems),
       ];
