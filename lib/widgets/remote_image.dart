@@ -308,17 +308,20 @@ _SharedImageTransfer _sharedChannelTransfer(ChannelFileImageProvider key) {
   return transfer;
 }
 
-/// 基于 URL 值键的远端图片 Provider：经 Rust 受控抓取流输出进度，并与同 URL 并发视图共享单飞请求。
+/// 基于 URL 值键的远端图片 Provider：经 Rust 受控抓取流输出进度，并与同 URL 并发视图共享单飞请求；
+/// 可选指定 `fallbackUrl`，在主地址抓取或解码失败（除需外链确认）时于同一异步加载链内回退。
 @immutable
 class RemoteUrlImageProvider extends ImageProvider<RemoteUrlImageProvider> {
   const RemoteUrlImageProvider(
     this.url, {
+    this.fallbackUrl,
     this.scale = 1.0,
     this.allowUntrustedNetwork = false,
     this.bypassNegativeCache = false,
   });
 
   final String url;
+  final String? fallbackUrl;
   final double scale;
   final bool allowUntrustedNetwork;
   final bool bypassNegativeCache;
@@ -333,9 +336,9 @@ class RemoteUrlImageProvider extends ImageProvider<RemoteUrlImageProvider> {
     ImageDecoderCallback decode,
   ) {
     final chunkEvents = StreamController<ImageChunkEvent>();
-    Future<ui.Codec> load() async {
+    Future<ui.Codec> loadUrl(String targetUrl) async {
       final transfer = _sharedHttpTransfer(
-        key.url,
+        targetUrl,
         allowUntrustedNetwork: key.allowUntrustedNetwork,
         bypassNegativeCache: key.bypassNegativeCache,
       );
@@ -350,6 +353,23 @@ class RemoteUrlImageProvider extends ImageProvider<RemoteUrlImageProvider> {
         return await decode(buffer);
       } finally {
         unsubscribe();
+      }
+    }
+
+    Future<ui.Codec> load() async {
+      try {
+        try {
+          return await loadUrl(key.url);
+        } on Object catch (error) {
+          final fallback = key.fallbackUrl;
+          if (error is CoreError_ExternalImageConfirmationRequired ||
+              fallback == null ||
+              fallback == key.url) {
+            rethrow;
+          }
+          return await loadUrl(fallback);
+        }
+      } finally {
         await chunkEvents.close();
       }
     }
@@ -371,11 +391,13 @@ class RemoteUrlImageProvider extends ImageProvider<RemoteUrlImageProvider> {
       identical(this, other) ||
       other is RemoteUrlImageProvider &&
           other.url == url &&
+          other.fallbackUrl == fallbackUrl &&
           other.scale == scale &&
           other.allowUntrustedNetwork == allowUntrustedNetwork;
 
   @override
-  int get hashCode => Object.hash(url, scale, allowUntrustedNetwork);
+  int get hashCode =>
+      Object.hash(url, fallbackUrl, scale, allowUntrustedNetwork);
 }
 
 /// 绑定连接周期与频道 ID 的 `tsfile://` 图片 Provider。
@@ -473,6 +495,7 @@ class RemoteImage extends ConsumerStatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.foregroundColor,
+    this.preferThumbnail = false,
     this.onLoaded,
     super.key,
   });
@@ -485,6 +508,7 @@ class RemoteImage extends ConsumerStatefulWidget {
   final int? cacheWidth;
   final int? cacheHeight;
   final Color? foregroundColor;
+  final bool preferThumbnail;
   final VoidCallback? onLoaded;
 
   @override
@@ -502,10 +526,21 @@ class _RemoteImageState extends ConsumerState<RemoteImage> {
   void didUpdateWidget(covariant RemoteImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
-        oldWidget.channelId != widget.channelId) {
+        oldWidget.channelId != widget.channelId ||
+        oldWidget.preferThumbnail != widget.preferThumbnail) {
       _retryNonce = 0;
       _bypassNegativeCache = false;
       _notifiedLoadedKey = null;
+    }
+  }
+
+  void _evictProviders(
+    ImageProvider<Object> rawProvider,
+    ImageProvider<Object> effectiveProvider,
+  ) {
+    unawaited(effectiveProvider.evict());
+    if (!identical(rawProvider, effectiveProvider)) {
+      unawaited(rawProvider.evict());
     }
   }
 
@@ -526,10 +561,7 @@ class _RemoteImageState extends ConsumerState<RemoteImage> {
     ImageProvider<Object> rawProvider,
     ImageProvider<Object> effectiveProvider,
   ) {
-    unawaited(effectiveProvider.evict());
-    if (!identical(rawProvider, effectiveProvider)) {
-      unawaited(rawProvider.evict());
-    }
+    _evictProviders(rawProvider, effectiveProvider);
     _notifiedLoadedKey = null;
     _bypassNegativeCache = true;
     setState(() => _retryNonce++);
@@ -546,10 +578,7 @@ class _RemoteImageState extends ConsumerState<RemoteImage> {
     if (!confirmed || !mounted) {
       return;
     }
-    unawaited(effectiveProvider.evict());
-    if (!identical(rawProvider, effectiveProvider)) {
-      unawaited(rawProvider.evict());
-    }
+    _evictProviders(rawProvider, effectiveProvider);
     _notifiedLoadedKey = null;
     _bypassNegativeCache = true;
     ref.read(externalImageApprovalsProvider.notifier).approve(widget.url);
@@ -762,9 +791,13 @@ class _RemoteImageState extends ConsumerState<RemoteImage> {
         (urls) => urls.contains(widget.url.trim()),
       ),
     );
+    final thumbnailUrl = widget.preferThumbnail
+        ? deriveCloudThumbnailUrl(widget.url)
+        : null;
     return buildImage(
       rawProvider: RemoteUrlImageProvider(
-        widget.url,
+        thumbnailUrl ?? widget.url,
+        fallbackUrl: thumbnailUrl != null ? widget.url : null,
         allowUntrustedNetwork: approved,
         bypassNegativeCache: _bypassNegativeCache,
       ),

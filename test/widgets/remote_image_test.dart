@@ -795,6 +795,153 @@ void main() {
       expect(copyRect.height, closeTo(cancelRect.height, 0.5));
     },
   );
+
+  testWidgets(
+    'chat bubble and media grid prefer t_ thumbnail while viewer and callbacks keep p_ original URL',
+    (tester) async {
+      const mainUrl =
+          'https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp';
+      const thumbUrl =
+          'https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp';
+      String? tappedUrl;
+
+      await _mount(
+        tester,
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                width: 300,
+                height: 300,
+                child: MessageContent(
+                  text: mainUrl,
+                  style: const TextStyle(),
+                  onImageTap: (u) => tappedUrl = u,
+                ),
+              ),
+            ),
+            const Expanded(
+              child: SizedBox(
+                width: 300,
+                height: 300,
+                child: MediaGrid(urls: [mainUrl], onOpen: _noopOpen),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.requests, [thumbUrl]);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MessageContent),
+          matching: find.byType(Image),
+        ),
+      );
+      await tester.pump();
+      expect(tappedUrl, mainUrl);
+
+      api.requests.clear();
+      await _mount(tester, const MediaViewer(urls: [mainUrl]));
+      await tester.pumpAndSettle();
+      expect(api.requests, [mainUrl]);
+    },
+  );
+
+  testWidgets(
+    'RemoteImage falls back to p_ original when t_ thumbnail fails, never exposes t_ on total failure, and resets cleanly on URL switch',
+    (tester) async {
+      const mainUrlA =
+          'https://i.146514.xyz/202612/p_abcdef0123456789abcdef0123456789.webp';
+      const thumbUrlA =
+          'https://i.146514.xyz/202612/t_abcdef0123456789abcdef0123456789.webp';
+      const mainUrlB =
+          'https://i.146514.xyz/202612/p_fedcba9876543210fedcba9876543210.webp';
+      const thumbUrlB =
+          'https://i.146514.xyz/202612/t_fedcba9876543210fedcba9876543210.webp';
+
+      api.streamHandler = (url) async* {
+        if (url == thumbUrlA) {
+          yield const CoreImageTransferEvent.failed(
+            error: CoreError.connection(message: 'thumb missing'),
+          );
+          return;
+        }
+        yield CoreImageTransferEvent.downloaded(bytes: _png);
+      };
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            locale: Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: RemoteImage(url: mainUrlA, preferThumbnail: true),
+            ),
+          ),
+        ),
+      );
+      await _settleImages(tester);
+
+      expect(api.requests, [thumbUrlA, mainUrlA]);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text(_zh.chatImageLoadFailed), findsNothing);
+
+      // Reusing the same RemoteImage state for a new URL must still try its t_ thumbnail first.
+      api.requests.clear();
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            locale: Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: RemoteImage(url: mainUrlB, preferThumbnail: true),
+            ),
+          ),
+        ),
+      );
+      await _settleImages(tester);
+
+      expect(api.requests, [thumbUrlB]);
+      expect(find.byType(Image), findsOneWidget);
+
+      // When both t_ and p_ fail, error UI shows original p_ URL rather than internal t_ URL.
+      api.requests.clear();
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+      api.streamHandler = (_) async* {
+        yield const CoreImageTransferEvent.failed(
+          error: CoreError.connection(message: 'both offline'),
+        );
+      };
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            locale: Locale('zh'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: RemoteImage(
+                key: ValueKey('both-fail'),
+                url: mainUrlA,
+                preferThumbnail: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.requests, [thumbUrlA, mainUrlA]);
+      expect(find.text(_zh.chatImageLoadFailed), findsOneWidget);
+      expect(find.text(mainUrlA), findsOneWidget);
+      expect(find.text(thumbUrlA), findsNothing);
+    },
+  );
 }
 
 class _TsImageCore extends Fake implements CoreSession {

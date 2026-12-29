@@ -48,11 +48,13 @@ use tokio::task::LocalSet;
 pub use media::{
     CLOUD_API_ORIGIN, CLOUD_LONG_IMAGE_ASPECT_RATIO, CLOUD_LONG_IMAGE_MAX_PIXELS,
     CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES,
-    CLOUD_PUBLIC_ORIGIN, CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus,
-    CloudUploadQuotaSnapshot, CloudUploadResult, FetchImageOptions, HttpPutUploader, ImageError,
-    ImageUploader, MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, ProgressCallback, TsServerUploader,
-    check_cloud_image_quota, configure_cache_root as configure_media_cache_dir, fetch_image,
-    fetch_image_with_options, fetch_image_with_progress, prepare_cloud_image, upload_cloud_image,
+    CLOUD_MAX_THUMB_BYTES, CLOUD_PUBLIC_ORIGIN, CLOUD_THUMB_MAX_EDGE_PX, CLOUD_THUMB_WEBP_QUALITY,
+    CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus, CloudUploadQuotaSnapshot,
+    CloudUploadResult, FetchImageOptions, HttpPutUploader, ImageError, ImageUploader,
+    MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, PreparedCloudImage, ProgressCallback, TsServerUploader,
+    check_cloud_image_quota, configure_cache_root as configure_media_cache_dir,
+    derive_cloud_thumbnail_url, fetch_image, fetch_image_with_options, fetch_image_with_progress,
+    prepare_cloud_image, prepare_cloud_image_with_thumb, upload_cloud_image,
     upload_cloud_image_result_with_progress, upload_cloud_image_with_progress, upload_image,
     upload_image_with_progress, validate_cloud_public_url, validate_image_host,
 };

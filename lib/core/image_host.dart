@@ -11,6 +11,45 @@ import 'package:pasteboard/pasteboard.dart';
 import 'logging/logger.dart';
 
 const flspeakSponsorUrl = 'https://flspeak.dreamhax.cc/#/sponsor';
+const flspeakCloudPublicHost = 'i.146514.xyz';
+
+final _cloudPairedPathPattern = RegExp(
+  r'^/([0-9]{6})/p_([0-9a-fA-F]{32})\.([a-zA-Z]+)$',
+);
+const _cloudPairedExtensions = <String>{'webp', 'png', 'jpg', 'jpeg', 'gif'};
+
+/// 仅当 URL 命中云图床公开源站且路径满足 `/<YYYYMM>/p_<32hex>.<ext>` 时，
+/// 推导出配对缩略图 URL `/<YYYYMM>/t_<32hex>.webp`；其余 URL 返回 `null`。
+String? deriveCloudThumbnailUrl(String rawUrl) {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.toLowerCase() != flspeakCloudPublicHost ||
+      (uri.hasPort && uri.port != 443) ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return null;
+  }
+  final lowerRaw = trimmed.toLowerCase();
+  if (trimmed.contains(r'\') ||
+      lowerRaw.contains('%2f') ||
+      lowerRaw.contains('%5c') ||
+      lowerRaw.contains('%00') ||
+      lowerRaw.contains('%2e')) {
+    return null;
+  }
+  final match = _cloudPairedPathPattern.firstMatch(uri.path);
+  if (match == null) return null;
+  if (!_cloudPairedExtensions.contains(match.group(3)!.toLowerCase())) {
+    return null;
+  }
+  final ym = match.group(1)!;
+  final id = match.group(2)!.toLowerCase();
+  return 'https://$flspeakCloudPublicHost/$ym/t_$id.webp';
+}
 
 /// 构造带语言查询参数的官网云图床赞助页地址。
 String flspeakSponsorUrlForLocale(Locale locale) {

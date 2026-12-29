@@ -1130,4 +1130,35 @@ void main() {
       contains('100.0 MiB'),
     );
   });
+
+  test('deriveCloudThumbnailUrl only rewrites valid paired cloud p_ URLs', () {
+    const paired =
+        'https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp';
+    const thumb =
+        'https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp';
+    expect(deriveCloudThumbnailUrl(paired), thumb);
+
+    const pairedUpperPng =
+        'https://i.146514.xyz/202612/p_0123456789ABCDEF0123456789ABCDEF.PNG';
+    expect(deriveCloudThumbnailUrl(pairedUpperPng), thumb);
+
+    const pairedUpperWebp =
+        'https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.WEBP';
+    expect(deriveCloudThumbnailUrl(pairedUpperWebp), thumb);
+
+    for (final raw in [
+      'https://i.146514.xyz/202612/0123456789abcdef0123456789abcdef.webp',
+      'https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp',
+      'https://i.146514.xyz/202612/P_0123456789abcdef0123456789abcdef.webp',
+      'https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.foo.webp',
+      'https://i.146514.xyz/202612/p_short.webp',
+      'https://i.146514.xyz/202612/extra/p_0123456789abcdef0123456789abcdef.webp',
+      'https://other.example.com/202612/p_0123456789abcdef0123456789abcdef.webp',
+      'https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp?v=1',
+      'http://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp',
+      'tsfile://5/flspeak-images/p_0123456789abcdef0123456789abcdef.webp',
+    ]) {
+      expect(deriveCloudThumbnailUrl(raw), isNull, reason: raw);
+    }
+  });
 }

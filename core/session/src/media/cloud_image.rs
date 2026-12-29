@@ -28,8 +28,12 @@ use crate::SessionError;
 
 /// 云图床单张上传成品及动态图透传上限（5 MiB）。
 pub const CLOUD_MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
+/// 云图床单张缩略图上限（256 KiB）。
+pub const CLOUD_MAX_THUMB_BYTES: usize = 256 * 1024;
 /// 云图床常规比例静态图片压缩后的最大边长（像素）。
 pub const CLOUD_MAX_EDGE_PX: u32 = 2048;
+/// 云图床静态图片缩略图最大边长（像素）。
+pub const CLOUD_THUMB_MAX_EDGE_PX: u32 = 640;
 /// 判定为长图/全景图的高宽比阈值。
 pub const CLOUD_LONG_IMAGE_ASPECT_RATIO: f64 = 2.5;
 /// 长图/全景图短边上限（像素）。
@@ -38,6 +42,8 @@ pub const CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX: u32 = 1440;
 pub const CLOUD_LONG_IMAGE_MAX_PIXELS: u64 = 4_200_000;
 /// 云图床静态图片有损 WebP 编码质量。
 pub const CLOUD_WEBP_QUALITY: f32 = 80.0;
+/// 云图床静态图片缩略图有损 WebP 编码质量。
+pub const CLOUD_THUMB_WEBP_QUALITY: f32 = 72.0;
 /// 云图床固定 API 源站。
 pub const CLOUD_API_ORIGIN: &str = "https://api.146514.xyz";
 /// 云图床固定公开图片源站。
@@ -239,8 +245,46 @@ fn cloud_target_bounds(width: u32, height: u32) -> Option<(u32, u32)> {
     Some((target_w, target_h))
 }
 
-/// 在阻塞线程池外执行的纯客户端预处理：魔数白名单校验、动图透传或静图旋转/缩放/EXIF 剥离与 WebP 编码。
-pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), SessionError> {
+/// 云图床预处理产物：主图字节、MIME 与可选 WebP 缩略图字节。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreparedCloudImage {
+    pub bytes: Vec<u8>,
+    pub mime: &'static str,
+    pub thumb_bytes: Option<Vec<u8>>,
+}
+
+/// 校验候选缩略图是否值得伴随主图上传：非空、不超过 256 KiB 且严格小于主图体积。
+fn select_usable_thumb(candidate: Vec<u8>, main_len: usize) -> Option<Vec<u8>> {
+    if candidate.is_empty()
+        || candidate.len() > CLOUD_MAX_THUMB_BYTES
+        || candidate.len() >= main_len
+    {
+        return None;
+    }
+    Some(candidate)
+}
+
+fn encode_dynamic_image_webp(img: &DynamicImage, quality: f32) -> Result<Vec<u8>, SessionError> {
+    let config = LossyConfig::new().with_quality(quality);
+    // 不向 EncodeRequest 传入 EXIF/XMP/IPTC/ICC，确保所有嵌入元数据被彻底剥离。
+    if img.color().has_alpha() {
+        let rgba = img.to_rgba8();
+        let (ew, eh) = rgba.dimensions();
+        EncodeRequest::lossy(&config, rgba.as_raw(), PixelLayout::Rgba8, ew, eh).encode()
+    } else {
+        let rgb = img.to_rgb8();
+        let (ew, eh) = rgb.dimensions();
+        EncodeRequest::lossy(&config, rgb.as_raw(), PixelLayout::Rgb8, ew, eh).encode()
+    }
+    .map_err(|err| SessionError::Transfer(format!("cloud image encode failed: {err}")))
+}
+
+/// 在阻塞线程池外执行的纯客户端预处理：魔数白名单校验、动图透传或静图旋转/缩放/EXIF 剥离、
+/// WebP 编码；当 `generate_thumb` 为真时对长边超过 640px 的静态图顺手生成 WebP 缩略图。
+fn prepare_cloud_image_inner(
+    bytes: Vec<u8>,
+    generate_thumb: bool,
+) -> Result<PreparedCloudImage, SessionError> {
     if bytes.len() > MAX_IMAGE_BYTES {
         return Err(SessionError::ImageTooLarge {
             max_bytes: MAX_IMAGE_BYTES as u64,
@@ -254,7 +298,11 @@ pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), Se
                 max_bytes: CLOUD_MAX_IMAGE_BYTES as u64,
             });
         }
-        return Ok((bytes, "image/gif"));
+        return Ok(PreparedCloudImage {
+            bytes,
+            mime: "image/gif",
+            thumb_bytes: None,
+        });
     }
 
     if mime == "image/webp" && is_animated_webp(&bytes) {
@@ -263,7 +311,11 @@ pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), Se
                 max_bytes: CLOUD_MAX_IMAGE_BYTES as u64,
             });
         }
-        return Ok((bytes, "image/webp"));
+        return Ok(PreparedCloudImage {
+            bytes,
+            mime: "image/webp",
+            thumb_bytes: None,
+        });
     }
 
     let format = match mime {
@@ -298,25 +350,50 @@ pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), Se
         img
     };
 
-    let config = LossyConfig::new().with_quality(CLOUD_WEBP_QUALITY);
-    // 不向 EncodeRequest 传入 EXIF/XMP/IPTC/ICC，确保所有嵌入元数据被彻底剥离。
-    let encoded = if img.color().has_alpha() {
-        let rgba = img.to_rgba8();
-        let (ew, eh) = rgba.dimensions();
-        EncodeRequest::lossy(&config, rgba.as_raw(), PixelLayout::Rgba8, ew, eh).encode()
-    } else {
-        let rgb = img.to_rgb8();
-        let (ew, eh) = rgb.dimensions();
-        EncodeRequest::lossy(&config, rgb.as_raw(), PixelLayout::Rgb8, ew, eh).encode()
-    }
-    .map_err(|err| SessionError::Transfer(format!("cloud image encode failed: {err}")))?;
-
+    let encoded = encode_dynamic_image_webp(&img, CLOUD_WEBP_QUALITY)?;
     if encoded.len() > CLOUD_MAX_IMAGE_BYTES {
         return Err(SessionError::ImageTooLarge {
             max_bytes: CLOUD_MAX_IMAGE_BYTES as u64,
         });
     }
-    Ok((encoded, "image/webp"))
+
+    let (mw, mh) = img.dimensions();
+    let thumb_bytes = if generate_thumb && mw.max(mh) > CLOUD_THUMB_MAX_EDGE_PX {
+        let thumb_img = img.resize(
+            CLOUD_THUMB_MAX_EDGE_PX,
+            CLOUD_THUMB_MAX_EDGE_PX,
+            FilterType::CatmullRom,
+        );
+        encode_dynamic_image_webp(&thumb_img, CLOUD_THUMB_WEBP_QUALITY)
+            .inspect_err(|err| {
+                tracing::warn!(
+                    target: "session",
+                    error = %err,
+                    "cloud thumbnail encode failed; uploading without thumbnail"
+                );
+            })
+            .ok()
+            .and_then(|candidate| select_usable_thumb(candidate, encoded.len()))
+    } else {
+        None
+    };
+
+    Ok(PreparedCloudImage {
+        bytes: encoded,
+        mime: "image/webp",
+        thumb_bytes,
+    })
+}
+
+/// 在阻塞线程池外执行的纯客户端预处理：生成主图并在静态大图上顺手生成 WebP 缩略图。
+pub fn prepare_cloud_image_with_thumb(bytes: Vec<u8>) -> Result<PreparedCloudImage, SessionError> {
+    prepare_cloud_image_inner(bytes, true)
+}
+
+/// 在阻塞线程池外执行的纯客户端预处理（仅返回主图字节与 MIME，跳过缩略图编码）。
+pub fn prepare_cloud_image(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), SessionError> {
+    let prepared = prepare_cloud_image_inner(bytes, false)?;
+    Ok((prepared.bytes, prepared.mime))
 }
 
 fn normalize_cdk(raw: &str) -> Result<String, SessionError> {
@@ -429,6 +506,14 @@ fn map_cloud_error(status: StatusCode, body: &[u8]) -> (SessionError, &'static s
                         max_bytes: info.max_bytes.unwrap_or(CLOUD_MAX_IMAGE_BYTES as u64),
                     },
                     "image_too_large",
+                );
+            }
+            "THUMB_TOO_LARGE" => {
+                return (
+                    SessionError::ImageTooLarge {
+                        max_bytes: info.max_bytes.unwrap_or(CLOUD_MAX_THUMB_BYTES as u64),
+                    },
+                    "thumb_too_large",
                 );
             }
             "UNSUPPORTED_FORMAT" => {
@@ -611,6 +696,83 @@ pub fn validate_cloud_public_url(
     Ok(url.to_string())
 }
 
+/// 仅当 URL 通过云图床源站严格校验且路径满足 `/<YYYYMM>/p_<32hex>.<ext>` 时，
+/// 推导出配对缩略图 URL `/<YYYYMM>/t_<32hex>.webp`；其余地址返回 `None`。
+pub fn derive_cloud_thumbnail_url(raw: &str, expected_public_origin: &str) -> Option<String> {
+    let validated = validate_cloud_public_url(raw, expected_public_origin).ok()?;
+    let mut parsed = Url::parse(&validated).ok()?;
+    let path = parsed.path();
+    let mut segments = path.strip_prefix('/')?.split('/');
+    let ym = segments.next()?;
+    let filename = segments.next()?;
+    if segments.next().is_some() {
+        return None;
+    }
+    if ym.len() != 6 || !ym.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let rest = filename.strip_prefix("p_")?;
+    let (id, ext) = rest.split_once('.')?;
+    if id.len() != 32
+        || !id.bytes().all(|b| b.is_ascii_hexdigit())
+        || !matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "webp" | "png" | "jpg" | "jpeg" | "gif"
+        )
+    {
+        return None;
+    }
+    let thumb_path = format!("/{ym}/t_{}.webp", id.to_ascii_lowercase());
+    parsed.set_path(&thumb_path);
+    Some(parsed.to_string())
+}
+
+fn build_multipart_upload_body(
+    main_bytes: &[u8],
+    main_mime: &str,
+    thumb_bytes: &[u8],
+) -> (Vec<u8>, String) {
+    let boundary = format!("----flspeak-boundary-{:032x}", rand::random::<u128>());
+    let main_ext = match main_mime {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/gif" => "gif",
+        _ => "webp",
+    };
+    let mut out = Vec::with_capacity(main_bytes.len() + thumb_bytes.len() + 512);
+    out.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image.{main_ext}\"\r\nContent-Type: {main_mime}\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    out.extend_from_slice(main_bytes);
+    out.extend_from_slice(
+        format!(
+            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"thumb\"; filename=\"thumb.webp\"\r\nContent-Type: image/webp\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    out.extend_from_slice(thumb_bytes);
+    out.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (out, format!("multipart/form-data; boundary={boundary}"))
+}
+
+fn seed_cloud_upload_cache_with(
+    seed: impl Fn(&str, Vec<u8>),
+    validated_main_url: &str,
+    public_origin: &str,
+    main_bytes: Vec<u8>,
+    thumb_bytes: Option<Vec<u8>>,
+) {
+    seed(validated_main_url, main_bytes);
+    if let Some(thumb) = thumb_bytes
+        && let Some(thumb_url) = derive_cloud_thumbnail_url(validated_main_url, public_origin)
+    {
+        seed(&thumb_url, thumb);
+    }
+}
+
 /// 使用官方云图床固定源站预处理并上传图片，返回校验后的公开访问地址。
 pub async fn upload_cloud_image(cdk: &str, bytes: Vec<u8>) -> Result<String, SessionError> {
     upload_cloud_image_with_progress(cdk, bytes, None).await
@@ -660,7 +822,7 @@ async fn upload_cloud_image_result_at(
         cb(0, None);
     }
 
-    let (prepared, mime) = tokio::task::spawn_blocking(move || prepare_cloud_image(bytes))
+    let prepared = tokio::task::spawn_blocking(move || prepare_cloud_image_with_thumb(bytes))
         .await
         .map_err(|_| SessionError::Transfer("cloud image preparation task failed".into()))?
         .inspect_err(|err| {
@@ -676,21 +838,36 @@ async fn upload_cloud_image_result_at(
                 "cloud image preparation rejected"
             );
         })?;
-    let size = prepared.len();
+    let mime = prepared.mime;
+    let main_size = prepared.bytes.len();
+    let thumb_size = prepared.thumb_bytes.as_ref().map_or(0, Vec::len);
     let client = build_cloud_client(&CLOUD_UPLOAD_CLIENT_CACHE, UPLOAD_TIMEOUT)?;
-    let (body, total) = chunked_upload_body(prepared.clone(), on_progress);
+
+    let (request_builder, upload_bytes, content_type) = match prepared.thumb_bytes.as_deref() {
+        Some(thumb) => {
+            let (multipart_bytes, multipart_ct) =
+                build_multipart_upload_body(&prepared.bytes, mime, thumb);
+            (client.post(target_url), multipart_bytes, multipart_ct)
+        }
+        None => (
+            client.put(target_url),
+            prepared.bytes.clone(),
+            mime.to_owned(),
+        ),
+    };
+    let (body, total) = chunked_upload_body(upload_bytes, on_progress);
 
     tracing::info!(
         target: "session",
         host = %host,
         mime,
-        bytes = size,
+        bytes = main_size,
+        thumb_bytes = thumb_size,
         "cloud image upload started"
     );
-    let response = client
-        .put(target_url)
+    let response = request_builder
         .header(AUTHORIZATION, format!("Bearer {token}"))
-        .header(CONTENT_TYPE, mime)
+        .header(CONTENT_TYPE, content_type)
         .header(CONTENT_LENGTH, total.to_string())
         .body(body)
         .send()
@@ -700,7 +877,8 @@ async fn upload_cloud_image_result_at(
             tracing::warn!(
                 target: "session",
                 host = %host,
-                bytes = size,
+                bytes = main_size,
+                thumb_bytes = thumb_size,
                 timeout = err.is_timeout(),
                 connect = err.is_connect(),
                 elapsed_ms = started.elapsed().as_millis() as u64,
@@ -748,12 +926,19 @@ async fn upload_cloud_image_result_at(
             "cloud image host returned an unexpected public URL"
         );
     })?;
-    super::images::seed_remote_image_cache(&validated, prepared);
+    seed_cloud_upload_cache_with(
+        super::images::seed_remote_image_cache,
+        &validated,
+        public_origin,
+        prepared.bytes,
+        prepared.thumb_bytes,
+    );
     tracing::info!(
         target: "session",
         host = %host,
         mime,
-        bytes = size,
+        bytes = main_size,
+        thumb_bytes = thumb_size,
         status = status.as_u16(),
         elapsed_ms = started.elapsed().as_millis() as u64,
         "cloud image upload finished"
@@ -1436,5 +1621,189 @@ mod tests {
             }
             let _ = server.await.unwrap();
         }
+    }
+
+    #[test]
+    fn generates_thumbnail_for_large_static_images_and_skips_small_or_animated() {
+        let large_png = make_png(1280, 960, false);
+        let prepared = prepare_cloud_image_with_thumb(large_png).unwrap();
+        assert_eq!(prepared.mime, "image/webp");
+        let thumb = prepared
+            .thumb_bytes
+            .as_ref()
+            .expect("large static image should generate thumbnail");
+        assert!(thumb.len() <= CLOUD_MAX_THUMB_BYTES);
+        assert!(thumb.len() < prepared.bytes.len());
+        let decoded_thumb = image::load_from_memory(thumb).unwrap();
+        assert_eq!(decoded_thumb.dimensions(), (640, 480));
+
+        // Edge exactly 640px should skip thumbnail.
+        let small_png = make_png(640, 480, false);
+        let small_prepared = prepare_cloud_image_with_thumb(small_png).unwrap();
+        assert!(small_prepared.thumb_bytes.is_none());
+
+        // Animated GIF and WebP skip thumbnail.
+        let anim_gif = make_gif(2);
+        assert!(
+            prepare_cloud_image_with_thumb(anim_gif)
+                .unwrap()
+                .thumb_bytes
+                .is_none()
+        );
+        let anim_webp = make_animated_webp_fixture(64);
+        assert!(
+            prepare_cloud_image_with_thumb(anim_webp)
+                .unwrap()
+                .thumb_bytes
+                .is_none()
+        );
+
+        // Guard rails: reject empty, > 256 KiB, or >= main size thumbnails.
+        assert!(select_usable_thumb(Vec::new(), 1024).is_none());
+        assert!(select_usable_thumb(vec![1u8; CLOUD_MAX_THUMB_BYTES + 1], 1_000_000).is_none());
+        assert!(select_usable_thumb(vec![1u8; 500], 500).is_none());
+        assert!(select_usable_thumb(vec![1u8; 501], 500).is_none());
+        assert!(select_usable_thumb(vec![1u8; 499], 500).is_some());
+    }
+
+    #[test]
+    fn derives_cloud_thumbnail_url_only_for_valid_paired_cloud_urls() {
+        let paired = "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp";
+        assert_eq!(
+            derive_cloud_thumbnail_url(paired, CLOUD_PUBLIC_ORIGIN).as_deref(),
+            Some("https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp")
+        );
+        let paired_png = "https://i.146514.xyz/202612/p_0123456789ABCDEF0123456789ABCDEF.PNG";
+        assert_eq!(
+            derive_cloud_thumbnail_url(paired_png, CLOUD_PUBLIC_ORIGIN).as_deref(),
+            Some("https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp")
+        );
+        let paired_upper_webp =
+            "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.WEBP";
+        assert_eq!(
+            derive_cloud_thumbnail_url(paired_upper_webp, CLOUD_PUBLIC_ORIGIN).as_deref(),
+            Some("https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp")
+        );
+        for non_paired in [
+            "https://i.146514.xyz/202612/0123456789abcdef0123456789abcdef.webp",
+            "https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp",
+            "https://i.146514.xyz/202612/P_0123456789abcdef0123456789abcdef.webp",
+            "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.foo.webp",
+            "https://i.146514.xyz/202612/p_short.webp",
+            "https://i.146514.xyz/badym/p_0123456789abcdef0123456789abcdef.webp",
+            "https://i.146514.xyz/202612/extra/p_0123456789abcdef0123456789abcdef.webp",
+            "https://evil.example.com/202612/p_0123456789abcdef0123456789abcdef.webp",
+            "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp?q=1",
+        ] {
+            assert!(
+                derive_cloud_thumbnail_url(non_paired, CLOUD_PUBLIC_ORIGIN).is_none(),
+                "expected None for {non_paired}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn loopback_posts_multipart_for_large_image_and_seeds_paired_disk_cache() {
+        let large_png = make_png(1280, 960, false);
+        let prepared = prepare_cloud_image_with_thumb(large_png.clone()).unwrap();
+        let expected_thumb = prepared.thumb_bytes.clone().unwrap();
+
+        let expected_url = "https://i.146514.xyz/202612/p_0123456789abcdef0123456789abcdef.webp";
+        let expected_thumb_url =
+            "https://i.146514.xyz/202612/t_0123456789abcdef0123456789abcdef.webp";
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = Vec::new();
+            let mut tmp = [0u8; 4096];
+            let header_end = loop {
+                let read = socket.read(&mut tmp).await.unwrap();
+                if read == 0 {
+                    break buf.len();
+                }
+                buf.extend_from_slice(&tmp[..read]);
+                if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break pos + 4;
+                }
+            };
+            let head_str = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+            let content_len = head_str
+                .lines()
+                .find_map(|line| {
+                    let (k, v) = line.split_once(':')?;
+                    if k.eq_ignore_ascii_case("content-length") {
+                        v.trim().parse::<usize>().ok()
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0);
+            while buf.len() < header_end + content_len {
+                let read = socket.read(&mut tmp).await.unwrap();
+                if read == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&tmp[..read]);
+            }
+            let body = format!(r#"{{"url":"{expected_url}"}}"#);
+            let response = format!(
+                "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+            let _ = socket.shutdown().await;
+            (head_str, buf[header_end..].to_vec())
+        });
+
+        let result = upload_cloud_image_result_at(
+            &format!("http://{addr}"),
+            CLOUD_PUBLIC_ORIGIN,
+            "FLS-2222-3333-4444-5555",
+            large_png,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.url, expected_url);
+
+        let (req_head, req_body) = server.await.unwrap();
+        assert!(req_head.starts_with("POST /v1/upload HTTP/1.1"));
+        assert!(
+            req_head
+                .to_ascii_lowercase()
+                .contains("content-type: multipart/form-data; boundary=")
+        );
+        let body_lossy = String::from_utf8_lossy(&req_body);
+        assert!(body_lossy.contains("name=\"image\""));
+        assert!(body_lossy.contains("name=\"thumb\""));
+
+        // Verify paired cache seeding writes both p_ main image and t_ thumbnail.
+        let cache_dir = std::env::temp_dir().join(format!(
+            "flspeak-cloud-thumb-cache-{}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        seed_cloud_upload_cache_with(
+            |url, bytes| {
+                super::super::images::seed_remote_image_cache_in(cache_dir.clone(), url, bytes)
+            },
+            expected_url,
+            CLOUD_PUBLIC_ORIGIN,
+            prepared.bytes.clone(),
+            Some(expected_thumb.clone()),
+        );
+        let cached_main =
+            super::super::images::load_remote_image_cache_in(cache_dir.clone(), expected_url)
+                .await
+                .expect("main p_ image must be seeded in disk cache");
+        let cached_thumb =
+            super::super::images::load_remote_image_cache_in(cache_dir.clone(), expected_thumb_url)
+                .await
+                .expect("paired t_ thumbnail must be seeded in disk cache");
+        assert_eq!(cached_main, prepared.bytes);
+        assert_eq!(cached_thumb, expected_thumb);
+        let _ = std::fs::remove_dir_all(&cache_dir);
     }
 }

@@ -358,6 +358,10 @@ pub(super) fn seed_remote_image_cache(url: &str, bytes: Vec<u8>) {
     let Some(cache_base) = cache::global_cache_root() else {
         return;
     };
+    seed_remote_image_cache_in(cache_base, url, bytes);
+}
+
+pub(super) fn seed_remote_image_cache_in(cache_base: PathBuf, url: &str, bytes: Vec<u8>) {
     let Ok(parsed) = Url::parse(url.trim()) else {
         return;
     };
@@ -376,6 +380,18 @@ pub(super) fn seed_remote_image_cache(url: &str, bytes: Vec<u8>) {
         file_name: cache_file_name(parsed.as_str()),
         bytes,
     });
+}
+
+#[cfg(test)]
+pub(super) async fn load_remote_image_cache_in(cache_base: PathBuf, url: &str) -> Option<Vec<u8>> {
+    let parsed = Url::parse(url.trim()).ok()?;
+    let (tx, rx) = oneshot::channel();
+    remote_loader().disk.dispatch(RemoteImageDiskJob::Load {
+        cache_base,
+        file_name: cache_file_name(parsed.as_str()),
+        on_done: tx,
+    });
+    rx.await.ok().flatten()
 }
 
 /// 抓取一张第三方 URL 图片，返回原始字节（默认仅允许缓存命中与白名单源自动联网）。

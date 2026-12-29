@@ -13,9 +13,11 @@ pub use cache::configure_cache_root;
 pub use cloud_image::{
     CLOUD_API_ORIGIN, CLOUD_LONG_IMAGE_ASPECT_RATIO, CLOUD_LONG_IMAGE_MAX_PIXELS,
     CLOUD_LONG_IMAGE_MAX_SHORT_EDGE_PX, CLOUD_MAX_EDGE_PX, CLOUD_MAX_IMAGE_BYTES,
-    CLOUD_PUBLIC_ORIGIN, CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus,
-    CloudUploadQuotaSnapshot, CloudUploadResult, check_cloud_image_quota, prepare_cloud_image,
-    upload_cloud_image, upload_cloud_image_result_with_progress, upload_cloud_image_with_progress,
+    CLOUD_MAX_THUMB_BYTES, CLOUD_PUBLIC_ORIGIN, CLOUD_THUMB_MAX_EDGE_PX, CLOUD_THUMB_WEBP_QUALITY,
+    CLOUD_WEBP_QUALITY, CloudImageUploader, CloudQuotaStatus, CloudUploadQuotaSnapshot,
+    CloudUploadResult, PreparedCloudImage, check_cloud_image_quota, derive_cloud_thumbnail_url,
+    prepare_cloud_image, prepare_cloud_image_with_thumb, upload_cloud_image,
+    upload_cloud_image_result_with_progress, upload_cloud_image_with_progress,
     validate_cloud_public_url,
 };
 pub use image_upload::{
