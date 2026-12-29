@@ -6769,27 +6769,30 @@ impl SseDecode for crate::api::session::CoreError {
                 return crate::api::session::CoreError::FileInvalidPath;
             }
             31 => {
-                return crate::api::session::CoreError::OperationUnsupported;
+                return crate::api::session::CoreError::ScreenShareUnsupported;
             }
             32 => {
-                return crate::api::session::CoreError::TransferCancelled;
+                return crate::api::session::CoreError::OperationUnsupported;
             }
             33 => {
+                return crate::api::session::CoreError::TransferCancelled;
+            }
+            34 => {
                 let mut var_maxBytes = <u64>::sse_decode(deserializer);
                 return crate::api::session::CoreError::SoundCueTooLarge {
                     max_bytes: var_maxBytes,
                 };
             }
-            34 => {
+            35 => {
                 let mut var_maxSecs = <u32>::sse_decode(deserializer);
                 return crate::api::session::CoreError::SoundCueTooLong {
                     max_secs: var_maxSecs,
                 };
             }
-            35 => {
+            36 => {
                 return crate::api::session::CoreError::SoundCueUnsupportedFormat;
             }
-            36 => {
+            37 => {
                 let mut var_message = <String>::sse_decode(deserializer);
                 return crate::api::session::CoreError::Internal {
                     message: var_message,
@@ -7322,9 +7325,11 @@ impl SseDecode for crate::api::session::CoreSessionState {
             2 => {
                 let mut var_clientId = <i32>::sse_decode(deserializer);
                 let mut var_channelId = <u64>::sse_decode(deserializer);
+                let mut var_screenShareSupported = <bool>::sse_decode(deserializer);
                 return crate::api::session::CoreSessionState::Connected {
                     client_id: var_clientId,
                     channel_id: var_channelId,
+                    screen_share_supported: var_screenShareSupported,
                 };
             }
             3 => {
@@ -9325,19 +9330,20 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::CoreError {
             crate::api::session::CoreError::FilePermissionDenied => [28.into_dart()].into_dart(),
             crate::api::session::CoreError::FileQuotaExceeded => [29.into_dart()].into_dart(),
             crate::api::session::CoreError::FileInvalidPath => [30.into_dart()].into_dart(),
-            crate::api::session::CoreError::OperationUnsupported => [31.into_dart()].into_dart(),
-            crate::api::session::CoreError::TransferCancelled => [32.into_dart()].into_dart(),
+            crate::api::session::CoreError::ScreenShareUnsupported => [31.into_dart()].into_dart(),
+            crate::api::session::CoreError::OperationUnsupported => [32.into_dart()].into_dart(),
+            crate::api::session::CoreError::TransferCancelled => [33.into_dart()].into_dart(),
             crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
-                [33.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
+                [34.into_dart(), max_bytes.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::CoreError::SoundCueTooLong { max_secs } => {
-                [34.into_dart(), max_secs.into_into_dart().into_dart()].into_dart()
+                [35.into_dart(), max_secs.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::CoreError::SoundCueUnsupportedFormat => {
-                [35.into_dart()].into_dart()
+                [36.into_dart()].into_dart()
             }
             crate::api::session::CoreError::Internal { message } => {
-                [36.into_dart(), message.into_into_dart().into_dart()].into_dart()
+                [37.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -9857,10 +9863,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::CoreSessionState {
             crate::api::session::CoreSessionState::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             } => [
                 2.into_dart(),
                 client_id.into_into_dart().into_dart(),
                 channel_id.into_into_dart().into_dart(),
+                screen_share_supported.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::session::CoreSessionState::Reconnecting { attempt, delay_ms } => [
@@ -10835,25 +10843,28 @@ impl SseEncode for crate::api::session::CoreError {
             crate::api::session::CoreError::FileInvalidPath => {
                 <i32>::sse_encode(30, serializer);
             }
-            crate::api::session::CoreError::OperationUnsupported => {
+            crate::api::session::CoreError::ScreenShareUnsupported => {
                 <i32>::sse_encode(31, serializer);
             }
-            crate::api::session::CoreError::TransferCancelled => {
+            crate::api::session::CoreError::OperationUnsupported => {
                 <i32>::sse_encode(32, serializer);
             }
-            crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
+            crate::api::session::CoreError::TransferCancelled => {
                 <i32>::sse_encode(33, serializer);
+            }
+            crate::api::session::CoreError::SoundCueTooLarge { max_bytes } => {
+                <i32>::sse_encode(34, serializer);
                 <u64>::sse_encode(max_bytes, serializer);
             }
             crate::api::session::CoreError::SoundCueTooLong { max_secs } => {
-                <i32>::sse_encode(34, serializer);
+                <i32>::sse_encode(35, serializer);
                 <u32>::sse_encode(max_secs, serializer);
             }
             crate::api::session::CoreError::SoundCueUnsupportedFormat => {
-                <i32>::sse_encode(35, serializer);
+                <i32>::sse_encode(36, serializer);
             }
             crate::api::session::CoreError::Internal { message } => {
-                <i32>::sse_encode(36, serializer);
+                <i32>::sse_encode(37, serializer);
                 <String>::sse_encode(message, serializer);
             }
             _ => {
@@ -11290,10 +11301,12 @@ impl SseEncode for crate::api::session::CoreSessionState {
             crate::api::session::CoreSessionState::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             } => {
                 <i32>::sse_encode(2, serializer);
                 <i32>::sse_encode(client_id, serializer);
                 <u64>::sse_encode(channel_id, serializer);
+                <bool>::sse_encode(screen_share_supported, serializer);
             }
             crate::api::session::CoreSessionState::Reconnecting { attempt, delay_ms } => {
                 <i32>::sse_encode(3, serializer);

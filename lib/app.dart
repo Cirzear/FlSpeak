@@ -531,6 +531,16 @@ class _TsClientAppState extends ConsumerState<TsClientApp>
         await ref.read(sessionViewProvider.notifier).stopScreenShare();
         return;
       }
+      final view = ref.read(sessionViewProvider);
+      if (!view.connected || view.selfChannelId == null) {
+        return;
+      }
+      if (!view.screenShareSupported) {
+        ref
+            .read(noticeCenterProvider.notifier)
+            .showCode(NoticeCode.screenShareUnsupported, tone: NoticeTone.info);
+        return;
+      }
       if (!WindowChrome.isVisible.value || WindowChrome.isMinimized.value) {
         await WindowChrome.focus();
       }
@@ -1086,6 +1096,7 @@ class _NoticeBannerBridgeState extends ConsumerState<_NoticeBannerBridge> {
       NoticeCode.screenShareWindowAudioUnavailable =>
         l10n.noticeScreenShareWindowAudioUnavailable,
       NoticeCode.screenShareAudioEnded => l10n.noticeScreenShareAudioEnded,
+      NoticeCode.screenShareUnsupported => l10n.noticeScreenShareUnsupported,
     };
   }
 

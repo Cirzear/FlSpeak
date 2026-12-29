@@ -438,6 +438,12 @@ class SessionView {
     _ => null,
   };
 
+  bool get screenShareSupported => switch (state) {
+    CoreSessionState_Connected(:final screenShareSupported) =>
+      screenShareSupported,
+    _ => false,
+  };
+
   ServerProfileView? get activeServer {
     final id = activeServerId;
     if (id == null) {
@@ -529,6 +535,7 @@ class SessionView {
   }
 
   StreamView? streamForClient(int clientId) {
+    if (!screenShareSupported) return null;
     for (final stream in streams) {
       if (stream.clientId == clientId) {
         return stream;
@@ -553,6 +560,7 @@ class SessionView {
   /// 该成员当前是否应在界面上展示屏幕共享徽标：本频道以可观看流清单为准，
   /// 其他频道在尚未切换前以服务端回显的 `isStreaming` 补齐。
   bool isClientSharingScreen(ClientView client) {
+    if (!screenShareSupported) return false;
     if (streamForClient(client.id) != null) {
       return true;
     }
@@ -830,6 +838,7 @@ String describeCoreError(
   CoreError_FileQuotaExceeded() => l10n.fileQuotaExceeded,
   CoreError_FileInvalidPath() => l10n.fileInvalidPath,
   CoreError_OperationUnsupported() => l10n.fileOperationUnsupported,
+  CoreError_ScreenShareUnsupported() => l10n.noticeScreenShareUnsupported,
   CoreError_TransferCancelled() => l10n.fileTransferCancelled,
   CoreError_SoundCueTooLarge(:final maxBytes) => l10n.soundCueTooLarge(
     formatByteSize(maxBytes),

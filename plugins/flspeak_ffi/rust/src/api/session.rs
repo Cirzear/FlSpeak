@@ -329,12 +329,21 @@ pub enum CorePowerMode {
     DeepSleep,
 }
 
+#[frb]
 #[derive(Debug, Clone)]
 pub enum CoreSessionState {
     Disconnected,
     Connecting,
-    Connected { client_id: i32, channel_id: u64 },
-    Reconnecting { attempt: u32, delay_ms: u64 },
+    Connected {
+        client_id: i32,
+        channel_id: u64,
+        #[frb(default = "false")]
+        screen_share_supported: bool,
+    },
+    Reconnecting {
+        attempt: u32,
+        delay_ms: u64,
+    },
 }
 
 #[frb]
@@ -627,6 +636,8 @@ pub enum CoreError {
     FileQuotaExceeded,
     /// 远端文件路径或名称非法。
     FileInvalidPath,
+    /// 当前服务器不支持屏幕共享。
+    ScreenShareUnsupported,
     /// 当前服务器不支持该操作（如 S3 模式创建空目录）。
     OperationUnsupported,
     /// 文件传输已被用户主动取消。
@@ -2350,9 +2361,11 @@ impl From<SessionStateCore> for CoreSessionState {
             SessionStateCore::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             } => CoreSessionState::Connected {
                 client_id,
                 channel_id,
+                screen_share_supported,
             },
             SessionStateCore::Reconnecting { attempt, delay_ms } => {
                 CoreSessionState::Reconnecting { attempt, delay_ms }
@@ -2767,6 +2780,7 @@ impl From<SessionError> for CoreError {
             SessionError::FileQuotaExceeded => CoreError::FileQuotaExceeded,
             SessionError::FileInvalidPath => CoreError::FileInvalidPath,
             SessionError::OperationUnsupported => CoreError::OperationUnsupported,
+            SessionError::ScreenShareUnsupported => CoreError::ScreenShareUnsupported,
             SessionError::TransferCancelled => CoreError::TransferCancelled,
             SessionError::SoundCueTooLarge { max_bytes } => CoreError::SoundCueTooLarge {
                 max_bytes: max_bytes as u64,
@@ -3490,6 +3504,34 @@ mod tests {
         assert!(matches!(
             CoreError::from(SessionError::InvalidParameterSize),
             CoreError::InvalidParameterSize
+        ));
+        assert!(matches!(
+            CoreError::from(SessionError::ScreenShareUnsupported),
+            CoreError::ScreenShareUnsupported
+        ));
+        assert!(matches!(
+            CoreSessionState::from(SessionStateCore::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: true,
+            }),
+            CoreSessionState::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: true,
+            }
+        ));
+        assert!(matches!(
+            CoreSessionState::from(SessionStateCore::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: false,
+            }),
+            CoreSessionState::Connected {
+                client_id: 4,
+                channel_id: 9,
+                screen_share_supported: false,
+            }
         ));
 
         assert!(matches!(

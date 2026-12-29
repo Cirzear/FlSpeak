@@ -531,6 +531,7 @@
   "noticeScreenShareAudioEchoWarning": "系统声音可能包含频道语音并产生回声。",
   "noticeScreenShareWindowAudioUnavailable": "无法采集该窗口声音，当前仅共享画面。",
   "noticeScreenShareAudioEnded": "共享声音已中断，画面继续共享。",
+  "noticeScreenShareUnsupported": "当前服务器不支持屏幕共享。",
   "noticeUnknown": "操作失败。",
   "errorInvalidAddress": "服务器地址无效。",
   "errorBlockedAddress": "该地址已被阻止。",

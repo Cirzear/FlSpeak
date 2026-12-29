@@ -312,7 +312,11 @@ class _FakeBindings extends WebRtcBindings {
 class _ViewerSession extends SessionController {
   @override
   SessionView build() => const SessionView(
-    state: CoreSessionState.connected(clientId: 1, channelId: 5),
+    state: CoreSessionState.connected(
+      clientId: 1,
+      channelId: 5,
+      screenShareSupported: true,
+    ),
     activeServerId: 'test',
     connectionEpoch: 1,
     clients: [

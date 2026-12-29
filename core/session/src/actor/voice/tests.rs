@@ -972,6 +972,7 @@ async fn offline_mic_test_publishes_levels_and_follows_connection_without_auto_s
     actor.set_state(SessionState::Connected {
         client_id: 1,
         channel_id: 5,
+        screen_share_supported: false,
     });
     assert!(actor.voice_state.away);
     assert_eq!(actor.local_voice_flags().away_message, "Testing microphone");
@@ -1529,6 +1530,7 @@ async fn headless_hotkey_gating_respects_connection_ptt_mode_and_unconditional_r
     actor.state = SessionState::Connected {
         client_id: 1,
         channel_id: 5,
+        screen_share_supported: false,
     };
     actor.voice_state.ptt_mode = false;
     actor
@@ -1559,6 +1561,7 @@ async fn headless_hotkey_gating_respects_connection_ptt_mode_and_unconditional_r
     actor.state = SessionState::Connected {
         client_id: 1,
         channel_id: 5,
+        screen_share_supported: false,
     };
     actor
         .handle_headless_hotkey(crate::HeadlessHotkeyAction::ToggleMic, false)
@@ -1602,6 +1605,7 @@ async fn headless_tray_actions_toggle_voice_and_disconnect_active_session() {
     actor.state = SessionState::Connected {
         client_id: 1,
         channel_id: 5,
+        screen_share_supported: false,
     };
     actor.active_server_id = Some("srv.example.com:9987".into());
     actor

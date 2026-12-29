@@ -981,7 +981,11 @@ void main() {
         final session = container.read(sessionViewProvider.notifier);
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         async.flushMicrotasks();

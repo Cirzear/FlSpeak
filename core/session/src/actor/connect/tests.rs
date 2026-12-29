@@ -13,6 +13,7 @@ fn editing_an_active_address_requires_disconnect_before_persistence() {
     actor.state = SessionState::Connected {
         client_id: 1,
         channel_id: 1,
+        screen_share_supported: false,
     };
     assert!(matches!(
         actor.update_server(

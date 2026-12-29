@@ -1258,6 +1258,10 @@ sealed class CoreError with _$CoreError implements FrbException {
   /// 远端文件路径或名称非法。
   const factory CoreError.fileInvalidPath() = CoreError_FileInvalidPath;
 
+  /// 当前服务器不支持屏幕共享。
+  const factory CoreError.screenShareUnsupported() =
+      CoreError_ScreenShareUnsupported;
+
   /// 当前服务器不支持该操作（如 S3 模式创建空目录）。
   const factory CoreError.operationUnsupported() =
       CoreError_OperationUnsupported;
@@ -1646,6 +1650,7 @@ sealed class CoreSessionState with _$CoreSessionState {
   const factory CoreSessionState.connected({
     required int clientId,
     required int channelId,
+    @Default(false) bool screenShareSupported,
   }) = CoreSessionState_Connected;
   const factory CoreSessionState.reconnecting({
     required int attempt,

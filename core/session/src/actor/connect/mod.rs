@@ -1047,6 +1047,7 @@ impl Actor {
                 self.set_state(SessionState::Connected {
                     client_id,
                     channel_id,
+                    screen_share_supported: capabilities.supports_stream_p2p(),
                 });
                 tracing::info!(
                     target: "session",

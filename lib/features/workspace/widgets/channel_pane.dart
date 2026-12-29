@@ -968,6 +968,7 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
       :reconnecting,
       :busy,
       :selfChannelId,
+      :screenShareSupported,
       :muted,
       :deafened,
       :away,
@@ -978,6 +979,7 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
           reconnecting: view.reconnecting,
           busy: view.busy,
           selfChannelId: view.selfChannelId,
+          screenShareSupported: view.screenShareSupported,
           muted: view.muted,
           deafened: view.deafened,
           away: view.away,
@@ -1077,7 +1079,9 @@ class _UserFooterState extends ConsumerState<_UserFooter> {
                         },
                       ),
                     ),
-                    if (connected && selfChannelId != null)
+                    if (connected &&
+                        selfChannelId != null &&
+                        (screenShareSupported || sharingScreen))
                       _IconToggle(
                         key: const ValueKey('voice-screen-share-toggle'),
                         label: sharingScreen

@@ -1030,6 +1030,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shared audio stopped; continuing with video only.';
 
   @override
+  String get noticeScreenShareUnsupported =>
+      'This server does not support screen sharing.';
+
+  @override
   String get noticeUnknown => 'The operation failed.';
 
   @override

@@ -1002,6 +1002,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noticeScreenShareAudioEnded => '共享声音已中断，画面继续共享。';
 
   @override
+  String get noticeScreenShareUnsupported => '当前服务器不支持屏幕共享。';
+
+  @override
   String get noticeUnknown => '操作失败。';
 
   @override

@@ -104,8 +104,16 @@ pub enum PowerMode {
 pub enum SessionState {
     Disconnected,
     Connecting,
-    Connected { client_id: i32, channel_id: u64 },
-    Reconnecting { attempt: u32, delay_ms: u64 },
+    Connected {
+        client_id: i32,
+        channel_id: u64,
+        #[serde(default)]
+        screen_share_supported: bool,
+    },
+    Reconnecting {
+        attempt: u32,
+        delay_ms: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1047,6 +1055,9 @@ pub enum SessionError {
 
     #[error("avatar operation is unavailable")]
     AvatarUnavailable,
+
+    #[error("server does not support screen sharing")]
+    ScreenShareUnsupported,
 
     #[error("screen share: {0}")]
     Stream(String),

@@ -65,6 +65,7 @@ String _describeImageHostError(
   CoreError_FileQuotaExceeded() => l10n.fileQuotaExceeded,
   CoreError_FileInvalidPath() => l10n.fileInvalidPath,
   CoreError_OperationUnsupported() => l10n.fileOperationUnsupported,
+  CoreError_ScreenShareUnsupported() => l10n.noticeScreenShareUnsupported,
   CoreError_TransferCancelled() => l10n.fileTransferCancelled,
   CoreError_SoundCueTooLarge(:final maxBytes) => l10n.soundCueTooLarge(
     formatByteSize(maxBytes),

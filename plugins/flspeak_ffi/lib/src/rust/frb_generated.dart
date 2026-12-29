@@ -5573,18 +5573,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 30:
         return CoreError_FileInvalidPath();
       case 31:
-        return CoreError_OperationUnsupported();
+        return CoreError_ScreenShareUnsupported();
       case 32:
-        return CoreError_TransferCancelled();
+        return CoreError_OperationUnsupported();
       case 33:
+        return CoreError_TransferCancelled();
+      case 34:
         return CoreError_SoundCueTooLarge(
           maxBytes: dco_decode_CastedPrimitive_u_64(raw[1]),
         );
-      case 34:
-        return CoreError_SoundCueTooLong(maxSecs: dco_decode_u_32(raw[1]));
       case 35:
-        return CoreError_SoundCueUnsupportedFormat();
+        return CoreError_SoundCueTooLong(maxSecs: dco_decode_u_32(raw[1]));
       case 36:
+        return CoreError_SoundCueUnsupportedFormat();
+      case 37:
         return CoreError_Internal(message: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
@@ -5922,6 +5924,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return CoreSessionState_Connected(
           clientId: dco_decode_i_32(raw[1]),
           channelId: dco_decode_CastedPrimitive_u_64(raw[2]),
+          screenShareSupported: dco_decode_bool(raw[3]),
         );
       case 3:
         return CoreSessionState_Reconnecting(
@@ -7173,18 +7176,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 30:
         return CoreError_FileInvalidPath();
       case 31:
-        return CoreError_OperationUnsupported();
+        return CoreError_ScreenShareUnsupported();
       case 32:
-        return CoreError_TransferCancelled();
+        return CoreError_OperationUnsupported();
       case 33:
+        return CoreError_TransferCancelled();
+      case 34:
         var var_maxBytes = sse_decode_CastedPrimitive_u_64(deserializer);
         return CoreError_SoundCueTooLarge(maxBytes: var_maxBytes);
-      case 34:
+      case 35:
         var var_maxSecs = sse_decode_u_32(deserializer);
         return CoreError_SoundCueTooLong(maxSecs: var_maxSecs);
-      case 35:
-        return CoreError_SoundCueUnsupportedFormat();
       case 36:
+        return CoreError_SoundCueUnsupportedFormat();
+      case 37:
         var var_message = sse_decode_String(deserializer);
         return CoreError_Internal(message: var_message);
       default:
@@ -7602,9 +7607,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         var var_clientId = sse_decode_i_32(deserializer);
         var var_channelId = sse_decode_CastedPrimitive_u_64(deserializer);
+        var var_screenShareSupported = sse_decode_bool(deserializer);
         return CoreSessionState_Connected(
           clientId: var_clientId,
           channelId: var_channelId,
+          screenShareSupported: var_screenShareSupported,
         );
       case 3:
         var var_attempt = sse_decode_u_32(deserializer);
@@ -9076,20 +9083,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(29, serializer);
       case CoreError_FileInvalidPath():
         sse_encode_i_32(30, serializer);
-      case CoreError_OperationUnsupported():
+      case CoreError_ScreenShareUnsupported():
         sse_encode_i_32(31, serializer);
-      case CoreError_TransferCancelled():
+      case CoreError_OperationUnsupported():
         sse_encode_i_32(32, serializer);
-      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+      case CoreError_TransferCancelled():
         sse_encode_i_32(33, serializer);
+      case CoreError_SoundCueTooLarge(maxBytes: final maxBytes):
+        sse_encode_i_32(34, serializer);
         sse_encode_CastedPrimitive_u_64(maxBytes, serializer);
       case CoreError_SoundCueTooLong(maxSecs: final maxSecs):
-        sse_encode_i_32(34, serializer);
+        sse_encode_i_32(35, serializer);
         sse_encode_u_32(maxSecs, serializer);
       case CoreError_SoundCueUnsupportedFormat():
-        sse_encode_i_32(35, serializer);
-      case CoreError_Internal(message: final message):
         sse_encode_i_32(36, serializer);
+      case CoreError_Internal(message: final message):
+        sse_encode_i_32(37, serializer);
         sse_encode_String(message, serializer);
     }
   }
@@ -9464,10 +9473,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case CoreSessionState_Connected(
         clientId: final clientId,
         channelId: final channelId,
+        screenShareSupported: final screenShareSupported,
       ):
         sse_encode_i_32(2, serializer);
         sse_encode_i_32(clientId, serializer);
         sse_encode_CastedPrimitive_u_64(channelId, serializer);
+        sse_encode_bool(screenShareSupported, serializer);
       case CoreSessionState_Reconnecting(
         attempt: final attempt,
         delayMs: final delayMs,

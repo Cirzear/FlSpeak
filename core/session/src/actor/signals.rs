@@ -240,20 +240,8 @@ impl Actor {
             SessionSignal::StreamJoinResponseResolved(response) => {
                 self.handle_stream_join_response_resolved(response);
             }
-            SessionSignal::StreamCommandFinished {
-                epoch,
-                stream_epoch,
-                require_matching_epoch,
-                outcome,
-                reply,
-            } => {
-                self.handle_stream_command_finished(
-                    epoch,
-                    stream_epoch,
-                    require_matching_epoch,
-                    outcome,
-                    reply,
-                );
+            SessionSignal::StreamCommandFinished(finished) => {
+                self.handle_stream_command_finished(finished);
             }
             SessionSignal::ConnectionInfo { epoch, items } => {
                 if epoch != self.connection_epoch {

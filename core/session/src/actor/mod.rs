@@ -515,13 +515,7 @@ pub(crate) enum SessionSignal {
     /// `JoinRequest::accept` / `deny` 异步响应完成。
     StreamJoinResponseResolved(StreamJoinResponse),
     /// 屏幕共享控制/信令异步网络等待完成回投。
-    StreamCommandFinished {
-        epoch: u64,
-        stream_epoch: u64,
-        require_matching_epoch: bool,
-        outcome: Result<(), tsclient_rs::stream::StreamError>,
-        reply: oneshot::Sender<Result<(), SessionError>>,
-    },
+    StreamCommandFinished(streams::StreamCommandFinish),
     /// `notifyconnectioninfo`：服务器返回自身连接的权威统计。
     ConnectionInfo {
         epoch: u64,
@@ -1691,6 +1685,7 @@ mod tests {
         actor.set_state(SessionState::Connected {
             client_id: 1,
             channel_id: 10,
+            screen_share_supported: false,
         });
         let ch10 = ChannelView {
             icon_id: None,
@@ -1775,6 +1770,7 @@ mod tests {
         actor.set_state(SessionState::Connected {
             client_id: 1,
             channel_id: 10,
+            screen_share_supported: false,
         });
         let ch10 = ChannelView {
             icon_id: None,
@@ -1834,6 +1830,7 @@ mod tests {
         actor.set_state(SessionState::Connected {
             client_id: 1,
             channel_id: 10,
+            screen_share_supported: false,
         });
         let ch10 = ChannelView {
             icon_id: None,

@@ -758,6 +758,7 @@ async fn realtime_channel_events_cover_all_six_notifications_cascade_delete_and_
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 10,
+                screen_share_supported: false,
             };
             actor.set_fallback_sync_interval(None);
 
@@ -1109,6 +1110,7 @@ async fn refresh_snapshot_resolves_codec_for_discovered_channel_when_self_channe
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 0,
+                screen_share_supported: false,
             };
             let mut events = actor.events.subscribe();
 
@@ -1176,6 +1178,7 @@ async fn refresh_snapshot_falls_back_to_channelinfo_for_discovered_channel_when_
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 0,
+                screen_share_supported: false,
             };
             let mut events = actor.events.subscribe();
 
@@ -1244,6 +1247,7 @@ async fn refresh_snapshot_reads_target_channel_codec_after_move_when_previous_ch
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 10,
+                screen_share_supported: false,
             };
             let mut events = actor.events.subscribe();
 
@@ -1309,6 +1313,7 @@ async fn refresh_snapshot_skips_codec_unavailable_when_self_channel_is_still_unk
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 0,
+                screen_share_supported: false,
             };
             let mut events = actor.events.subscribe();
 

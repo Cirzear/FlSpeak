@@ -531,6 +531,7 @@
   "noticeScreenShareAudioEchoWarning": "System audio may include channel voice and cause echo.",
   "noticeScreenShareWindowAudioUnavailable": "Could not capture this window's audio; sharing video only.",
   "noticeScreenShareAudioEnded": "Shared audio stopped; continuing with video only.",
+  "noticeScreenShareUnsupported": "This server does not support screen sharing.",
   "noticeUnknown": "The operation failed.",
   "errorInvalidAddress": "The server address is invalid.",
   "errorBlockedAddress": "This address is blocked.",

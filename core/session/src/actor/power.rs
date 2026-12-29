@@ -567,6 +567,7 @@ mod tests {
         actor.state = SessionState::Connected {
             client_id: 1,
             channel_id: 5,
+            screen_share_supported: false,
         };
         actor.capture_active = true;
         actor.sync_voice_gate();

@@ -891,5 +891,81 @@ void main() {
       expect(data.initialView.isLocallyMuted('uid-bravo'), isTrue);
       expect(data.initialView.soundCues, customCue);
     });
+
+    test('hydrates screenShareSupported from connected snapshot and resets on disconnect or unsupported reconnect', () async {
+      final supportedData = buildHydratedBootstrapData(
+        _sampleHydration(
+          state: const CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: true,
+          ),
+        ),
+      );
+      expect(supportedData.initialView.screenShareSupported, isTrue);
+
+      final unsupportedData = buildHydratedBootstrapData(
+        _sampleHydration(
+          state: const CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: false,
+          ),
+        ),
+      );
+      expect(unsupportedData.initialView.screenShareSupported, isFalse);
+
+      final disconnectedData = buildHydratedBootstrapData(
+        _sampleHydration(
+          state: const CoreSessionState.disconnected(),
+          activeServerId: null,
+        ),
+      );
+      expect(disconnectedData.initialView.screenShareSupported, isFalse);
+
+      final events = StreamController<CoreEvent>.broadcast();
+      addTearDown(events.close);
+      final core = _FakeCoreSession(
+        hydrationResult: _sampleHydration(
+          state: const CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: true,
+          ),
+        ),
+        eventsController: events,
+      );
+      final bootstrap = await SessionBootstrap.capture(core, reattached: true);
+      addTearDown(bootstrap.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          sessionBootstrapProvider.overrideWithValue(bootstrap),
+          initialAppLifecycleStateProvider.overrideWithValue(
+            AppLifecycleState.resumed,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(sessionViewProvider).screenShareSupported, isTrue);
+
+      events.add(const CoreEvent.state(state: CoreSessionState.disconnected()));
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(sessionViewProvider).screenShareSupported, isFalse);
+
+      events.add(
+        const CoreEvent.state(
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 10,
+            screenShareSupported: false,
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(sessionViewProvider).screenShareSupported, isFalse);
+    });
   });
 }

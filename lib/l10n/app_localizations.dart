@@ -1937,6 +1937,12 @@ abstract class AppLocalizations {
   /// **'Shared audio stopped; continuing with video only.'**
   String get noticeScreenShareAudioEnded;
 
+  /// No description provided for @noticeScreenShareUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not support screen sharing.'**
+  String get noticeScreenShareUnsupported;
+
   /// No description provided for @noticeUnknown.
   ///
   /// In en, this message translates to:

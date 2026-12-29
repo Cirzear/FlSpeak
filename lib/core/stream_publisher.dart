@@ -564,12 +564,20 @@ class StreamPublisherController extends _StreamPublisherControllerBase
       return true;
     } catch (e, st) {
       if (!failureLogged) {
-        logError(
-          'Screen share start failed',
-          target: 'stream',
-          error: e,
-          stackTrace: st,
-        );
+        if (e is CoreError_ScreenShareUnsupported) {
+          logWarn(
+            'Screen share rejected: server does not support screen sharing',
+            target: 'stream',
+            fields: <String, dynamic>{'code': 'screen_share_unsupported'},
+          );
+        } else {
+          logError(
+            'Screen share start failed',
+            target: 'stream',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
       if (_isCurrentGeneration(currentGeneration)) {
         await _disposeAllResources();

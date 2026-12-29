@@ -414,6 +414,7 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 5,
+                screen_share_supported: false,
             };
             let epoch2 = actor.connection_epoch;
             actor
@@ -468,6 +469,7 @@ async fn channel_kick_keeps_connection_alive_while_server_kick_and_ban_stop_reco
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 5,
+                screen_share_supported: false,
             };
             let epoch3 = actor.connection_epoch;
             actor
@@ -544,6 +546,7 @@ async fn outbound_voice_is_not_blocked_by_slow_actor_commands() {
             actor.state = SessionState::Connected {
                 client_id: 1,
                 channel_id: 1,
+                screen_share_supported: false,
             };
             actor.self_channel_id = 1;
             actor.capture_active = true;
@@ -793,6 +796,7 @@ async fn connection_loss_without_reconnect_and_server_removal_clear_active_serve
         actor.state = SessionState::Connected {
             client_id: 1,
             channel_id: 5,
+            screen_share_supported: false,
         };
         actor.active_server_id = Some("srv.example.com:9987".into());
         actor.network_monitor = Some(crate::network::NetworkMonitor::new());

@@ -327,10 +327,19 @@ abstract class _SessionControllerBase extends Notifier<SessionView> {
   Stream<VoiceLevels> get levels => _levels.stream;
   Stream<String> get avatarUpdates => _avatarUpdates.stream;
 
+  void _notifyScreenShareUnsupported() {
+    ref
+        .read(noticeCenterProvider.notifier)
+        .showCode(NoticeCode.screenShareUnsupported, tone: NoticeTone.info);
+  }
+
   void _notifyCoreError(CoreError error) {
-    if (ref.mounted) {
-      _notify(describeCoreError(error, ref.read(appLocalizationsProvider)));
+    if (!ref.mounted) return;
+    if (error is CoreError_ScreenShareUnsupported) {
+      _notifyScreenShareUnsupported();
+      return;
     }
+    _notify(describeCoreError(error, ref.read(appLocalizationsProvider)));
   }
 
   void _notify(

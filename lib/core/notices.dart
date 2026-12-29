@@ -9,6 +9,7 @@ enum NoticeCode {
   screenShareAudioEchoWarning,
   screenShareWindowAudioUnavailable,
   screenShareAudioEnded,
+  screenShareUnsupported,
 }
 
 /// 瞬时提示点击后触发的导航动作。

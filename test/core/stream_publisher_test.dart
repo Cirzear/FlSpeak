@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show Locale;
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flspeak/core/logging/json_lines_file_observer.dart';
+import 'package:flspeak/core/logging/logger.dart';
+import 'package:flspeak/core/models.dart';
 import 'package:flspeak/core/notices.dart';
 import 'package:flspeak/core/platform/android_audio_permission.dart';
 import 'package:flspeak/core/platform/android_session_service.dart';
@@ -9,12 +13,14 @@ import 'package:flspeak/core/preferences.dart';
 import 'package:flspeak/core/providers.dart';
 import 'package:flspeak/core/stream_publisher.dart';
 import 'package:flspeak/core/stream_viewer.dart';
+import 'package:flspeak/l10n/app_localizations.dart';
 import 'package:flspeak_ffi/flspeak_ffi.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:talker/talker.dart';
 
 class _FakeCoreSession extends Fake implements CoreSession {
   _FakeCoreSession(this.eventsController, {this.callLog});
@@ -23,6 +29,7 @@ class _FakeCoreSession extends Fake implements CoreSession {
   final List<String>? callLog;
   final startedShares =
       <({String name, bool audio, int bitrate, int viewerLimit})>[];
+  final joinedStreams = <({String streamId, int sourceClid})>[];
   int stopShareCalls = 0;
   Exception? startScreenShareError;
   final joinResponses = <({int viewerClid, bool accept, String offerSdp})>[];
@@ -56,6 +63,14 @@ class _FakeCoreSession extends Fake implements CoreSession {
 
   @override
   Future<void> setPowerMode({required CorePowerMode mode}) async {}
+
+  @override
+  Future<void> joinStream({
+    required String streamId,
+    required int sourceClid,
+  }) async {
+    joinedStreams.add((streamId: streamId, sourceClid: sourceClid));
+  }
 
   @override
   Future<void> startScreenShare({
@@ -813,7 +828,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -886,7 +905,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1099,7 +1122,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1197,7 +1224,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1312,7 +1343,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1361,7 +1396,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1470,7 +1509,11 @@ void main() {
         container.read(sessionViewProvider);
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         pump();
@@ -1534,7 +1577,11 @@ void main() {
         container.read(sessionViewProvider);
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -1625,7 +1672,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1701,7 +1752,11 @@ void main() {
         container.read(sessionViewProvider);
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -1796,7 +1851,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -1935,7 +1994,11 @@ void main() {
 
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2081,7 +2144,11 @@ void main() {
       addTearDown(sub.close);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2130,7 +2197,11 @@ void main() {
       addTearDown(sub.close);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2196,7 +2267,11 @@ void main() {
 
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -2255,7 +2330,11 @@ void main() {
 
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -2316,7 +2395,11 @@ void main() {
 
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -2379,7 +2462,11 @@ void main() {
 
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -2471,7 +2558,11 @@ void main() {
 
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2578,7 +2669,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2706,7 +2801,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2870,7 +2969,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -2974,7 +3077,11 @@ void main() {
         container.read(sessionViewProvider);
         events.add(
           const CoreEvent.state(
-            state: CoreSessionState.connected(clientId: 1, channelId: 5),
+            state: CoreSessionState.connected(
+              clientId: 1,
+              channelId: 5,
+              screenShareSupported: true,
+            ),
           ),
         );
         await _pumpEventQueue();
@@ -3049,7 +3156,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -3142,7 +3253,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -3348,7 +3463,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -3423,7 +3542,11 @@ void main() {
       container.read(sessionViewProvider);
       events.add(
         const CoreEvent.state(
-          state: CoreSessionState.connected(clientId: 1, channelId: 5),
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
         ),
       );
       await _pumpEventQueue();
@@ -3476,5 +3599,159 @@ void main() {
           .updateWindowState(minimized: false);
       expect(renderer.srcObject, isNull);
     });
+
+    test('cleans up local capture and surfaces info notice when core startScreenShare throws screenShareUnsupported', () async {
+      final previousTalker = talker;
+      final testTalker = Talker(
+        logger: TalkerLogger(formatter: const PlainLoggerFormatter()),
+        settings: TalkerSettings(useConsoleLogs: false),
+      );
+      talker = testTalker;
+      addTearDown(() => talker = previousTalker);
+
+      final events = StreamController<CoreEvent>.broadcast();
+      final core = _FakeCoreSession(events)
+        ..startScreenShareError = const CoreError.screenShareUnsupported();
+      final videoTrack = _FakeMediaStreamTrack(
+        trackId: 'video-unsupported',
+        trackKind: 'video',
+      );
+      final displayStream = _FakeMediaStream(
+        'unsupported-display-stream',
+        videoTracks: [videoTrack],
+      );
+      final bindings = _FakePublisherWebRtcBindings(
+        displayStream: displayStream,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          webRtcBindingsProvider.overrideWithValue(bindings),
+        ],
+      );
+      addTearDown(() async {
+        await events.close();
+        container.dispose();
+      });
+
+      container.read(sessionViewProvider);
+      events.add(
+        const CoreEvent.state(
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: true,
+          ),
+        ),
+      );
+      await _pumpEventQueue();
+
+      final started = await container
+          .read(sessionViewProvider.notifier)
+          .startScreenShare(sourceId: 'screen:0', sourceName: 'Display 0');
+      expect(started, isFalse);
+      expect(videoTrack.isStopped, isTrue);
+      expect(displayStream.disposed, isTrue);
+      expect(container.read(streamPublisherProvider).isActive, isFalse);
+      final notices = container.read(noticeCenterProvider);
+      expect(notices, hasLength(1));
+      expect(notices.single.code, NoticeCode.screenShareUnsupported);
+      expect(notices.single.tone, NoticeTone.info);
+
+      final errorLogs = testTalker.history
+          .where((entry) => entry.logLevel == LogLevel.error)
+          .toList();
+      expect(errorLogs, isEmpty);
+      final unsupportedLogs = testTalker.history
+          .whereType<StructuredTalkerLog>()
+          .where(
+            (entry) =>
+                entry.title == 'stream' &&
+                entry.logLevel == LogLevel.warning &&
+                entry.fields?['code'] == 'screen_share_unsupported',
+          )
+          .toList();
+      expect(unsupportedLogs, hasLength(1));
+    });
+
+    test('SessionController short-circuits startScreenShare and watchStream when screenShareSupported is false', () async {
+      final events = StreamController<CoreEvent>.broadcast();
+      final core = _FakeCoreSession(events);
+      final bindings = _FakePublisherWebRtcBindings();
+
+      final container = ProviderContainer(
+        overrides: [
+          coreSessionProvider.overrideWithValue(core),
+          webRtcBindingsProvider.overrideWithValue(bindings),
+        ],
+      );
+      addTearDown(() async {
+        await events.close();
+        container.dispose();
+      });
+
+      container.read(sessionViewProvider);
+      events.add(
+        const CoreEvent.state(
+          state: CoreSessionState.connected(
+            clientId: 1,
+            channelId: 5,
+            screenShareSupported: false,
+          ),
+        ),
+      );
+      await _pumpEventQueue();
+
+      final started = await container
+          .read(sessionViewProvider.notifier)
+          .startScreenShare(sourceId: 'screen:0', sourceName: 'Display 0');
+      expect(started, isFalse);
+      expect(bindings.displayMediaRequests, 0);
+      expect(core.startedShares, isEmpty);
+      expect(container.read(streamPublisherProvider).isActive, isFalse);
+      expect(container.read(noticeCenterProvider), hasLength(1));
+      expect(
+        container.read(noticeCenterProvider).single.code,
+        NoticeCode.screenShareUnsupported,
+      );
+      expect(container.read(noticeCenterProvider).single.tone, NoticeTone.info);
+
+      const stream = StreamView(
+        id: 'stream-unsupported',
+        clientId: 2,
+        name: 'Peer Screen',
+        hasAudio: false,
+      );
+      final watched = await container
+          .read(sessionViewProvider.notifier)
+          .watchStream(stream);
+      expect(watched, isFalse);
+      expect(core.joinedStreams, isEmpty);
+      expect(container.read(sessionViewProvider).watchingStreamId, isNull);
+      expect(container.read(noticeCenterProvider), hasLength(1));
+      expect(
+        container.read(noticeCenterProvider).single.code,
+        NoticeCode.screenShareUnsupported,
+      );
+      expect(container.read(noticeCenterProvider).single.tone, NoticeTone.info);
+    });
+
+    test(
+      'describeCoreError maps screenShareUnsupported to localized notice copy',
+      () {
+        final en = lookupAppLocalizations(const Locale('en'));
+        final zh = lookupAppLocalizations(const Locale('zh'));
+
+        expect(
+          describeCoreError(const CoreError.screenShareUnsupported(), en),
+          en.noticeScreenShareUnsupported,
+        );
+        expect(
+          describeCoreError(const CoreError.screenShareUnsupported(), zh),
+          zh.noticeScreenShareUnsupported,
+        );
+      },
+    );
   });
 }

@@ -343,12 +343,20 @@ class _FakeWidgetWebRtcBindings extends WebRtcBindings {
 }
 
 class _Session extends SessionController {
+  _Session({this.screenShareSupported = true});
+
+  final bool screenShareSupported;
+
   @override
-  SessionView build() => const SessionView(
-    state: CoreSessionState.connected(clientId: 1, channelId: 5),
+  SessionView build() => SessionView(
+    state: CoreSessionState.connected(
+      clientId: 1,
+      channelId: 5,
+      screenShareSupported: screenShareSupported,
+    ),
     activeServerId: 'test',
     connectionEpoch: 1,
-    channels: [
+    channels: const [
       ChannelView(
         id: 5,
         parentId: 0,
@@ -364,7 +372,7 @@ class _Session extends SessionController {
         order: 0,
       ),
     ],
-    clients: [
+    clients: const [
       ClientView(id: 1, nickname: 'Me', uid: 'uid-me', channelId: 5),
       ClientView(id: 2, nickname: 'Alice', uid: 'uid-alice', channelId: 5),
     ],
@@ -392,11 +400,18 @@ class _ConnectingSession extends _Session {
   );
 }
 
+class _ActiveStreamPublisher extends StreamPublisherController {
+  @override
+  StreamPublisherState build() => const StreamPublisherState(isSharing: true);
+}
+
 Future<ProviderContainer> _mount(
   WidgetTester tester, {
   Size size = const Size(1000, 800),
   _Core? core,
   _FakeWidgetWebRtcBindings? bindings,
+  bool screenShareSupported = true,
+  bool initiallySharing = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -406,7 +421,11 @@ Future<ProviderContainer> _mount(
     overrides: [
       coreSessionProvider.overrideWithValue(core ?? _Core()),
       if (bindings != null) webRtcBindingsProvider.overrideWithValue(bindings),
-      sessionViewProvider.overrideWith(_Session.new),
+      sessionViewProvider.overrideWith(
+        () => _Session(screenShareSupported: screenShareSupported),
+      ),
+      if (initiallySharing)
+        streamPublisherProvider.overrideWith(_ActiveStreamPublisher.new),
     ],
   );
   addTearDown(container.dispose);
@@ -434,6 +453,8 @@ Future<ProviderContainer> _mountChannelPanel(
   required _FakeWidgetWebRtcBindings bindings,
   AndroidSessionServiceGateway? androidService,
   PreferencesStore? prefsStore,
+  bool screenShareSupported = true,
+  bool initiallySharing = false,
 }) async {
   tester.view.physicalSize = const Size(1000, 800);
   tester.view.devicePixelRatio = 1;
@@ -447,7 +468,11 @@ Future<ProviderContainer> _mountChannelPanel(
         androidSessionServiceProvider.overrideWithValue(androidService),
       if (prefsStore != null)
         preferencesStoreProvider.overrideWithValue(prefsStore),
-      sessionViewProvider.overrideWith(_Session.new),
+      sessionViewProvider.overrideWith(
+        () => _Session(screenShareSupported: screenShareSupported),
+      ),
+      if (initiallySharing)
+        streamPublisherProvider.overrideWith(_ActiveStreamPublisher.new),
     ],
   );
   addTearDown(container.dispose);
@@ -2321,6 +2346,98 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(titleFinder, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'desktop and compact layouts gate screen share toggles on server capability',
+    (tester) async {
+      // Desktop voice status card hides toggle when screenShareSupported is false.
+      final desktopContainer = await _mountChannelPanel(
+        tester,
+        core: _Core(),
+        bindings: _FakeWidgetWebRtcBindings(),
+        screenShareSupported: false,
+      );
+      expect(
+        find.byKey(const ValueKey('voice-screen-share-toggle')),
+        findsNothing,
+      );
+
+      // Enabling capability shows the desktop toggle.
+      final desktopSession =
+          desktopContainer.read(sessionViewProvider.notifier) as _Session;
+      desktopSession.publishView(
+        desktopContainer
+            .read(sessionViewProvider)
+            .copyWith(
+              state: const CoreSessionState.connected(
+                clientId: 1,
+                channelId: 5,
+                screenShareSupported: true,
+              ),
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('voice-screen-share-toggle')),
+        findsOneWidget,
+      );
+
+      // Compact layout hides toggle when screenShareSupported is false.
+      final compactContainer = await _mount(
+        tester,
+        size: const Size(390, 844),
+        screenShareSupported: false,
+      );
+      expect(
+        find.byKey(const ValueKey('compact-screen-share-toggle')),
+        findsNothing,
+      );
+
+      // Enabling capability shows the compact toggle.
+      final compactSession =
+          compactContainer.read(sessionViewProvider.notifier) as _Session;
+      compactSession.publishView(
+        compactContainer
+            .read(sessionViewProvider)
+            .copyWith(
+              state: const CoreSessionState.connected(
+                clientId: 1,
+                channelId: 5,
+                screenShareSupported: true,
+              ),
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('compact-screen-share-toggle')),
+        findsOneWidget,
+      );
+
+      // Active publisher keeps both desktop and compact toggles visible to allow stopping even when unsupported.
+      await _mountChannelPanel(
+        tester,
+        core: _Core(),
+        bindings: _FakeWidgetWebRtcBindings(),
+        screenShareSupported: false,
+        initiallySharing: true,
+      );
+      expect(
+        find.byKey(const ValueKey('voice-screen-share-toggle')),
+        findsOneWidget,
+      );
+
+      await _mount(
+        tester,
+        size: const Size(390, 844),
+        screenShareSupported: false,
+        initiallySharing: true,
+      );
+      expect(
+        find.byKey(const ValueKey('compact-screen-share-toggle')),
+        findsOneWidget,
+      );
     },
   );
 
