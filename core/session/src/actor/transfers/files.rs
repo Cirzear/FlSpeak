@@ -184,6 +184,12 @@ impl Actor {
                                 "S3 upload failed"
                             );
                         }
+                        if !cancelled {
+                            let _ = signals.send(SessionSignal::FileTransferOutcome {
+                                epoch,
+                                succeeded: false,
+                            });
+                        }
                         let _ = events.send(SessionEvent::TransferFinished {
                             id,
                             error: (!cancelled).then(|| err.to_string()),
@@ -289,6 +295,12 @@ impl Actor {
                     "TCP upload failed"
                 ),
             }
+            if !cancelled {
+                let _ = signals.send(SessionSignal::FileTransferOutcome {
+                    epoch,
+                    succeeded: outcome.is_ok(),
+                });
+            }
             let _ = events.send(SessionEvent::TransferFinished {
                 id,
                 error: if cancelled {
@@ -362,11 +374,20 @@ impl Actor {
                 "S3 upload completion failed"
             ),
         }
+        let succeeded = error.is_none();
         let _ = self.events.send(SessionEvent::TransferFinished {
             id,
             error,
             cancelled: false,
         });
+        if epoch == self.connection_epoch {
+            let cue = if succeeded {
+                audio::cues::SoundCueKind::FileTransferComplete
+            } else {
+                audio::cues::SoundCueKind::FileTransferFailed
+            };
+            self.play_cue(cue, false, false);
+        }
     }
 
     pub(in crate::actor) async fn download_file(
@@ -454,6 +475,7 @@ impl Actor {
                 "file download started"
             );
             let events = self.events.clone();
+            let signals = self.signals.clone();
             let epoch = self.connection_epoch;
             let current = Arc::clone(&self.epoch);
             let transfer_guard = ActiveTransferGuard::enter(&self.active_transfers);
@@ -471,6 +493,12 @@ impl Actor {
                 )
                 .await;
                 let cancelled = matches!(outcome, Err(SessionError::TransferCancelled));
+                if !cancelled {
+                    let _ = signals.send(SessionSignal::FileTransferOutcome {
+                        epoch,
+                        succeeded: outcome.is_ok(),
+                    });
+                }
                 let _ = events.send(SessionEvent::TransferFinished {
                     id,
                     error: if cancelled {
@@ -548,6 +576,12 @@ impl Actor {
             .await;
             let _ = signals.send(SessionSignal::TransferFinishedCleanup { id });
             let cancelled = matches!(outcome, Err(SessionError::TransferCancelled));
+            if !cancelled {
+                let _ = signals.send(SessionSignal::FileTransferOutcome {
+                    epoch,
+                    succeeded: outcome.is_ok(),
+                });
+            }
             let _ = events.send(SessionEvent::TransferFinished {
                 id,
                 error: if cancelled {

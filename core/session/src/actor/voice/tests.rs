@@ -798,6 +798,8 @@ async fn resolve_self_flags_and_client_events_maintain_authoritative_state() {
             epoch: 4,
             id: 2,
             channel_id: 9,
+            invoker_id: 0,
+            reason_id: 0,
         })
         .await;
     let moved = events.try_recv().unwrap();
@@ -842,7 +844,11 @@ async fn resolve_self_flags_and_client_events_maintain_authoritative_state() {
     ));
 
     actor
-        .handle_signal(SessionSignal::ClientLeft { epoch: 4, id: 9 })
+        .handle_signal(SessionSignal::ClientLeft {
+            epoch: 4,
+            id: 9,
+            reason_id: 8,
+        })
         .await;
     assert!(matches!(
         events.try_recv().unwrap(),

@@ -220,6 +220,8 @@ mixin _SessionVoiceStreamsMixin on _SessionControllerBase {
       enabled: config.enabled,
       volumePercent: clamped,
       events: config.events,
+      activePack: ref.mounted ? state.soundCues.activePack : config.activePack,
+      packFiles: ref.mounted ? state.soundCues.packFiles : config.packFiles,
       customFiles: ref.mounted
           ? state.soundCues.customFiles
           : config.customFiles,
@@ -270,6 +272,29 @@ mixin _SessionVoiceStreamsMixin on _SessionControllerBase {
   Future<bool> clearCustomSoundCue(String cueId) async {
     try {
       await ref.read(coreSessionProvider).clearCustomSoundCue(cueId: cueId);
+      return ref.mounted;
+    } on CoreError catch (error) {
+      if (ref.mounted) _notifyCoreError(error);
+      return false;
+    }
+  }
+
+  Future<CoreSoundPackImportReport?> importSoundPack(String archivePath) async {
+    try {
+      final report = await ref
+          .read(coreSessionProvider)
+          .importSoundPack(archivePath: archivePath);
+      if (!ref.mounted) return null;
+      return report;
+    } on CoreError catch (error) {
+      if (ref.mounted) _notifyCoreError(error);
+      return null;
+    }
+  }
+
+  Future<bool> clearSoundPack() async {
+    try {
+      await ref.read(coreSessionProvider).clearSoundPack();
       return ref.mounted;
     } on CoreError catch (error) {
       if (ref.mounted) _notifyCoreError(error);

@@ -135,7 +135,12 @@ fn decodes_all_thirteen_builtin_ogg_opus_assets() {
         .join("..")
         .join("assets")
         .join("sounds");
+    let mut decoded_count = 0usize;
     for cue in SoundCueKind::ALL {
+        if !cue.has_builtin() {
+            continue;
+        }
+        decoded_count += 1;
         let path = assets_dir.join(format!("{}.ogg", cue.id()));
         let bytes = std::fs::read(&path)
             .unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
@@ -157,6 +162,7 @@ fn decodes_all_thirteen_builtin_ogg_opus_assets() {
         assert!(pcm.iter().all(|s| s.is_finite()), "cue={}", cue.id());
         assert!(pcm[0].abs() <= 0.02 && pcm[pcm.len() - 1].abs() <= 0.02);
     }
+    assert_eq!(decoded_count, 13);
 }
 
 #[test]

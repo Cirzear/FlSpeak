@@ -1521,7 +1521,7 @@ impl KeychainProvider for WindowsCredentialProvider {
             return Err("Windows Credential Manager returned null credential".to_string());
         }
         // SAFETY: `CredReadW` succeeded and `cred_ptr` is freed unconditionally with `CredFree`.
-        let result = unsafe {
+        unsafe {
             let cred = &*cred_ptr;
             let len = cred.CredentialBlobSize as usize;
             let out = if cred.CredentialBlob.is_null() || len != MASTER_KEY_LEN {
@@ -1534,8 +1534,7 @@ impl KeychainProvider for WindowsCredentialProvider {
             };
             CredFree(cred_ptr.cast());
             out
-        };
-        result
+        }
     }
 
     fn store_master_key(&self, key: &[u8; MASTER_KEY_LEN]) -> Result<(), String> {

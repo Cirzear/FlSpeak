@@ -1383,7 +1383,7 @@ fn cues_respect_deafen_bypass_group_interrupt_concurrency_cap_and_rms_isolation(
         crate::cues::CueGroup::Connection,
         crate::cues::CueGroup::Channel,
         crate::cues::CueGroup::Poke,
-        crate::cues::CueGroup::DirectMessage,
+        crate::cues::CueGroup::Chat,
         crate::cues::CueGroup::Microphone,
     ] {
         cap_pipeline.enqueue_cue(group, cue.clone(), 0.6, false);

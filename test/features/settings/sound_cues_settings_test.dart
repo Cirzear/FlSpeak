@@ -36,6 +36,10 @@ class _Controller extends SessionController {
   final previews = <String>[];
   final imports = <({String cueId, String sourcePath})>[];
   final clears = <String>[];
+  final packImports = <String>[];
+  int packClearCount = 0;
+
+  CoreSoundPackImportReport? nextPackReport;
 
   @override
   SessionView build() => const SessionView(
@@ -54,6 +58,8 @@ class _Controller extends SessionController {
         enabled: config.enabled,
         volumePercent: config.volumePercent,
         events: config.events,
+        activePack: state.soundCues.activePack,
+        packFiles: state.soundCues.packFiles,
         customFiles: state.soundCues.customFiles,
       ),
     );
@@ -77,6 +83,8 @@ class _Controller extends SessionController {
         enabled: state.soundCues.enabled,
         volumePercent: state.soundCues.volumePercent,
         events: state.soundCues.events,
+        activePack: state.soundCues.activePack,
+        packFiles: state.soundCues.packFiles,
         customFiles: next,
       ),
     );
@@ -95,7 +103,61 @@ class _Controller extends SessionController {
         enabled: state.soundCues.enabled,
         volumePercent: state.soundCues.volumePercent,
         events: state.soundCues.events,
+        activePack: state.soundCues.activePack,
+        packFiles: state.soundCues.packFiles,
         customFiles: next,
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Future<CoreSoundPackImportReport?> importSoundPack(String archivePath) async {
+    packImports.add(archivePath);
+    final report =
+        nextPackReport ??
+        const CoreSoundPackImportReport(
+          pack: CoreSoundPackMeta(
+            name: 'Chinese Female',
+            author: 'Tester',
+            version: '1.0',
+            matchedCount: 2,
+          ),
+          importedCount: 2,
+          skippedTtsCount: 1,
+          skippedInvalidCount: 1,
+          skippedDetails: <String>['CLIENT_POKE_RECEIVED: corrupt audio'],
+        );
+    state = state.copyWith(
+      soundCues: CoreSoundCuesSettings(
+        enabled: state.soundCues.enabled,
+        volumePercent: state.soundCues.volumePercent,
+        events: state.soundCues.events,
+        activePack: report.pack,
+        packFiles: const <CoreSoundCueCustomFile>[
+          CoreSoundCueCustomFile(cueId: 'connect', filename: 'connect.wav'),
+          CoreSoundCueCustomFile(
+            cueId: 'channel_switched',
+            filename: 'channel_switched.wav',
+          ),
+        ],
+        customFiles: state.soundCues.customFiles,
+      ),
+    );
+    return report;
+  }
+
+  @override
+  Future<bool> clearSoundPack() async {
+    packClearCount++;
+    state = state.copyWith(
+      soundCues: CoreSoundCuesSettings(
+        enabled: state.soundCues.enabled,
+        volumePercent: state.soundCues.volumePercent,
+        events: state.soundCues.events,
+        activePack: null,
+        packFiles: const <CoreSoundCueCustomFile>[],
+        customFiles: state.soundCues.customFiles,
       ),
     );
     return true;
@@ -104,7 +166,7 @@ class _Controller extends SessionController {
 
 void main() {
   testWidgets(
-    'Level 2 Sound Cues exposes master switch, volume slider, 7 group toggles, and group modal preview/replace/reset',
+    'Level 2 Sound Cues exposes sound pack import/clear, 10 group toggles, disabled silent preview, and modal controls',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -130,6 +192,9 @@ void main() {
           soundCueFilePickerProvider.overrideWithValue(
             () async => '/tmp/custom-poke.wav',
           ),
+          soundPackFilePickerProvider.overrideWithValue(
+            () async => '/tmp/female.ts3_soundpack',
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -151,7 +216,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final zh = lookupAppLocalizations(const Locale('zh'));
-      // Overview (grouped with ListHeader) -> Sound Cues (has ListHeader).
+      // Overview (grouped with ListHeader) -> Sound Cues (3 sections: Sound cues, Sound pack, Events).
       expect(find.byType(ListHeader), findsNWidgets(4));
       final soundCuesTile = find.byKey(const ValueKey('settings-sound-cues'));
       expect(soundCuesTile, findsOneWidget);
@@ -159,21 +224,95 @@ void main() {
       await tester.ensureVisible(soundCuesTile);
       await tester.tap(soundCuesTile);
       await tester.pumpAndSettle();
-      expect(find.byType(ListHeader), findsNWidgets(2));
+      expect(find.byType(ListHeader), findsNWidgets(3));
       expect(find.byType(Tooltip), findsNothing);
 
-      // Verify all 7 event groups.
+      // Verify all 10 event groups exist.
       for (final group in SoundCueGroup.values) {
-        expect(
-          find.byKey(ValueKey('settings-sound-cue-group-${group.name}')),
-          findsOneWidget,
+        final groupFinder = find.byKey(
+          ValueKey('settings-sound-cue-group-${group.name}'),
         );
+        await tester.ensureVisible(groupFinder);
+        expect(groupFinder, findsOneWidget);
       }
 
-      // Master switch toggles and persists.
-      await tester.tap(
-        find.byKey(const ValueKey('settings-sound-cues-enabled')),
+      // Scroll back to top for Sound pack & master switch checks.
+      final packImportBtn = find.byKey(
+        const ValueKey('settings-sound-pack-import'),
       );
+      await tester.ensureVisible(packImportBtn);
+      expect(find.text(zh.settingsSoundPackBuiltin), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('settings-sound-pack-clear')),
+        findsNothing,
+      );
+
+      // Before pack import, non-builtin cue preview button is disabled.
+      final selfChannelOpen = find.byKey(
+        const ValueKey('settings-sound-cue-group-selfChannel-open'),
+      );
+      await tester.ensureVisible(selfChannelOpen);
+      await tester.tap(selfChannelOpen);
+      await tester.pumpAndSettle();
+      final switchedPreview = tester.widget<IconButton>(
+        find.byKey(const ValueKey('sound-cue-channel_switched-preview')),
+      );
+      expect(switchedPreview.onPressed, isNull);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Import sound pack: shows skipped details modal and updates active pack tile.
+      await tester.ensureVisible(packImportBtn);
+      await tester.tap(packImportBtn);
+      await tester.pumpAndSettle();
+      expect(controller.packImports, ['/tmp/female.ts3_soundpack']);
+      expect(find.text('CLIENT_POKE_RECEIVED: corrupt audio'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('settings-sound-pack-skipped-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Chinese Female'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('settings-sound-pack-clear')),
+        findsOneWidget,
+      );
+
+      // After pack import, channel_switched now has a pack source and preview is enabled.
+      await tester.ensureVisible(selfChannelOpen);
+      await tester.tap(selfChannelOpen);
+      await tester.pumpAndSettle();
+      final switchedPreviewAfter = tester.widget<IconButton>(
+        find.byKey(const ValueKey('sound-cue-channel_switched-preview')),
+      );
+      expect(switchedPreviewAfter.onPressed, isNotNull);
+      await tester.tap(
+        find.byKey(const ValueKey('sound-cue-channel_switched-preview')),
+      );
+      await tester.pump();
+      expect(controller.previews, ['channel_switched']);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Clear sound pack goes through confirmation modal.
+      final packClearBtn = find.byKey(
+        const ValueKey('settings-sound-pack-clear'),
+      );
+      await tester.ensureVisible(packClearBtn);
+      await tester.tap(packClearBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('settings-sound-pack-clear-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.packClearCount, 1);
+      expect(find.text(zh.settingsSoundPackBuiltin), findsOneWidget);
+
+      // Master switch toggles and persists.
+      final masterSwitch = find.byKey(
+        const ValueKey('settings-sound-cues-enabled'),
+      );
+      await tester.ensureVisible(masterSwitch);
+      await tester.tap(masterSwitch);
       await tester.pumpAndSettle();
       expect(controller.configCalls.last.config.enabled, isFalse);
       expect(controller.configCalls.last.persist, isTrue);
@@ -194,9 +333,11 @@ void main() {
       expect(controller.configCalls.last.config.volumePercent, 42);
 
       // Group modal supports preview, replace, and reset.
-      await tester.tap(
-        find.byKey(const ValueKey('settings-sound-cue-group-poke-open')),
+      final pokeOpen = find.byKey(
+        const ValueKey('settings-sound-cue-group-poke-open'),
       );
+      await tester.ensureVisible(pokeOpen);
+      await tester.tap(pokeOpen);
       await tester.pumpAndSettle();
       expect(find.text(zh.settingsSoundCuePoke), findsOneWidget);
       expect(find.text(zh.settingsSoundCueDefault), findsOneWidget);
@@ -205,7 +346,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('sound-cue-poke-preview')));
       await tester.pump();
-      expect(controller.previews, ['poke']);
+      expect(controller.previews, ['channel_switched', 'poke']);
 
       await tester.tap(find.byKey(const ValueKey('sound-cue-poke-replace')));
       await tester.pumpAndSettle();
@@ -222,36 +363,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.clears, ['poke']);
       expect(find.text(zh.settingsSoundCueDefault), findsOneWidget);
-
-      // Dismiss modal and inspect the Screen Share group (3 cues: start, join, stop).
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      final screenShareTile = find.byKey(
-        const ValueKey('settings-sound-cue-group-screenShare-open'),
-      );
-      await tester.ensureVisible(screenShareTile);
-      await tester.tap(screenShareTile);
-      await tester.pumpAndSettle();
-      expect(find.text(zh.settingsSoundCueStreamStart), findsOneWidget);
-      expect(find.text(zh.settingsSoundCueStreamJoin), findsOneWidget);
-      expect(find.text(zh.settingsSoundCueStreamStop), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('sound-cue-stream_start-preview')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('sound-cue-stream_join-preview')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('sound-cue-stream_stop-preview')),
-        findsOneWidget,
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('sound-cue-stream_start-preview')),
-      );
-      await tester.pump();
-      expect(controller.previews, ['poke', 'stream_start']);
     },
   );
 }

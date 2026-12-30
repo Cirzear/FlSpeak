@@ -6,7 +6,7 @@ pub use manager::SettingsManager;
 pub use schema::{
     AppSettings, AudioSettings, HotkeyBinding, ImageUploadMode, ImageUploadSettings,
     MemberAudioOverride, NetworkSettings, ResolvedImageUploadSettings, SoundCueEventToggles,
-    SoundCuesSettings, UiSettings,
+    SoundCuesSettings, SoundPackMeta, UiSettings,
 };
 pub use secrets::{
     ImageHostSecrets, KeyWrapProvider, KeychainProvider, SecretStoreError, ServerSecrets,

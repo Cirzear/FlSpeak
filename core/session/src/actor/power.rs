@@ -780,6 +780,8 @@ mod tests {
                 epoch: 7,
                 id: 1,
                 channel_id: 42,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         let emitted = drain_events(&mut events_rx);
@@ -882,6 +884,8 @@ mod tests {
                         epoch: 7,
                         id: 1,
                         channel_id: 99,
+                        invoker_id: 0,
+                        reason_id: 0,
                     })
                     .await;
 

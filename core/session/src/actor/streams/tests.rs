@@ -976,6 +976,8 @@ async fn switching_into_channel_with_existing_streamer_projects_cached_streams()
                 epoch,
                 id: 1,
                 channel_id: 8,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         pump_actor_signals(&mut actor).await;
@@ -1007,6 +1009,8 @@ async fn switching_into_channel_with_existing_streamer_projects_cached_streams()
                 epoch,
                 id: 1,
                 channel_id: 9,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         pump_actor_signals(&mut actor).await;
@@ -1037,6 +1041,8 @@ async fn switching_channel_after_subscribe_all_failure_handles_enter_and_stream_
                 epoch,
                 id: 1,
                 channel_id: 8,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
 
@@ -1172,6 +1178,8 @@ async fn peer_move_leave_unsupported_and_reset_cleanup() {
                 epoch,
                 id: 2,
                 channel_id: 99,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         assert_eq!(
@@ -1186,6 +1194,8 @@ async fn peer_move_leave_unsupported_and_reset_cleanup() {
                 epoch,
                 id: 2,
                 channel_id: 5,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         streams.set_watch_hook(Box::new(|_stream_id, options| {
@@ -1366,6 +1376,8 @@ async fn joining_cancel_awaits_graceful_cleanup_and_allows_immediate_rewatch() {
                 epoch,
                 id: 1,
                 channel_id: 9,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         pump_actor_signals(&mut actor).await;
@@ -1398,6 +1410,8 @@ async fn peer_moved_and_client_updated_refresh_missing_streams() {
                 epoch,
                 id: 2,
                 channel_id: 5,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         actor
@@ -1405,6 +1419,8 @@ async fn peer_moved_and_client_updated_refresh_missing_streams() {
                 epoch,
                 id: 3,
                 channel_id: 5,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         actor
@@ -1412,6 +1428,8 @@ async fn peer_moved_and_client_updated_refresh_missing_streams() {
                 epoch,
                 id: 2,
                 channel_id: 9,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
 
@@ -1447,6 +1465,8 @@ async fn peer_moved_and_client_updated_refresh_missing_streams() {
                 epoch,
                 id: 3,
                 channel_id: 8,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
         let updates = drain_stream_events(&mut events);
@@ -1482,6 +1502,8 @@ async fn stream_commands_do_not_block_actor_and_reject_stale_epochs() {
                 epoch,
                 id: 1,
                 channel_id: 9,
+                invoker_id: 0,
+                reason_id: 0,
             })
             .await;
 
@@ -2262,7 +2284,7 @@ async fn screen_share_sound_cues_cover_self_peer_start_join_stop_and_suppress_du
                         screen_share: false,
                         ..Default::default()
                     },
-                    custom_files: Default::default(),
+                    ..Default::default()
                 },
                 false,
             )

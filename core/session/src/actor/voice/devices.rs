@@ -402,6 +402,15 @@ impl Actor {
         }
         let prev_channel = self.self_channel_id;
         self.self_channel_id = channel_id;
+        if channel_id == 0 {
+            self.last_cue_self_channel_id = 0;
+            self.last_self_channel_change_at = None;
+        } else {
+            if self.last_cue_self_channel_id == 0 {
+                self.last_cue_self_channel_id = channel_id;
+            }
+            self.last_self_channel_change_at = Some(Instant::now());
+        }
         self.audio_since = Instant::now();
         if let SessionState::Connected {
             client_id,

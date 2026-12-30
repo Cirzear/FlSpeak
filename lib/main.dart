@@ -110,6 +110,7 @@ Future<void> _preloadBuiltinSoundCues(CoreSession session) async {
   try {
     final assets = <CoreBuiltinSoundCueAsset>[];
     for (final cue in SoundCueKind.values) {
+      if (!cue.hasBuiltin) continue;
       final data = await rootBundle.load(cue.assetPath);
       assets.add(
         CoreBuiltinSoundCueAsset(

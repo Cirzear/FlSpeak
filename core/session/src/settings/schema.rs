@@ -131,22 +131,28 @@ pub struct MemberAudioOverride {
     pub muted: bool,
 }
 
-/// 七类事件提示音的分组开关。
+/// 十类事件提示音的分组开关（兼容旧版 `directMessage` 键）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SoundCueEventToggles {
     #[serde(default = "default_true")]
     pub connection: bool,
     #[serde(default = "default_true")]
+    pub self_channel: bool,
+    #[serde(default = "default_true")]
     pub channel: bool,
     #[serde(default = "default_true")]
-    pub poke: bool,
+    pub channel_admin: bool,
+    #[serde(default = "default_true", alias = "directMessage")]
+    pub chat: bool,
     #[serde(default = "default_true")]
-    pub direct_message: bool,
+    pub poke: bool,
     #[serde(default = "default_true")]
     pub microphone: bool,
     #[serde(default = "default_true")]
     pub speaker: bool,
+    #[serde(default = "default_true")]
+    pub system: bool,
     #[serde(default = "default_true")]
     pub screen_share: bool,
 }
@@ -155,11 +161,14 @@ impl Default for SoundCueEventToggles {
     fn default() -> Self {
         Self {
             connection: true,
+            self_channel: true,
             channel: true,
+            channel_admin: true,
+            chat: true,
             poke: true,
-            direct_message: true,
             microphone: true,
             speaker: true,
+            system: true,
             screen_share: true,
         }
     }
@@ -169,14 +178,30 @@ impl SoundCueEventToggles {
     pub fn is_enabled(&self, group: audio::cues::CueGroup) -> bool {
         match group {
             audio::cues::CueGroup::Connection => self.connection,
+            audio::cues::CueGroup::SelfChannel => self.self_channel,
             audio::cues::CueGroup::Channel => self.channel,
+            audio::cues::CueGroup::ChannelAdmin => self.channel_admin,
+            audio::cues::CueGroup::Chat => self.chat,
             audio::cues::CueGroup::Poke => self.poke,
-            audio::cues::CueGroup::DirectMessage => self.direct_message,
             audio::cues::CueGroup::Microphone => self.microphone,
             audio::cues::CueGroup::Speaker => self.speaker,
+            audio::cues::CueGroup::System => self.system,
             audio::cues::CueGroup::ScreenShare => self.screen_share,
         }
     }
+}
+
+/// 已导入 TeamSpeak 3 语音包元数据。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundPackMeta {
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub matched_count: u32,
 }
 
 /// 本地事件提示音持久化设置。
@@ -189,6 +214,11 @@ pub struct SoundCuesSettings {
     pub volume_percent: u32,
     #[serde(default)]
     pub events: SoundCueEventToggles,
+    #[serde(default)]
+    pub active_pack: Option<SoundPackMeta>,
+    /// `cue_id -> filename` (single safe path segment under `<store_dir>/sound_cues/active_pack/`).
+    #[serde(default)]
+    pub pack_files: BTreeMap<String, String>,
     /// `cue_id -> filename` (single safe path segment under `<store_dir>/sound_cues/`).
     #[serde(default)]
     pub custom_files: BTreeMap<String, String>,
@@ -200,6 +230,8 @@ impl Default for SoundCuesSettings {
             enabled: true,
             volume_percent: default_sound_cue_volume(),
             events: SoundCueEventToggles::default(),
+            active_pack: None,
+            pack_files: BTreeMap::new(),
             custom_files: BTreeMap::new(),
         }
     }
@@ -376,6 +408,18 @@ impl AudioSettings {
                 && crate::sound_cues::is_safe_cue_filename(filename)
         });
         if self.sound_cues.custom_files.len() != prev_len {
+            changed = true;
+        }
+        let prev_pack_len = self.sound_cues.pack_files.len();
+        self.sound_cues.pack_files.retain(|cue_id, filename| {
+            audio::cues::SoundCueKind::from_id(cue_id).is_some()
+                && crate::sound_cues::is_safe_cue_filename(filename)
+        });
+        if self.sound_cues.pack_files.len() != prev_pack_len {
+            changed = true;
+        }
+        if self.sound_cues.pack_files.is_empty() && self.sound_cues.active_pack.is_some() {
+            self.sound_cues.active_pack = None;
             changed = true;
         }
         changed
@@ -1101,12 +1145,28 @@ mod tests {
         assert_eq!(audio.sound_cues.volume_percent, 100);
         assert!(audio.sound_cues.enabled);
         assert!(audio.sound_cues.events.connection);
+        assert!(audio.sound_cues.events.self_channel);
         assert!(audio.sound_cues.events.channel);
+        assert!(audio.sound_cues.events.channel_admin);
+        assert!(audio.sound_cues.events.chat);
         assert!(audio.sound_cues.events.poke);
-        assert!(audio.sound_cues.events.direct_message);
         assert!(audio.sound_cues.events.microphone);
         assert!(audio.sound_cues.events.speaker);
+        assert!(audio.sound_cues.events.system);
         assert!(audio.sound_cues.events.screen_share);
+
+        // Legacy settings.json with `directMessage` upgrades cleanly to `chat` and fills new groups with true.
+        let legacy_cues: super::SoundCuesSettings = serde_json::from_str(
+            r#"{"enabled":true,"volumePercent":80,"events":{"directMessage":false,"poke":false},"customFiles":{"poke":"poke.ogg"}}"#,
+        )
+        .unwrap();
+        assert!(!legacy_cues.events.chat);
+        assert!(!legacy_cues.events.poke);
+        assert!(legacy_cues.events.self_channel);
+        assert!(legacy_cues.events.channel_admin);
+        assert!(legacy_cues.events.system);
+        assert!(legacy_cues.active_pack.is_none());
+        assert!(legacy_cues.pack_files.is_empty());
 
         // Blank UID ignored.
         AudioSettings::upsert_member_audio(&mut audio.member_audio, "   ", 50, true);
@@ -1153,14 +1213,26 @@ mod tests {
         audio
             .sound_cues
             .custom_files
-            .insert("ptt_start".into(), "ptt.ogg".into());
+            .insert("unknown_cue_id".into(), "bad.ogg".into());
         audio
             .sound_cues
             .custom_files
             .insert("connect".into(), "../evil.ogg".into());
+        audio.sound_cues.active_pack = Some(super::SoundPackMeta {
+            name: "Ghost Pack".into(),
+            author: String::new(),
+            version: String::new(),
+            matched_count: 1,
+        });
+        audio
+            .sound_cues
+            .pack_files
+            .insert("connect".into(), "../escape.wav".into());
         audio.normalize_sound_cues();
         assert_eq!(audio.sound_cues.volume_percent, 100);
         assert_eq!(audio.sound_cues.custom_files.len(), 1);
+        assert!(audio.sound_cues.pack_files.is_empty());
+        assert!(audio.sound_cues.active_pack.is_none());
         assert_eq!(
             audio
                 .sound_cues

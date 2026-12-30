@@ -423,12 +423,21 @@ impl Actor {
 
     /// 离开只是服务器上的标志，不影响本地音频采集与播放。
     pub(super) fn apply_away(&mut self, away: bool) {
+        let prev_manual = self.manual_away;
         self.manual_away = away;
         self.refresh_effective_away();
         self.voice_report
             .mark_dirty(DIRTY_AWAY, ReportInstant::now());
         self.emit_voice_state();
         self.sync_self_voice_to_snapshot();
+        if prev_manual != away {
+            let cue = if away {
+                audio::cues::SoundCueKind::AwayOn
+            } else {
+                audio::cues::SoundCueKind::AwayOff
+            };
+            self.play_cue(cue, false, false);
+        }
     }
 
     /// 已连接服务器时测试麦克风对外声明离开，并带上当前语言的测试文案。
@@ -790,6 +799,14 @@ impl Actor {
 
         if !active {
             self.emit_self_speaking(false);
+        }
+        if prev_active != active {
+            let cue = if active {
+                audio::cues::SoundCueKind::PttStart
+            } else {
+                audio::cues::SoundCueKind::PttStop
+            };
+            self.play_cue(cue, false, false);
         }
         self.emit_voice_state();
         Ok(())
