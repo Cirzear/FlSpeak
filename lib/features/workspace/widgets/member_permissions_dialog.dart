@@ -28,10 +28,7 @@ Future<void> showMemberPermissions(
 );
 
 class _PermissionsForm extends ConsumerStatefulWidget {
-  const _PermissionsForm({
-    required this.client,
-    this.serverGroupsOnly = false,
-  });
+  const _PermissionsForm({required this.client, this.serverGroupsOnly = false});
   final ClientView client;
   final bool serverGroupsOnly;
   @override
@@ -130,9 +127,7 @@ class _PermissionsFormState extends ConsumerState<_PermissionsForm> {
                               ? null
                               : () => _set(group, true),
                           child: Text(
-                            group.member
-                                ? l10n.groupCurrent
-                                : l10n.groupAssign,
+                            group.member ? l10n.groupCurrent : l10n.groupAssign,
                           ),
                         ),
                 ),

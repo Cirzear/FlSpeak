@@ -348,10 +348,7 @@ class DirectMessageInboxNotifier extends Notifier<DirectMessageInboxState> {
     if (view.connected && view.activeServerId == key.serverId) {
       ref
           .read(sessionViewProvider.notifier)
-          .selectDirectRecipient(
-            key.peerUid,
-            clientId: thread?.liveClient?.id,
-          );
+          .selectDirectRecipient(key.peerUid, clientId: thread?.liveClient?.id);
     }
     state = state.copyWith(
       selectedKey: _selectedKey,

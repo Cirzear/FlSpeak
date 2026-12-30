@@ -163,18 +163,23 @@ class DirectPeerInfoPane extends ConsumerWidget {
     final access = ref.watch(
       sessionAccessProvider.select((value) => value.asData?.value),
     );
-    final (:connected, :busy, :servers, :locallyMuted, :volumeOffsetPercent) =
-        ref.watch(
-          sessionViewProvider.select(
-            (view) => (
-              connected: view.connected,
-              busy: view.busy,
-              servers: view.servers,
-              locallyMuted: view.isLocallyMuted(thread.peerUid),
-              volumeOffsetPercent: view.memberVolumeOffsetFor(thread.peerUid),
-            ),
-          ),
-        );
+    final (
+      :connected,
+      :busy,
+      :servers,
+      :locallyMuted,
+      :volumeOffsetPercent,
+    ) = ref.watch(
+      sessionViewProvider.select(
+        (view) => (
+          connected: view.connected,
+          busy: view.busy,
+          servers: view.servers,
+          locallyMuted: view.isLocallyMuted(thread.peerUid),
+          volumeOffsetPercent: view.memberVolumeOffsetFor(thread.peerUid),
+        ),
+      ),
+    );
 
     final liveClient = thread.liveClient;
     final isAi = liveClient != null && isTsClawClient(liveClient);

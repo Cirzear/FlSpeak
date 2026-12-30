@@ -95,9 +95,8 @@ class DirectMessagesPage extends ConsumerWidget {
     final listScaffold = app_scaffold.Scaffold(
       title: l10n.dmTitle,
       body: Builder(
-        builder: (bodyContext) => AppBarClearance(
-          child: buildList(bodyContext),
-        ),
+        builder: (bodyContext) =>
+            AppBarClearance(child: buildList(bodyContext)),
       ),
     );
 

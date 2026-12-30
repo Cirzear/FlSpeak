@@ -61,9 +61,9 @@ class _DirectMessageThreadPageState
     _input.addListener(_onInputChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(directMessageInboxProvider.notifier).markThreadRead(
-        widget.threadKey,
-      );
+      ref
+          .read(directMessageInboxProvider.notifier)
+          .markThreadRead(widget.threadKey);
       _scrollToEnd();
     });
   }
@@ -76,9 +76,9 @@ class _DirectMessageThreadPageState
       _lastMessageCount = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(directMessageInboxProvider.notifier).markThreadRead(
-          widget.threadKey,
-        );
+        ref
+            .read(directMessageInboxProvider.notifier)
+            .markThreadRead(widget.threadKey);
         _scrollToEnd();
       });
     }
@@ -209,11 +209,7 @@ class _DirectMessageThreadPageState
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          thread.peerNickname,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(thread.peerNickname, maxLines: 1, overflow: TextOverflow.ellipsis),
         Text(
           '${l10n.dmFromServerShort(thread.serverName)} · $statusLabel',
           maxLines: 1,
@@ -355,11 +351,7 @@ class _DirectMessageThreadPageState
                         aiAura: isAi,
                       )
                     else
-                      ClientAvatar(
-                        nickname: msg.from,
-                        size: 32,
-                        aiAura: isAi,
-                      ),
+                      ClientAvatar(nickname: msg.from, size: 32, aiAura: isAi),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
