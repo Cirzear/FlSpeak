@@ -928,23 +928,125 @@
   "settingsSoundCuesEnabled": "启用提示音",
   "settingsSoundCuesVolume": "提示音音量",
   "settingsSoundCuesEvents": "事件",
+  "settingsSoundPack": "语音包",
+  "settingsSoundPackBuiltin": "内置默认",
+  "settingsSoundPackImport": "导入语音包",
+  "settingsSoundPackClear": "恢复默认",
+  "settingsSoundPackClearTitle": "恢复默认提示音？",
+  "settingsSoundPackClearMessage": "将移除当前语音包，单条自定义提示音会保留。",
+  "settingsSoundPackMetaSummary": "已覆盖 {count} 项事件",
+  "@settingsSoundPackMetaSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackMetaWithAuthor": "{author} · 已覆盖 {count} 项事件",
+  "@settingsSoundPackMetaWithAuthor": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackImported": "已导入语音包「{name}」（覆盖 {count} 项事件）",
+  "@settingsSoundPackImported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackImportedWithSkipped": "已导入语音包「{name}」（覆盖 {count} 项，跳过 {skipped} 项）",
+  "@settingsSoundPackImportedWithSkipped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackCleared": "已恢复默认语音包",
+  "settingsSoundPackSkippedDetails": "查看明细",
+  "settingsSoundPackSkippedTitle": "已跳过条目明细",
+  "settingsSoundPackSourcePack": "语音包",
+  "settingsSoundCueSilent": "未设置（静音）",
   "settingsSoundCueGroupConnection": "连接状态",
-  "settingsSoundCueGroupChannel": "频道动态",
+  "settingsSoundCueGroupSelfChannel": "自身频道动态",
+  "settingsSoundCueGroupChannel": "频道成员动态",
+  "settingsSoundCueGroupChannelAdmin": "频道变更",
+  "settingsSoundCueGroupChat": "聊天消息",
   "settingsSoundCueGroupPoke": "戳一戳",
-  "settingsSoundCueGroupDirectMessage": "私信",
-  "settingsSoundCueGroupMicrophone": "麦克风",
+  "settingsSoundCueGroupMicrophone": "麦克风与通话",
   "settingsSoundCueGroupSpeaker": "扬声器",
+  "settingsSoundCueGroupSystem": "群组与文件",
   "settingsSoundCueGroupScreenShare": "屏幕共享",
   "settingsSoundCueConnect": "已连接",
+  "settingsSoundCueConnectFailed": "连接失败",
   "settingsSoundCueDisconnect": "已断开",
-  "settingsSoundCueChannelJoin": "成员进入频道",
-  "settingsSoundCueChannelLeave": "成员离开频道",
-  "settingsSoundCuePoke": "收到戳一戳",
+  "settingsSoundCueConnectionLost": "连接中断",
+  "settingsSoundCueServerEdited": "服务器已编辑",
+  "settingsSoundCueServerError": "服务器错误",
+  "settingsSoundCueInsufficientPermissions": "权限不足",
+  "settingsSoundCueChannelSwitched": "切换频道",
+  "settingsSoundCueSelfMoved": "被移动频道",
+  "settingsSoundCueSelfKickedChannel": "被踢出频道",
+  "settingsSoundCueSelfKickedServer": "被踢出服务器",
+  "settingsSoundCueSelfBanned": "被服务器封禁",
+  "settingsSoundCueChannelJoin": "成员进入当前频道",
+  "settingsSoundCueChannelLeave": "成员离开当前频道",
+  "settingsSoundCuePeerMovedIn": "成员被移入当前频道",
+  "settingsSoundCuePeerMovedOut": "成员被移出当前频道",
+  "settingsSoundCuePeerConnectionLost": "成员掉线",
+  "settingsSoundCuePeerKickedChannel": "成员被踢出当前频道",
+  "settingsSoundCuePeerKickedChannelIn": "成员被踢入当前频道",
+  "settingsSoundCuePeerKickedServer": "成员被踢出服务器",
+  "settingsSoundCuePeerBanned": "成员被封禁",
+  "settingsSoundCueOtherChannelJoin": "他人进入其他频道",
+  "settingsSoundCueOtherChannelLeave": "他人离开其他频道",
+  "settingsSoundCueChannelCreated": "频道已创建",
+  "settingsSoundCueChannelEdited": "当前频道已编辑",
+  "settingsSoundCueChannelEditedOther": "其他频道已编辑",
+  "settingsSoundCueChannelDeleted": "频道已删除",
+  "settingsSoundCueChannelMoved": "频道已移动",
+  "settingsSoundCueChannelChatReceive": "收到频道消息",
+  "settingsSoundCueChannelChatSend": "发送频道消息",
+  "settingsSoundCueServerChatReceive": "收到服务器消息",
+  "settingsSoundCueServerChatSend": "发送服务器消息",
   "settingsSoundCueDmReceive": "收到私信",
+  "settingsSoundCueDmSend": "发送私信",
+  "settingsSoundCuePoke": "收到戳一戳",
   "settingsSoundCueMicUnmute": "开启麦克风",
   "settingsSoundCueMicMute": "关闭麦克风",
+  "settingsSoundCuePttStart": "按住说话按下",
+  "settingsSoundCuePttStop": "按住说话松开",
+  "settingsSoundCueTalkPowerGranted": "获得发言权",
+  "settingsSoundCueTalkPowerRevoked": "撤销发言权",
+  "settingsSoundCueTalkPowerRequested": "成员请求发言权",
+  "settingsSoundCueAwayOn": "开启离开模式",
+  "settingsSoundCueAwayOff": "关闭离开模式",
   "settingsSoundCueSpeakerUnmute": "开启扬声器",
   "settingsSoundCueSpeakerMute": "关闭扬声器",
+  "settingsSoundCueGroupAssigned": "被分配服务器组",
+  "settingsSoundCueGroupRemoved": "被移出服务器组",
+  "settingsSoundCueChannelGroupChanged": "频道组已变更",
+  "settingsSoundCuePeerRecordingStart": "当前频道开始录音",
+  "settingsSoundCuePeerRecordingStop": "当前频道停止录音",
+  "settingsSoundCuePeerRecordingInChannel": "当前频道正在录音",
+  "settingsSoundCueFileTransferComplete": "文件传输完成",
+  "settingsSoundCueFileTransferFailed": "文件传输失败",
   "settingsSoundCueStreamStart": "开始屏幕共享",
   "settingsSoundCueStreamJoin": "加入屏幕共享",
   "settingsSoundCueStreamStop": "结束屏幕共享",
@@ -970,6 +1072,8 @@
     }
   },
   "soundCueUnsupportedFormat": "不支持的音频格式或文件无法读取",
+  "soundPackInvalid": "语音包无效或未匹配到可用音频",
+  "soundPackTooLarge": "语音包归档超过 64 MB 上限",
   "imageUploadModeCloud": "云图床",
   "cloudImageCdkLabel": "兑换码",
   "cloudImageCdkHint": "FLS-XXXX-XXXX-XXXX-XXXX",
@@ -1113,5 +1217,331 @@
   "settingsExportLogsFailed": "导出日志失败",
   "settingsStorageCleanup": "清理",
   "settingsClearCache": "清理缓存",
-  "settingsCacheCleared": "已清理缓存"
+  "settingsCacheCleared": "已清理缓存",
+  "adminErrorConnectionChanged": "连接状态已变更，请重试",
+  "adminErrorPermissionDenied": "服务器权限不足",
+  "adminErrorChannelNameInUse": "同名频道已存在",
+  "adminErrorChannelNotEmpty": "频道非空，请开启强制删除后重试",
+  "adminErrorChannelCannotDeleteDefault": "无法删除默认频道",
+  "adminErrorChannelNotFound": "目标频道不存在",
+  "adminErrorGroupNotEmpty": "群组非空，请开启强制删除后重试",
+  "adminErrorDuplicateEntry": "条目已存在",
+  "adminCreateChannel": "创建频道",
+  "adminCreateSubchannel": "创建子频道",
+  "adminEditChannel": "编辑频道",
+  "adminMoveChannel": "移动频道",
+  "adminDeleteChannel": "删除频道",
+  "adminDeleteChannelConfirm": "确认删除频道“{name}”？",
+  "@adminDeleteChannelConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminDeleteChannelForce": "强制删除（将成员移回默认频道）",
+  "adminDeleteChannelOccupiedHint": "该频道当前有 {count} 名成员",
+  "@adminDeleteChannelOccupiedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminChannelCreated": "已创建频道",
+  "adminChannelUpdated": "已更新频道",
+  "adminChannelMoved": "已移动频道",
+  "adminChannelDeleted": "已删除频道",
+  "adminSectionBasic": "基本",
+  "adminSectionTypeLimits": "类型与限制",
+  "adminSectionAudio": "音频",
+  "adminSectionHostDisplay": "主机展示",
+  "adminSectionSecurityDefaults": "安全与默认组",
+  "adminChannelName": "频道名称",
+  "adminChannelParent": "父频道",
+  "adminChannelParentTopLevel": "顶级频道",
+  "adminChannelOrder": "排序位置（排在所选频道后）",
+  "adminChannelOrderFirst": "置于最前",
+  "adminChannelTopic": "主题",
+  "adminChannelDescription": "简介",
+  "adminChannelPassword": "密码",
+  "adminPasswordKeepHint": "留空则保持不变",
+  "adminPasswordClear": "清除现有密码",
+  "adminChannelPersistence": "持久性",
+  "adminPersistenceTemporary": "临时",
+  "adminPersistenceSemiPermanent": "半永久",
+  "adminPersistencePermanent": "永久",
+  "adminChannelDefault": "设为默认频道",
+  "adminChannelMaxClientsUnlimited": "人数无限制",
+  "adminChannelMaxClients": "最大人数",
+  "adminChannelNeededTalkPower": "所需发言权",
+  "adminChannelCodec": "音频编码",
+  "adminCodecOpusVoice": "Opus Voice",
+  "adminCodecOpusMusic": "Opus Music",
+  "adminChannelCodecQuality": "音质（{quality}）",
+  "@adminChannelCodecQuality": {
+    "placeholders": {
+      "quality": {
+        "type": "int"
+      }
+    }
+  },
+  "adminChannelVoiceEncrypted": "开启语音加密",
+  "adminEditVirtualServer": "编辑服务器",
+  "adminServerName": "服务器名称",
+  "adminServerWelcomeMessage": "欢迎消息",
+  "adminServerMaxClients": "最大客户端数",
+  "adminServerPassword": "服务器密码",
+  "adminServerHostMessage": "主机消息",
+  "adminServerHostMessageMode": "主机消息显示模式",
+  "adminHostMessageModeNone": "关闭",
+  "adminHostMessageModeLog": "仅聊天记录",
+  "adminHostMessageModeModal": "弹窗",
+  "adminHostMessageModeModalQuit": "弹窗后断开",
+  "adminServerHostBannerUrl": "主机横幅链接",
+  "adminServerHostBannerGfxUrl": "主机横幅图片地址",
+  "adminServerHostButtonTooltip": "主机按钮提示文本",
+  "adminServerSecurityLevel": "所需身份安全等级",
+  "adminServerDefaultServerGroup": "默认服务器组",
+  "adminServerDefaultChannelGroup": "默认频道组",
+  "adminServerUpdated": "已更新服务器设置",
+  "adminMoveMember": "移动到频道",
+  "adminMoveMemberTitle": "移动 {name} 到频道",
+  "@adminMoveMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMemberMoved": "已移动 {name}",
+  "@adminMemberMoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGrantTalkPower": "授予发言权",
+  "adminRevokeTalkPower": "撤销发言权",
+  "adminTalkPowerGranted": "已向 {name} 授予发言权",
+  "@adminTalkPowerGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminTalkPowerRevoked": "已撤销 {name} 的发言权",
+  "@adminTalkPowerRevoked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminEditDescription": "编辑简介",
+  "adminEditDescriptionTitle": "编辑 {name} 的简介",
+  "@adminEditDescriptionTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminDescriptionUpdated": "已更新简介",
+  "adminBanMember": "封禁",
+  "adminBanMemberTitle": "封禁 {name}",
+  "@adminBanMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminBanDuration": "封禁时长",
+  "adminBanPreset10m": "10 分钟",
+  "adminBanPreset1h": "1 小时",
+  "adminBanPreset1d": "1 天",
+  "adminBanPreset7d": "7 天",
+  "adminBanPresetPermanent": "永久",
+  "adminBanCustomMinutes": "自定义时长（分钟）",
+  "adminBanReason": "原因",
+  "adminBanConfirm": "封禁",
+  "adminMemberBanned": "已封禁 {name}",
+  "@adminMemberBanned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminBanList": "封禁列表",
+  "adminBanListEmpty": "暂无封禁规则",
+  "adminBanAddRule": "新增规则",
+  "adminBanClearAll": "清空全部",
+  "adminBanClearAllTitle": "清空全部封禁规则？",
+  "adminBanClearAllBody": "将移除当前服务器上的所有封禁规则",
+  "adminBanTargetIp": "IP 地址",
+  "adminBanTargetUid": "唯一标识（UID）",
+  "adminBanTargetName": "昵称正则",
+  "adminBanTargetHint": "UID、IP 或昵称正则至少填写一项",
+  "adminBanRuleAdded": "已新增封禁规则",
+  "adminBanRuleDeleted": "已删除封禁规则",
+  "adminBanAllCleared": "已清空全部封禁规则",
+  "adminBanInvoker": "操作者：{name}",
+  "@adminBanInvoker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminPrivilegeKeys": "权限密钥管理",
+  "adminPrivilegeKeysEmpty": "暂无权限密钥",
+  "adminPrivilegeKeyCreate": "生成密钥",
+  "adminPrivilegeKeyType": "密钥类型",
+  "adminPrivilegeKeyServerGroup": "服务器组",
+  "adminPrivilegeKeyChannelGroup": "频道组",
+  "adminPrivilegeKeyTargetGroup": "目标群组",
+  "adminPrivilegeKeyTargetChannel": "目标频道",
+  "adminPrivilegeKeyNote": "备注",
+  "adminPrivilegeKeyCreatedTitle": "已生成权限密钥",
+  "adminPrivilegeKeyCopied": "已复制权限密钥",
+  "adminPrivilegeKeyDeleted": "已删除权限密钥",
+  "adminGroups": "群组管理",
+  "adminServerGroups": "服务器组",
+  "adminChannelGroups": "频道组",
+  "adminGroupsEmpty": "暂无可用群组",
+  "adminGroupCreate": "新建组",
+  "adminGroupName": "群组名称",
+  "adminGroupCopySource": "复制权限来源",
+  "adminGroupCopyBlank": "空白新建",
+  "adminGroupRename": "重命名",
+  "adminGroupCopy": "复制为新组",
+  "adminGroupDelete": "删除组",
+  "adminGroupDeleteConfirm": "确认删除群组“{name}”？",
+  "@adminGroupDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGroupDeleteForce": "强制删除非空组",
+  "adminGroupCreated": "已创建群组",
+  "adminGroupRenamed": "已重命名群组",
+  "adminGroupDeleted": "已删除群组",
+  "adminGroupMembers": "{name} 的成员",
+  "@adminGroupMembers": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGroupMembersEmpty": "该群组暂无成员",
+  "adminGroupAddOnlineMember": "添加在线成员",
+  "adminGroupMemberAdded": "已添加到群组",
+  "adminGroupMemberRemoved": "已从群组移除",
+  "adminSave": "保存",
+  "adminCreate": "创建",
+  "adminDelete": "删除",
+  "adminCopy": "复制",
+  "adminRefresh": "刷新",
+  "navDirectMessages": "私信",
+  "dmTitle": "私信",
+  "dmEmptyTitle": "暂无私信",
+  "dmEmptyHint": "收到私信后会显示在这里，可查看对方信息、来自的服务器以及私信状态下的可用操作。",
+  "dmFromServer": "来自服务器",
+  "dmFromServerShort": "来自 {server}",
+  "@dmFromServerShort": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmServerConnected": "当前已连接",
+  "dmServerNotConnected": "未连接此服务器",
+  "dmPeerOnline": "在线",
+  "dmPeerOffline": "离线",
+  "dmPeerInfo": "对方信息",
+  "dmPeerDescription": "个人描述",
+  "dmActionsTitle": "私信可用操作",
+  "dmActionsUnavailableOffline": "对方当前不在线，无法执行实时操作。",
+  "dmActionsUnavailableOtherServer": "当前未连接到「{server}」，无法回复或执行实时操作。",
+  "@dmActionsUnavailableOtherServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmReadOnlyOtherServer": "来自服务器「{server}」（当前未连接）",
+  "@dmReadOnlyOtherServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmComposerHint": "私信 {name}",
+  "@dmComposerHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmComposerOffline": "对方当前离线",
+  "dmYouPrefix": "我: {text}",
+  "@dmYouPrefix": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "dmTyping": "正在输入...",
+  "dmServerGroupsAction": "修改服务器组",
+  "dmConnectToServer": "连接服务器",
+  "dmPokeSent": "你戳了戳 {name}",
+  "@dmPokeSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeSentWithMessage": "你戳了戳 {name}：“{message}”",
+  "@dmPokeSentWithMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeReceived": "{name} 戳了戳你",
+  "@dmPokeReceived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeReceivedWithMessage": "{name} 戳了戳你：“{message}”",
+  "@dmPokeReceivedWithMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  }
 }

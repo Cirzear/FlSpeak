@@ -4,6 +4,10 @@ use super::*;
 #[allow(dead_code)]
 const MAX_TEXT_MESSAGE_BYTES: usize = 8192;
 
+/// Marker prefix for poke records stored inside direct-message history so clients render them
+/// as compact nudge notices without altering the FFI/history schema.
+pub(super) const POKE_MESSAGE_PREFIX: &str = "[[flspeak:poke]]";
+
 pub(super) const DM_TYPING_TIMEOUT: Duration = Duration::from_secs(6);
 pub(super) const DM_TYPING_SWEEP_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -209,11 +213,40 @@ impl Actor {
                     protocol_error(err)
                 })?;
         }
+        match target_mode {
+            1 => self.play_cue(audio::cues::SoundCueKind::DmSend, false, false),
+            2 => self.play_cue(audio::cues::SoundCueKind::ChannelChatSend, false, false),
+            3 => self.play_cue(audio::cues::SoundCueKind::ServerChatSend, false, false),
+            _ => {}
+        }
         Ok(())
     }
 
+    pub(super) async fn record_direct_system_message(&mut self, mut message: TextMessageView) {
+        message.seq = self.alloc_message_seq();
+        if let Some(server_id) = self.active_server_id.clone() {
+            let path = store::history_path(&self.store_path);
+            match store::append_history(&path, &server_id, &message).await {
+                Ok(cursor) => {
+                    message.history_cursor = cursor;
+                    if self.oldest_history_cursor.is_none() && cursor > 0 {
+                        self.oldest_history_cursor = Some(cursor);
+                    }
+                }
+                Err(err) => {
+                    crate::log_warn!(error = err; "failed to write message history");
+                    self.emit(SessionEvent::Failed {
+                        message: crate::notices::SESSION_HISTORY_WRITE_FAILED.into(),
+                    });
+                }
+            }
+        }
+        self.push_recent_message(message.clone());
+        self.emit(SessionEvent::TextMessage(message));
+    }
+
     pub(super) async fn poke_client(
-        &self,
+        &mut self,
         client_id: i32,
         message: &str,
     ) -> Result<(), SessionError> {
@@ -234,6 +267,40 @@ impl Actor {
                     message_len = message.len(),
                     "sent poke"
                 );
+                let peer_uid = self
+                    .directory
+                    .find_non_empty_client_uid(client_id)
+                    .or_else(|| {
+                        client
+                            .client(client_id)
+                            .and_then(|peer| peer.uid)
+                            .filter(|uid| !uid.is_empty())
+                    })
+                    .unwrap_or_default();
+                if !peer_uid.is_empty() {
+                    let self_id = self.self_client_id.unwrap_or(0);
+                    let self_nickname = self
+                        .self_client_id
+                        .and_then(|id| self.directory.known_client_row(id))
+                        .map(|row| row.nickname)
+                        .filter(|name| !name.is_empty())
+                        .or_else(|| self.reconnect.last_nickname().map(str::to_string))
+                        .unwrap_or_default();
+                    let record = TextMessageView {
+                        seq: 0,
+                        history_cursor: 0,
+                        from: self_nickname,
+                        from_uid: self.self_uid.clone().unwrap_or_default(),
+                        from_id: self_id,
+                        message: format!("{}{}", POKE_MESSAGE_PREFIX, message.trim()),
+                        target_mode: 1,
+                        target_id: client_id.max(0) as u64,
+                        peer_uid,
+                        from_self: true,
+                        at: now_millis(),
+                    };
+                    self.record_direct_system_message(record).await;
+                }
                 Ok(())
             }
             Err(err) => {
@@ -1244,7 +1311,11 @@ mod tests {
         actor.handle_client_chat_composing(13, "uid-13".into(), Instant::now());
         let _ = events.try_recv();
         actor
-            .handle_signal(SessionSignal::ClientLeft { epoch: 3, id: 13 })
+            .handle_signal(SessionSignal::ClientLeft {
+                epoch: 3,
+                id: 13,
+                reason_id: 8,
+            })
             .await;
         let left_events: Vec<SessionEvent> =
             std::iter::from_fn(|| events.try_recv().ok()).collect();

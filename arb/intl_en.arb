@@ -935,23 +935,125 @@
   "settingsSoundCuesEnabled": "Enable sound cues",
   "settingsSoundCuesVolume": "Cue volume",
   "settingsSoundCuesEvents": "Events",
+  "settingsSoundPack": "Sound pack",
+  "settingsSoundPackBuiltin": "Built-in default",
+  "settingsSoundPackImport": "Import pack",
+  "settingsSoundPackClear": "Restore default",
+  "settingsSoundPackClearTitle": "Restore default sound cues?",
+  "settingsSoundPackClearMessage": "The imported sound pack will be removed while keeping your per-event custom audio.",
+  "settingsSoundPackMetaSummary": "Covers {count} events",
+  "@settingsSoundPackMetaSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackMetaWithAuthor": "{author} · Covers {count} events",
+  "@settingsSoundPackMetaWithAuthor": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackImported": "Imported \"{name}\" ({count} events)",
+  "@settingsSoundPackImported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackImportedWithSkipped": "Imported \"{name}\" ({count} events, {skipped} skipped)",
+  "@settingsSoundPackImportedWithSkipped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSoundPackCleared": "Sound pack removed",
+  "settingsSoundPackSkippedDetails": "View details",
+  "settingsSoundPackSkippedTitle": "Skipped sound pack entries",
+  "settingsSoundPackSourcePack": "Sound pack",
+  "settingsSoundCueSilent": "Not set (silent)",
   "settingsSoundCueGroupConnection": "Connection",
-  "settingsSoundCueGroupChannel": "Channel",
+  "settingsSoundCueGroupSelfChannel": "Self channel",
+  "settingsSoundCueGroupChannel": "Channel members",
+  "settingsSoundCueGroupChannelAdmin": "Channel changes",
+  "settingsSoundCueGroupChat": "Chat messages",
   "settingsSoundCueGroupPoke": "Poke",
-  "settingsSoundCueGroupDirectMessage": "Direct message",
-  "settingsSoundCueGroupMicrophone": "Microphone",
+  "settingsSoundCueGroupMicrophone": "Microphone & talk",
   "settingsSoundCueGroupSpeaker": "Speaker",
+  "settingsSoundCueGroupSystem": "Groups & files",
   "settingsSoundCueGroupScreenShare": "Screen share",
   "settingsSoundCueConnect": "Connected",
+  "settingsSoundCueConnectFailed": "Connection failed",
   "settingsSoundCueDisconnect": "Disconnected",
+  "settingsSoundCueConnectionLost": "Connection lost",
+  "settingsSoundCueServerEdited": "Server edited",
+  "settingsSoundCueServerError": "Server error",
+  "settingsSoundCueInsufficientPermissions": "Insufficient permissions",
+  "settingsSoundCueChannelSwitched": "Switched channel",
+  "settingsSoundCueSelfMoved": "Moved to another channel",
+  "settingsSoundCueSelfKickedChannel": "Kicked from channel",
+  "settingsSoundCueSelfKickedServer": "Kicked from server",
+  "settingsSoundCueSelfBanned": "Banned from server",
   "settingsSoundCueChannelJoin": "Member joined channel",
   "settingsSoundCueChannelLeave": "Member left channel",
-  "settingsSoundCuePoke": "Poked",
+  "settingsSoundCuePeerMovedIn": "Member moved into channel",
+  "settingsSoundCuePeerMovedOut": "Member moved out of channel",
+  "settingsSoundCuePeerConnectionLost": "Member connection lost",
+  "settingsSoundCuePeerKickedChannel": "Member kicked from channel",
+  "settingsSoundCuePeerKickedChannelIn": "Member kicked into channel",
+  "settingsSoundCuePeerKickedServer": "Member kicked from server",
+  "settingsSoundCuePeerBanned": "Member banned",
+  "settingsSoundCueOtherChannelJoin": "Member joined other channel",
+  "settingsSoundCueOtherChannelLeave": "Member left other channel",
+  "settingsSoundCueChannelCreated": "Channel created",
+  "settingsSoundCueChannelEdited": "Current channel edited",
+  "settingsSoundCueChannelEditedOther": "Other channel edited",
+  "settingsSoundCueChannelDeleted": "Channel deleted",
+  "settingsSoundCueChannelMoved": "Channel moved",
+  "settingsSoundCueChannelChatReceive": "Channel message received",
+  "settingsSoundCueChannelChatSend": "Channel message sent",
+  "settingsSoundCueServerChatReceive": "Server message received",
+  "settingsSoundCueServerChatSend": "Server message sent",
   "settingsSoundCueDmReceive": "Direct message received",
+  "settingsSoundCueDmSend": "Direct message sent",
+  "settingsSoundCuePoke": "Poked",
   "settingsSoundCueMicUnmute": "Microphone on",
   "settingsSoundCueMicMute": "Microphone off",
+  "settingsSoundCuePttStart": "Push-to-talk pressed",
+  "settingsSoundCuePttStop": "Push-to-talk released",
+  "settingsSoundCueTalkPowerGranted": "Talk power granted",
+  "settingsSoundCueTalkPowerRevoked": "Talk power revoked",
+  "settingsSoundCueTalkPowerRequested": "Talk power requested",
+  "settingsSoundCueAwayOn": "Away mode enabled",
+  "settingsSoundCueAwayOff": "Away mode disabled",
   "settingsSoundCueSpeakerUnmute": "Speaker on",
   "settingsSoundCueSpeakerMute": "Speaker off",
+  "settingsSoundCueGroupAssigned": "Server group assigned",
+  "settingsSoundCueGroupRemoved": "Removed from server group",
+  "settingsSoundCueChannelGroupChanged": "Channel group changed",
+  "settingsSoundCuePeerRecordingStart": "Member started recording",
+  "settingsSoundCuePeerRecordingStop": "Member stopped recording",
+  "settingsSoundCuePeerRecordingInChannel": "Channel recording active",
+  "settingsSoundCueFileTransferComplete": "File transfer complete",
+  "settingsSoundCueFileTransferFailed": "File transfer failed",
   "settingsSoundCueStreamStart": "Screen share started",
   "settingsSoundCueStreamJoin": "Joined screen share",
   "settingsSoundCueStreamStop": "Screen share ended",
@@ -977,6 +1079,8 @@
     }
   },
   "soundCueUnsupportedFormat": "Unsupported or unreadable audio file",
+  "soundPackInvalid": "Invalid sound pack or no playable audio found",
+  "soundPackTooLarge": "Sound pack archive exceeds the 64 MB limit",
   "imageUploadModeCloud": "Cloud host",
   "cloudImageCdkLabel": "Redemption code",
   "cloudImageCdkHint": "FLS-XXXX-XXXX-XXXX-XXXX",
@@ -1120,5 +1224,331 @@
   "settingsExportLogsFailed": "Failed to export logs",
   "settingsStorageCleanup": "Cleanup",
   "settingsClearCache": "Clear cache",
-  "settingsCacheCleared": "Cache cleared"
+  "settingsCacheCleared": "Cache cleared",
+  "adminErrorConnectionChanged": "Connection changed; please try again",
+  "adminErrorPermissionDenied": "Insufficient server permissions",
+  "adminErrorChannelNameInUse": "A channel with that name already exists",
+  "adminErrorChannelNotEmpty": "Channel is not empty; enable force delete to remove it",
+  "adminErrorChannelCannotDeleteDefault": "Cannot delete the default channel",
+  "adminErrorChannelNotFound": "Channel not found",
+  "adminErrorGroupNotEmpty": "Group is not empty; enable force delete to remove it",
+  "adminErrorDuplicateEntry": "Entry already exists",
+  "adminCreateChannel": "Create channel",
+  "adminCreateSubchannel": "Create subchannel",
+  "adminEditChannel": "Edit channel",
+  "adminMoveChannel": "Move channel",
+  "adminDeleteChannel": "Delete channel",
+  "adminDeleteChannelConfirm": "Delete channel \"{name}\"?",
+  "@adminDeleteChannelConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminDeleteChannelForce": "Force delete (move members to default channel)",
+  "adminDeleteChannelOccupiedHint": "This channel currently has {count} members",
+  "@adminDeleteChannelOccupiedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminChannelCreated": "Channel created",
+  "adminChannelUpdated": "Channel updated",
+  "adminChannelMoved": "Channel moved",
+  "adminChannelDeleted": "Channel deleted",
+  "adminSectionBasic": "Basic",
+  "adminSectionTypeLimits": "Type and limits",
+  "adminSectionAudio": "Audio",
+  "adminSectionHostDisplay": "Host display",
+  "adminSectionSecurityDefaults": "Security and default groups",
+  "adminChannelName": "Channel name",
+  "adminChannelParent": "Parent channel",
+  "adminChannelParentTopLevel": "Top level",
+  "adminChannelOrder": "Sort after channel",
+  "adminChannelOrderFirst": "At top",
+  "adminChannelTopic": "Topic",
+  "adminChannelDescription": "Description",
+  "adminChannelPassword": "Password",
+  "adminPasswordKeepHint": "Leave empty to keep unchanged",
+  "adminPasswordClear": "Clear existing password",
+  "adminChannelPersistence": "Persistence",
+  "adminPersistenceTemporary": "Temporary",
+  "adminPersistenceSemiPermanent": "Semi-permanent",
+  "adminPersistencePermanent": "Permanent",
+  "adminChannelDefault": "Default channel",
+  "adminChannelMaxClientsUnlimited": "Unlimited members",
+  "adminChannelMaxClients": "Max members",
+  "adminChannelNeededTalkPower": "Needed talk power",
+  "adminChannelCodec": "Audio codec",
+  "adminCodecOpusVoice": "Opus Voice",
+  "adminCodecOpusMusic": "Opus Music",
+  "adminChannelCodecQuality": "Audio quality ({quality})",
+  "@adminChannelCodecQuality": {
+    "placeholders": {
+      "quality": {
+        "type": "int"
+      }
+    }
+  },
+  "adminChannelVoiceEncrypted": "Encrypt voice",
+  "adminEditVirtualServer": "Edit virtual server",
+  "adminServerName": "Server name",
+  "adminServerWelcomeMessage": "Welcome message",
+  "adminServerMaxClients": "Max clients",
+  "adminServerPassword": "Server password",
+  "adminServerHostMessage": "Host message",
+  "adminServerHostMessageMode": "Host message mode",
+  "adminHostMessageModeNone": "Off",
+  "adminHostMessageModeLog": "Chat log only",
+  "adminHostMessageModeModal": "Modal dialog",
+  "adminHostMessageModeModalQuit": "Modal dialog and disconnect",
+  "adminServerHostBannerUrl": "Host banner URL",
+  "adminServerHostBannerGfxUrl": "Host banner image URL",
+  "adminServerHostButtonTooltip": "Host button hint",
+  "adminServerSecurityLevel": "Required security level",
+  "adminServerDefaultServerGroup": "Default server group",
+  "adminServerDefaultChannelGroup": "Default channel group",
+  "adminServerUpdated": "Virtual server updated",
+  "adminMoveMember": "Move to channel",
+  "adminMoveMemberTitle": "Move {name} to channel",
+  "@adminMoveMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMemberMoved": "Moved {name}",
+  "@adminMemberMoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGrantTalkPower": "Grant talk power",
+  "adminRevokeTalkPower": "Revoke talk power",
+  "adminTalkPowerGranted": "Granted talk power to {name}",
+  "@adminTalkPowerGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminTalkPowerRevoked": "Revoked talk power from {name}",
+  "@adminTalkPowerRevoked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminEditDescription": "Edit description",
+  "adminEditDescriptionTitle": "Edit description for {name}",
+  "@adminEditDescriptionTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminDescriptionUpdated": "Description updated",
+  "adminBanMember": "Ban",
+  "adminBanMemberTitle": "Ban {name}",
+  "@adminBanMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminBanDuration": "Duration",
+  "adminBanPreset10m": "10 min",
+  "adminBanPreset1h": "1 hour",
+  "adminBanPreset1d": "1 day",
+  "adminBanPreset7d": "7 days",
+  "adminBanPresetPermanent": "Permanent",
+  "adminBanCustomMinutes": "Custom duration (minutes)",
+  "adminBanReason": "Reason",
+  "adminBanConfirm": "Ban",
+  "adminMemberBanned": "Banned {name}",
+  "@adminMemberBanned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminBanList": "Ban list",
+  "adminBanListEmpty": "No active ban rules",
+  "adminBanAddRule": "Add rule",
+  "adminBanClearAll": "Clear all",
+  "adminBanClearAllTitle": "Clear all bans?",
+  "adminBanClearAllBody": "All active ban rules on this server will be removed",
+  "adminBanTargetIp": "IP address",
+  "adminBanTargetUid": "Unique ID (UID)",
+  "adminBanTargetName": "Nickname pattern",
+  "adminBanTargetHint": "Provide at least one of UID, IP, or nickname pattern",
+  "adminBanRuleAdded": "Ban rule added",
+  "adminBanRuleDeleted": "Ban rule deleted",
+  "adminBanAllCleared": "All ban rules cleared",
+  "adminBanInvoker": "By {name}",
+  "@adminBanInvoker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminPrivilegeKeys": "Privilege keys",
+  "adminPrivilegeKeysEmpty": "No privilege keys",
+  "adminPrivilegeKeyCreate": "Generate key",
+  "adminPrivilegeKeyType": "Key type",
+  "adminPrivilegeKeyServerGroup": "Server group",
+  "adminPrivilegeKeyChannelGroup": "Channel group",
+  "adminPrivilegeKeyTargetGroup": "Target group",
+  "adminPrivilegeKeyTargetChannel": "Target channel",
+  "adminPrivilegeKeyNote": "Description",
+  "adminPrivilegeKeyCreatedTitle": "Privilege key generated",
+  "adminPrivilegeKeyCopied": "Privilege key copied",
+  "adminPrivilegeKeyDeleted": "Privilege key deleted",
+  "adminGroups": "Groups",
+  "adminServerGroups": "Server groups",
+  "adminChannelGroups": "Channel groups",
+  "adminGroupsEmpty": "No groups available",
+  "adminGroupCreate": "New group",
+  "adminGroupName": "Group name",
+  "adminGroupCopySource": "Copy permissions from",
+  "adminGroupCopyBlank": "Blank group",
+  "adminGroupRename": "Rename",
+  "adminGroupCopy": "Duplicate",
+  "adminGroupDelete": "Delete group",
+  "adminGroupDeleteConfirm": "Delete group \"{name}\"?",
+  "@adminGroupDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGroupDeleteForce": "Force delete non-empty group",
+  "adminGroupCreated": "Group created",
+  "adminGroupRenamed": "Group renamed",
+  "adminGroupDeleted": "Group deleted",
+  "adminGroupMembers": "Members of {name}",
+  "@adminGroupMembers": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminGroupMembersEmpty": "No members in this group",
+  "adminGroupAddOnlineMember": "Add online member",
+  "adminGroupMemberAdded": "Added to group",
+  "adminGroupMemberRemoved": "Removed from group",
+  "adminSave": "Save",
+  "adminCreate": "Create",
+  "adminDelete": "Delete",
+  "adminCopy": "Copy",
+  "adminRefresh": "Refresh",
+  "navDirectMessages": "Direct",
+  "dmTitle": "Direct messages",
+  "dmEmptyTitle": "No direct messages yet",
+  "dmEmptyHint": "Incoming direct messages will appear here along with sender details, origin server, and available actions.",
+  "dmFromServer": "From server",
+  "dmFromServerShort": "From {server}",
+  "@dmFromServerShort": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmServerConnected": "Connected",
+  "dmServerNotConnected": "Not connected",
+  "dmPeerOnline": "Online",
+  "dmPeerOffline": "Offline",
+  "dmPeerInfo": "Sender info",
+  "dmPeerDescription": "Description",
+  "dmActionsTitle": "Available actions",
+  "dmActionsUnavailableOffline": "This user is currently offline, so live server actions are unavailable.",
+  "dmActionsUnavailableOtherServer": "Not connected to {server}, so live actions and replies are unavailable.",
+  "@dmActionsUnavailableOtherServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmReadOnlyOtherServer": "Received on {server} (currently not connected)",
+  "@dmReadOnlyOtherServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "dmComposerHint": "Message {name}",
+  "@dmComposerHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmComposerOffline": "User is offline",
+  "dmYouPrefix": "You: {text}",
+  "@dmYouPrefix": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "dmTyping": "Typing...",
+  "dmServerGroupsAction": "Server groups",
+  "dmConnectToServer": "Connect",
+  "dmPokeSent": "You poked {name}",
+  "@dmPokeSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeSentWithMessage": "You poked {name}: \"{message}\"",
+  "@dmPokeSentWithMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeReceived": "{name} poked you",
+  "@dmPokeReceived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dmPokeReceivedWithMessage": "{name} poked you: \"{message}\"",
+  "@dmPokeReceivedWithMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  }
 }

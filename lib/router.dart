@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/session_bootstrap.dart';
 import 'features/connect/connect_page.dart';
+import 'features/direct_messages/direct_messages_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/workspace/workspace_page.dart';
 import 'features/workspace/workspace_shell.dart';
@@ -17,6 +18,9 @@ abstract final class AppRoutes {
 
   /// 进入之后的工作区，左侧固定是服务器栏。
   static const workspace = '/workspace';
+
+  /// 底部标签页与宽屏侧栏的私信收件箱。
+  static const directMessages = '/direct-messages';
 
   /// 整页设置。用 push 打开，返回时回到来路。
   static const settings = '/settings';
@@ -80,6 +84,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             );
           }
           return _compactShellPage(state, location: AppRoutes.workspace);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.directMessages,
+        pageBuilder: (context, state) {
+          final isRoot = _isRootMatch(router, state);
+          if (!context.isCompact || !isRoot) {
+            return _page(
+              state,
+              const DirectMessagesPage(),
+              root: !context.isCompact,
+            );
+          }
+          return _compactShellPage(state, location: AppRoutes.directMessages);
         },
       ),
     ],

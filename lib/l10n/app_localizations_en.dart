@@ -1897,22 +1897,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSoundCuesEvents => 'Events';
 
   @override
+  String get settingsSoundPack => 'Sound pack';
+
+  @override
+  String get settingsSoundPackBuiltin => 'Built-in default';
+
+  @override
+  String get settingsSoundPackImport => 'Import pack';
+
+  @override
+  String get settingsSoundPackClear => 'Restore default';
+
+  @override
+  String get settingsSoundPackClearTitle => 'Restore default sound cues?';
+
+  @override
+  String get settingsSoundPackClearMessage =>
+      'The imported sound pack will be removed while keeping your per-event custom audio.';
+
+  @override
+  String settingsSoundPackMetaSummary(int count) {
+    return 'Covers $count events';
+  }
+
+  @override
+  String settingsSoundPackMetaWithAuthor(String author, int count) {
+    return '$author · Covers $count events';
+  }
+
+  @override
+  String settingsSoundPackImported(String name, int count) {
+    return 'Imported \"$name\" ($count events)';
+  }
+
+  @override
+  String settingsSoundPackImportedWithSkipped(
+    String name,
+    int count,
+    int skipped,
+  ) {
+    return 'Imported \"$name\" ($count events, $skipped skipped)';
+  }
+
+  @override
+  String get settingsSoundPackCleared => 'Sound pack removed';
+
+  @override
+  String get settingsSoundPackSkippedDetails => 'View details';
+
+  @override
+  String get settingsSoundPackSkippedTitle => 'Skipped sound pack entries';
+
+  @override
+  String get settingsSoundPackSourcePack => 'Sound pack';
+
+  @override
+  String get settingsSoundCueSilent => 'Not set (silent)';
+
+  @override
   String get settingsSoundCueGroupConnection => 'Connection';
 
   @override
-  String get settingsSoundCueGroupChannel => 'Channel';
+  String get settingsSoundCueGroupSelfChannel => 'Self channel';
+
+  @override
+  String get settingsSoundCueGroupChannel => 'Channel members';
+
+  @override
+  String get settingsSoundCueGroupChannelAdmin => 'Channel changes';
+
+  @override
+  String get settingsSoundCueGroupChat => 'Chat messages';
 
   @override
   String get settingsSoundCueGroupPoke => 'Poke';
 
   @override
-  String get settingsSoundCueGroupDirectMessage => 'Direct message';
-
-  @override
-  String get settingsSoundCueGroupMicrophone => 'Microphone';
+  String get settingsSoundCueGroupMicrophone => 'Microphone & talk';
 
   @override
   String get settingsSoundCueGroupSpeaker => 'Speaker';
+
+  @override
+  String get settingsSoundCueGroupSystem => 'Groups & files';
 
   @override
   String get settingsSoundCueGroupScreenShare => 'Screen share';
@@ -1921,7 +1988,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSoundCueConnect => 'Connected';
 
   @override
+  String get settingsSoundCueConnectFailed => 'Connection failed';
+
+  @override
   String get settingsSoundCueDisconnect => 'Disconnected';
+
+  @override
+  String get settingsSoundCueConnectionLost => 'Connection lost';
+
+  @override
+  String get settingsSoundCueServerEdited => 'Server edited';
+
+  @override
+  String get settingsSoundCueServerError => 'Server error';
+
+  @override
+  String get settingsSoundCueInsufficientPermissions =>
+      'Insufficient permissions';
+
+  @override
+  String get settingsSoundCueChannelSwitched => 'Switched channel';
+
+  @override
+  String get settingsSoundCueSelfMoved => 'Moved to another channel';
+
+  @override
+  String get settingsSoundCueSelfKickedChannel => 'Kicked from channel';
+
+  @override
+  String get settingsSoundCueSelfKickedServer => 'Kicked from server';
+
+  @override
+  String get settingsSoundCueSelfBanned => 'Banned from server';
 
   @override
   String get settingsSoundCueChannelJoin => 'Member joined channel';
@@ -1930,10 +2028,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSoundCueChannelLeave => 'Member left channel';
 
   @override
-  String get settingsSoundCuePoke => 'Poked';
+  String get settingsSoundCuePeerMovedIn => 'Member moved into channel';
+
+  @override
+  String get settingsSoundCuePeerMovedOut => 'Member moved out of channel';
+
+  @override
+  String get settingsSoundCuePeerConnectionLost => 'Member connection lost';
+
+  @override
+  String get settingsSoundCuePeerKickedChannel => 'Member kicked from channel';
+
+  @override
+  String get settingsSoundCuePeerKickedChannelIn =>
+      'Member kicked into channel';
+
+  @override
+  String get settingsSoundCuePeerKickedServer => 'Member kicked from server';
+
+  @override
+  String get settingsSoundCuePeerBanned => 'Member banned';
+
+  @override
+  String get settingsSoundCueOtherChannelJoin => 'Member joined other channel';
+
+  @override
+  String get settingsSoundCueOtherChannelLeave => 'Member left other channel';
+
+  @override
+  String get settingsSoundCueChannelCreated => 'Channel created';
+
+  @override
+  String get settingsSoundCueChannelEdited => 'Current channel edited';
+
+  @override
+  String get settingsSoundCueChannelEditedOther => 'Other channel edited';
+
+  @override
+  String get settingsSoundCueChannelDeleted => 'Channel deleted';
+
+  @override
+  String get settingsSoundCueChannelMoved => 'Channel moved';
+
+  @override
+  String get settingsSoundCueChannelChatReceive => 'Channel message received';
+
+  @override
+  String get settingsSoundCueChannelChatSend => 'Channel message sent';
+
+  @override
+  String get settingsSoundCueServerChatReceive => 'Server message received';
+
+  @override
+  String get settingsSoundCueServerChatSend => 'Server message sent';
 
   @override
   String get settingsSoundCueDmReceive => 'Direct message received';
+
+  @override
+  String get settingsSoundCueDmSend => 'Direct message sent';
+
+  @override
+  String get settingsSoundCuePoke => 'Poked';
 
   @override
   String get settingsSoundCueMicUnmute => 'Microphone on';
@@ -1942,10 +2098,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSoundCueMicMute => 'Microphone off';
 
   @override
+  String get settingsSoundCuePttStart => 'Push-to-talk pressed';
+
+  @override
+  String get settingsSoundCuePttStop => 'Push-to-talk released';
+
+  @override
+  String get settingsSoundCueTalkPowerGranted => 'Talk power granted';
+
+  @override
+  String get settingsSoundCueTalkPowerRevoked => 'Talk power revoked';
+
+  @override
+  String get settingsSoundCueTalkPowerRequested => 'Talk power requested';
+
+  @override
+  String get settingsSoundCueAwayOn => 'Away mode enabled';
+
+  @override
+  String get settingsSoundCueAwayOff => 'Away mode disabled';
+
+  @override
   String get settingsSoundCueSpeakerUnmute => 'Speaker on';
 
   @override
   String get settingsSoundCueSpeakerMute => 'Speaker off';
+
+  @override
+  String get settingsSoundCueGroupAssigned => 'Server group assigned';
+
+  @override
+  String get settingsSoundCueGroupRemoved => 'Removed from server group';
+
+  @override
+  String get settingsSoundCueChannelGroupChanged => 'Channel group changed';
+
+  @override
+  String get settingsSoundCuePeerRecordingStart => 'Member started recording';
+
+  @override
+  String get settingsSoundCuePeerRecordingStop => 'Member stopped recording';
+
+  @override
+  String get settingsSoundCuePeerRecordingInChannel =>
+      'Channel recording active';
+
+  @override
+  String get settingsSoundCueFileTransferComplete => 'File transfer complete';
+
+  @override
+  String get settingsSoundCueFileTransferFailed => 'File transfer failed';
 
   @override
   String get settingsSoundCueStreamStart => 'Screen share started';
@@ -1984,6 +2186,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get soundCueUnsupportedFormat =>
       'Unsupported or unreadable audio file';
+
+  @override
+  String get soundPackInvalid =>
+      'Invalid sound pack or no playable audio found';
+
+  @override
+  String get soundPackTooLarge => 'Sound pack archive exceeds the 64 MB limit';
 
   @override
   String get imageUploadModeCloud => 'Cloud host';
@@ -2211,4 +2420,556 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCacheCleared => 'Cache cleared';
+
+  @override
+  String get adminErrorConnectionChanged =>
+      'Connection changed; please try again';
+
+  @override
+  String get adminErrorPermissionDenied => 'Insufficient server permissions';
+
+  @override
+  String get adminErrorChannelNameInUse =>
+      'A channel with that name already exists';
+
+  @override
+  String get adminErrorChannelNotEmpty =>
+      'Channel is not empty; enable force delete to remove it';
+
+  @override
+  String get adminErrorChannelCannotDeleteDefault =>
+      'Cannot delete the default channel';
+
+  @override
+  String get adminErrorChannelNotFound => 'Channel not found';
+
+  @override
+  String get adminErrorGroupNotEmpty =>
+      'Group is not empty; enable force delete to remove it';
+
+  @override
+  String get adminErrorDuplicateEntry => 'Entry already exists';
+
+  @override
+  String get adminCreateChannel => 'Create channel';
+
+  @override
+  String get adminCreateSubchannel => 'Create subchannel';
+
+  @override
+  String get adminEditChannel => 'Edit channel';
+
+  @override
+  String get adminMoveChannel => 'Move channel';
+
+  @override
+  String get adminDeleteChannel => 'Delete channel';
+
+  @override
+  String adminDeleteChannelConfirm(String name) {
+    return 'Delete channel \"$name\"?';
+  }
+
+  @override
+  String get adminDeleteChannelForce =>
+      'Force delete (move members to default channel)';
+
+  @override
+  String adminDeleteChannelOccupiedHint(int count) {
+    return 'This channel currently has $count members';
+  }
+
+  @override
+  String get adminChannelCreated => 'Channel created';
+
+  @override
+  String get adminChannelUpdated => 'Channel updated';
+
+  @override
+  String get adminChannelMoved => 'Channel moved';
+
+  @override
+  String get adminChannelDeleted => 'Channel deleted';
+
+  @override
+  String get adminSectionBasic => 'Basic';
+
+  @override
+  String get adminSectionTypeLimits => 'Type and limits';
+
+  @override
+  String get adminSectionAudio => 'Audio';
+
+  @override
+  String get adminSectionHostDisplay => 'Host display';
+
+  @override
+  String get adminSectionSecurityDefaults => 'Security and default groups';
+
+  @override
+  String get adminChannelName => 'Channel name';
+
+  @override
+  String get adminChannelParent => 'Parent channel';
+
+  @override
+  String get adminChannelParentTopLevel => 'Top level';
+
+  @override
+  String get adminChannelOrder => 'Sort after channel';
+
+  @override
+  String get adminChannelOrderFirst => 'At top';
+
+  @override
+  String get adminChannelTopic => 'Topic';
+
+  @override
+  String get adminChannelDescription => 'Description';
+
+  @override
+  String get adminChannelPassword => 'Password';
+
+  @override
+  String get adminPasswordKeepHint => 'Leave empty to keep unchanged';
+
+  @override
+  String get adminPasswordClear => 'Clear existing password';
+
+  @override
+  String get adminChannelPersistence => 'Persistence';
+
+  @override
+  String get adminPersistenceTemporary => 'Temporary';
+
+  @override
+  String get adminPersistenceSemiPermanent => 'Semi-permanent';
+
+  @override
+  String get adminPersistencePermanent => 'Permanent';
+
+  @override
+  String get adminChannelDefault => 'Default channel';
+
+  @override
+  String get adminChannelMaxClientsUnlimited => 'Unlimited members';
+
+  @override
+  String get adminChannelMaxClients => 'Max members';
+
+  @override
+  String get adminChannelNeededTalkPower => 'Needed talk power';
+
+  @override
+  String get adminChannelCodec => 'Audio codec';
+
+  @override
+  String get adminCodecOpusVoice => 'Opus Voice';
+
+  @override
+  String get adminCodecOpusMusic => 'Opus Music';
+
+  @override
+  String adminChannelCodecQuality(int quality) {
+    return 'Audio quality ($quality)';
+  }
+
+  @override
+  String get adminChannelVoiceEncrypted => 'Encrypt voice';
+
+  @override
+  String get adminEditVirtualServer => 'Edit virtual server';
+
+  @override
+  String get adminServerName => 'Server name';
+
+  @override
+  String get adminServerWelcomeMessage => 'Welcome message';
+
+  @override
+  String get adminServerMaxClients => 'Max clients';
+
+  @override
+  String get adminServerPassword => 'Server password';
+
+  @override
+  String get adminServerHostMessage => 'Host message';
+
+  @override
+  String get adminServerHostMessageMode => 'Host message mode';
+
+  @override
+  String get adminHostMessageModeNone => 'Off';
+
+  @override
+  String get adminHostMessageModeLog => 'Chat log only';
+
+  @override
+  String get adminHostMessageModeModal => 'Modal dialog';
+
+  @override
+  String get adminHostMessageModeModalQuit => 'Modal dialog and disconnect';
+
+  @override
+  String get adminServerHostBannerUrl => 'Host banner URL';
+
+  @override
+  String get adminServerHostBannerGfxUrl => 'Host banner image URL';
+
+  @override
+  String get adminServerHostButtonTooltip => 'Host button hint';
+
+  @override
+  String get adminServerSecurityLevel => 'Required security level';
+
+  @override
+  String get adminServerDefaultServerGroup => 'Default server group';
+
+  @override
+  String get adminServerDefaultChannelGroup => 'Default channel group';
+
+  @override
+  String get adminServerUpdated => 'Virtual server updated';
+
+  @override
+  String get adminMoveMember => 'Move to channel';
+
+  @override
+  String adminMoveMemberTitle(String name) {
+    return 'Move $name to channel';
+  }
+
+  @override
+  String adminMemberMoved(String name) {
+    return 'Moved $name';
+  }
+
+  @override
+  String get adminGrantTalkPower => 'Grant talk power';
+
+  @override
+  String get adminRevokeTalkPower => 'Revoke talk power';
+
+  @override
+  String adminTalkPowerGranted(String name) {
+    return 'Granted talk power to $name';
+  }
+
+  @override
+  String adminTalkPowerRevoked(String name) {
+    return 'Revoked talk power from $name';
+  }
+
+  @override
+  String get adminEditDescription => 'Edit description';
+
+  @override
+  String adminEditDescriptionTitle(String name) {
+    return 'Edit description for $name';
+  }
+
+  @override
+  String get adminDescriptionUpdated => 'Description updated';
+
+  @override
+  String get adminBanMember => 'Ban';
+
+  @override
+  String adminBanMemberTitle(String name) {
+    return 'Ban $name';
+  }
+
+  @override
+  String get adminBanDuration => 'Duration';
+
+  @override
+  String get adminBanPreset10m => '10 min';
+
+  @override
+  String get adminBanPreset1h => '1 hour';
+
+  @override
+  String get adminBanPreset1d => '1 day';
+
+  @override
+  String get adminBanPreset7d => '7 days';
+
+  @override
+  String get adminBanPresetPermanent => 'Permanent';
+
+  @override
+  String get adminBanCustomMinutes => 'Custom duration (minutes)';
+
+  @override
+  String get adminBanReason => 'Reason';
+
+  @override
+  String get adminBanConfirm => 'Ban';
+
+  @override
+  String adminMemberBanned(String name) {
+    return 'Banned $name';
+  }
+
+  @override
+  String get adminBanList => 'Ban list';
+
+  @override
+  String get adminBanListEmpty => 'No active ban rules';
+
+  @override
+  String get adminBanAddRule => 'Add rule';
+
+  @override
+  String get adminBanClearAll => 'Clear all';
+
+  @override
+  String get adminBanClearAllTitle => 'Clear all bans?';
+
+  @override
+  String get adminBanClearAllBody =>
+      'All active ban rules on this server will be removed';
+
+  @override
+  String get adminBanTargetIp => 'IP address';
+
+  @override
+  String get adminBanTargetUid => 'Unique ID (UID)';
+
+  @override
+  String get adminBanTargetName => 'Nickname pattern';
+
+  @override
+  String get adminBanTargetHint =>
+      'Provide at least one of UID, IP, or nickname pattern';
+
+  @override
+  String get adminBanRuleAdded => 'Ban rule added';
+
+  @override
+  String get adminBanRuleDeleted => 'Ban rule deleted';
+
+  @override
+  String get adminBanAllCleared => 'All ban rules cleared';
+
+  @override
+  String adminBanInvoker(String name) {
+    return 'By $name';
+  }
+
+  @override
+  String get adminPrivilegeKeys => 'Privilege keys';
+
+  @override
+  String get adminPrivilegeKeysEmpty => 'No privilege keys';
+
+  @override
+  String get adminPrivilegeKeyCreate => 'Generate key';
+
+  @override
+  String get adminPrivilegeKeyType => 'Key type';
+
+  @override
+  String get adminPrivilegeKeyServerGroup => 'Server group';
+
+  @override
+  String get adminPrivilegeKeyChannelGroup => 'Channel group';
+
+  @override
+  String get adminPrivilegeKeyTargetGroup => 'Target group';
+
+  @override
+  String get adminPrivilegeKeyTargetChannel => 'Target channel';
+
+  @override
+  String get adminPrivilegeKeyNote => 'Description';
+
+  @override
+  String get adminPrivilegeKeyCreatedTitle => 'Privilege key generated';
+
+  @override
+  String get adminPrivilegeKeyCopied => 'Privilege key copied';
+
+  @override
+  String get adminPrivilegeKeyDeleted => 'Privilege key deleted';
+
+  @override
+  String get adminGroups => 'Groups';
+
+  @override
+  String get adminServerGroups => 'Server groups';
+
+  @override
+  String get adminChannelGroups => 'Channel groups';
+
+  @override
+  String get adminGroupsEmpty => 'No groups available';
+
+  @override
+  String get adminGroupCreate => 'New group';
+
+  @override
+  String get adminGroupName => 'Group name';
+
+  @override
+  String get adminGroupCopySource => 'Copy permissions from';
+
+  @override
+  String get adminGroupCopyBlank => 'Blank group';
+
+  @override
+  String get adminGroupRename => 'Rename';
+
+  @override
+  String get adminGroupCopy => 'Duplicate';
+
+  @override
+  String get adminGroupDelete => 'Delete group';
+
+  @override
+  String adminGroupDeleteConfirm(String name) {
+    return 'Delete group \"$name\"?';
+  }
+
+  @override
+  String get adminGroupDeleteForce => 'Force delete non-empty group';
+
+  @override
+  String get adminGroupCreated => 'Group created';
+
+  @override
+  String get adminGroupRenamed => 'Group renamed';
+
+  @override
+  String get adminGroupDeleted => 'Group deleted';
+
+  @override
+  String adminGroupMembers(String name) {
+    return 'Members of $name';
+  }
+
+  @override
+  String get adminGroupMembersEmpty => 'No members in this group';
+
+  @override
+  String get adminGroupAddOnlineMember => 'Add online member';
+
+  @override
+  String get adminGroupMemberAdded => 'Added to group';
+
+  @override
+  String get adminGroupMemberRemoved => 'Removed from group';
+
+  @override
+  String get adminSave => 'Save';
+
+  @override
+  String get adminCreate => 'Create';
+
+  @override
+  String get adminDelete => 'Delete';
+
+  @override
+  String get adminCopy => 'Copy';
+
+  @override
+  String get adminRefresh => 'Refresh';
+
+  @override
+  String get navDirectMessages => 'Direct';
+
+  @override
+  String get dmTitle => 'Direct messages';
+
+  @override
+  String get dmEmptyTitle => 'No direct messages yet';
+
+  @override
+  String get dmEmptyHint =>
+      'Incoming direct messages will appear here along with sender details, origin server, and available actions.';
+
+  @override
+  String get dmFromServer => 'From server';
+
+  @override
+  String dmFromServerShort(String server) {
+    return 'From $server';
+  }
+
+  @override
+  String get dmServerConnected => 'Connected';
+
+  @override
+  String get dmServerNotConnected => 'Not connected';
+
+  @override
+  String get dmPeerOnline => 'Online';
+
+  @override
+  String get dmPeerOffline => 'Offline';
+
+  @override
+  String get dmPeerInfo => 'Sender info';
+
+  @override
+  String get dmPeerDescription => 'Description';
+
+  @override
+  String get dmActionsTitle => 'Available actions';
+
+  @override
+  String get dmActionsUnavailableOffline =>
+      'This user is currently offline, so live server actions are unavailable.';
+
+  @override
+  String dmActionsUnavailableOtherServer(String server) {
+    return 'Not connected to $server, so live actions and replies are unavailable.';
+  }
+
+  @override
+  String dmReadOnlyOtherServer(String server) {
+    return 'Received on $server (currently not connected)';
+  }
+
+  @override
+  String dmComposerHint(String name) {
+    return 'Message $name';
+  }
+
+  @override
+  String get dmComposerOffline => 'User is offline';
+
+  @override
+  String dmYouPrefix(String text) {
+    return 'You: $text';
+  }
+
+  @override
+  String get dmTyping => 'Typing...';
+
+  @override
+  String get dmServerGroupsAction => 'Server groups';
+
+  @override
+  String get dmConnectToServer => 'Connect';
+
+  @override
+  String dmPokeSent(String name) {
+    return 'You poked $name';
+  }
+
+  @override
+  String dmPokeSentWithMessage(String name, String message) {
+    return 'You poked $name: \"$message\"';
+  }
+
+  @override
+  String dmPokeReceived(String name) {
+    return '$name poked you';
+  }
+
+  @override
+  String dmPokeReceivedWithMessage(String name, String message) {
+    return '$name poked you: \"$message\"';
+  }
 }

@@ -56,6 +56,8 @@ pub(super) fn register_handlers(
             let _ = channel.send(SessionSignal::Poked {
                 epoch,
                 from: poke.invoker_name,
+                from_uid: poke.invoker_uid,
+                from_id: poke.invoker_id,
                 message: poke.message,
             });
         }
@@ -95,7 +97,11 @@ pub(super) fn register_handlers(
             return;
         }
         if let ProtocolEvent::ClientLeave(ev) = event {
-            let _ = left.send(SessionSignal::ClientLeft { epoch, id: ev.id });
+            let _ = left.send(SessionSignal::ClientLeft {
+                epoch,
+                id: ev.id,
+                reason_id: ev.reason_id,
+            });
         }
     }));
 
@@ -121,6 +127,63 @@ pub(super) fn register_handlers(
                 epoch,
                 id: info.id,
                 channel_id: info.target_channel_id,
+                invoker_id: info.invoker_id,
+                reason_id: info.reason_id,
+            });
+        }
+    }));
+
+    let channel = signals.clone();
+    let live = Arc::clone(&current);
+    client.on_server_edited(Arc::new(move |event: ProtocolEvent| {
+        if live.load(Ordering::Relaxed) != epoch {
+            return;
+        }
+        if let ProtocolEvent::ServerEdited(_) = event {
+            let _ = channel.send(SessionSignal::ServerEdited { epoch });
+        }
+    }));
+
+    let channel = signals.clone();
+    let live = Arc::clone(&current);
+    client.on_client_server_group_added(Arc::new(move |event: ProtocolEvent| {
+        if live.load(Ordering::Relaxed) != epoch {
+            return;
+        }
+        if let ProtocolEvent::ClientServerGroupAdded(ev) = event {
+            let _ = channel.send(SessionSignal::ClientServerGroupAdded {
+                epoch,
+                client_id: ev.client_id,
+            });
+        }
+    }));
+
+    let channel = signals.clone();
+    let live = Arc::clone(&current);
+    client.on_client_server_group_removed(Arc::new(move |event: ProtocolEvent| {
+        if live.load(Ordering::Relaxed) != epoch {
+            return;
+        }
+        if let ProtocolEvent::ClientServerGroupRemoved(ev) = event {
+            let _ = channel.send(SessionSignal::ClientServerGroupRemoved {
+                epoch,
+                client_id: ev.client_id,
+            });
+        }
+    }));
+
+    let channel = signals.clone();
+    let live = Arc::clone(&current);
+    client.on_client_channel_group_changed(Arc::new(move |event: ProtocolEvent| {
+        if live.load(Ordering::Relaxed) != epoch {
+            return;
+        }
+        if let ProtocolEvent::ClientChannelGroupChanged(ev) = event {
+            let _ = channel.send(SessionSignal::ClientChannelGroupChanged {
+                epoch,
+                client_id: ev.client_id,
+                channel_id: ev.channel_id,
+                invoker_id: ev.invoker_id,
             });
         }
     }));

@@ -10,12 +10,15 @@ import 'package:go_router/go_router.dart';
 import '../core/preferences.dart';
 import '../core/providers.dart';
 import '../features/connect/connect_page.dart';
+import '../features/direct_messages/direct_messages_page.dart';
+import '../features/direct_messages/direct_messages_state.dart';
 import '../features/settings/settings_page.dart';
 import '../features/workspace/workspace_page.dart';
 import '../features/workspace/workspace_shell.dart';
 import '../l10n/app_localizations.dart';
 import '../router.dart';
 import '../theme/app_theme.dart';
+import 'monogram.dart';
 import 'prism.dart';
 
 /// 告知子树当前是否处于窄屏底部导航的根标签页。
@@ -88,6 +91,7 @@ class _CompactNavigationShellState
   static const _tabs = <String>[
     AppRoutes.connect,
     AppRoutes.workspace,
+    AppRoutes.directMessages,
     AppRoutes.settings,
   ];
 
@@ -98,7 +102,8 @@ class _CompactNavigationShellState
 
   int _indexForLocation(String location) => switch (location) {
     AppRoutes.workspace => 1,
-    AppRoutes.settings => 2,
+    AppRoutes.directMessages => 2,
+    AppRoutes.settings => 3,
     _ => 0,
   };
 
@@ -188,6 +193,9 @@ class _CompactNavigationShellState
         location: AppRoutes.workspace,
         child: WorkspacePage(forceCompact: true),
       ),
+      2 => const DirectMessagesPage(
+        key: ValueKey<String>(AppRoutes.directMessages),
+      ),
       _ => const SettingsPage(key: ValueKey<String>(AppRoutes.settings)),
     };
   }
@@ -201,6 +209,9 @@ class _CompactNavigationShellState
     final connected = ref.watch(
       sessionViewProvider.select((view) => view.connected),
     );
+    final hasUnreadDirect = ref.watch(
+      directMessageInboxProvider.select((inbox) => inbox.hasUnread),
+    );
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showBottomBar = !keyboardOpen;
 
@@ -210,6 +221,7 @@ class _CompactNavigationShellState
         connected ? AppGlyphs.workspaceConnected : AppGlyphs.workspace,
         l10n.navWorkspace,
       ),
+      (AppGlyphs.chat, l10n.navDirectMessages),
       (AppGlyphs.settings, l10n.settingsTitle),
     ];
 
@@ -294,9 +306,24 @@ class _CompactNavigationShellState
                   destinations: [
                     for (final (index, (glyph, label)) in destinations.indexed)
                       NavigationDestination(
-                        icon: AnimatedGlyph(
-                          glyph: glyph,
-                          filled: index == _currentIndex,
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AnimatedGlyph(
+                              glyph: glyph,
+                              filled: index == _currentIndex,
+                            ),
+                            if (index == 2 && hasUnreadDirect)
+                              Positioned(
+                                right: -3,
+                                top: -2,
+                                child: UnreadDot(
+                                  size: 7,
+                                  color: context.scheme.primary,
+                                  semanticLabel: l10n.chatUnread,
+                                ),
+                              ),
+                          ],
                         ),
                         label: label,
                       ),

@@ -75,6 +75,36 @@ class ChatMessage {
   );
 }
 
+/// 写入私信记录中的戳一戳标记前缀（与 Rust `POKE_MESSAGE_PREFIX` 一致）。
+const String pokeMessagePrefix = '[[flspeak:poke]]';
+
+/// 若消息正文是戳一戳记录，返回去除前缀后的附言（无附言为空串）；普通消息返回 `null`。
+String? parsePokeMessageNote(String text) {
+  if (!text.startsWith(pokeMessagePrefix)) {
+    return null;
+  }
+  return text.substring(pokeMessagePrefix.length).trim();
+}
+
+/// 将戳一戳私信记录格式化为类似微信「拍一拍」的人类可读文案。
+String formatPokeRecordText({
+  required AppLocalizations l10n,
+  required ChatMessage message,
+  String peerNickname = '',
+}) {
+  final note = parsePokeMessageNote(message.text) ?? '';
+  if (message.fromSelf) {
+    final target = peerNickname.isNotEmpty ? peerNickname : message.peerUid;
+    return note.isEmpty
+        ? l10n.dmPokeSent(target)
+        : l10n.dmPokeSentWithMessage(target, note);
+  }
+  final sender = message.from.isNotEmpty ? message.from : peerNickname;
+  return note.isEmpty
+      ? l10n.dmPokeReceived(sender)
+      : l10n.dmPokeReceivedWithMessage(sender, note);
+}
+
 /// 服务器展示名：优先用户备注（或建连后自动回填的虚拟服务器名），为空时回退主机名。
 String serverDisplayName(ServerProfileView server) {
   final label = server.label.trim();
@@ -105,45 +135,107 @@ const CoreSoundCuesSettings defaultSoundCuesSettings = CoreSoundCuesSettings(
   volumePercent: 100,
   events: CoreSoundCueEventToggles(
     connection: true,
+    selfChannel: true,
     channel: true,
+    channelAdmin: true,
+    chat: true,
     poke: true,
-    directMessage: true,
     microphone: true,
     speaker: true,
+    system: true,
     screenShare: true,
   ),
+  packFiles: <CoreSoundCueCustomFile>[],
   customFiles: <CoreSoundCueCustomFile>[],
 );
 
 enum SoundCueGroup {
   connection,
+  selfChannel,
   channel,
+  channelAdmin,
+  chat,
   poke,
-  directMessage,
   microphone,
   speaker,
+  system,
   screenShare,
 }
 
 enum SoundCueKind {
-  connect('connect', SoundCueGroup.connection),
-  disconnect('disconnect', SoundCueGroup.connection),
-  channelJoin('channel_join', SoundCueGroup.channel),
-  channelLeave('channel_leave', SoundCueGroup.channel),
-  poke('poke', SoundCueGroup.poke),
-  dmReceive('dm_receive', SoundCueGroup.directMessage),
-  micUnmute('mic_unmute', SoundCueGroup.microphone),
-  micMute('mic_mute', SoundCueGroup.microphone),
-  speakerUnmute('speaker_unmute', SoundCueGroup.speaker),
-  speakerMute('speaker_mute', SoundCueGroup.speaker),
-  streamStart('stream_start', SoundCueGroup.screenShare),
-  streamJoin('stream_join', SoundCueGroup.screenShare),
-  streamStop('stream_stop', SoundCueGroup.screenShare);
+  // 1. Connection
+  connect('connect', SoundCueGroup.connection, hasBuiltin: true),
+  connectFailed('connect_failed', SoundCueGroup.connection),
+  disconnect('disconnect', SoundCueGroup.connection, hasBuiltin: true),
+  connectionLost('connection_lost', SoundCueGroup.connection),
+  serverEdited('server_edited', SoundCueGroup.connection),
+  serverError('server_error', SoundCueGroup.connection),
+  insufficientPermissions('insufficient_permissions', SoundCueGroup.connection),
+  // 2. Self channel
+  channelSwitched('channel_switched', SoundCueGroup.selfChannel),
+  selfMoved('self_moved', SoundCueGroup.selfChannel),
+  selfKickedChannel('self_kicked_channel', SoundCueGroup.selfChannel),
+  selfKickedServer('self_kicked_server', SoundCueGroup.selfChannel),
+  selfBanned('self_banned', SoundCueGroup.selfChannel),
+  // 3. Channel members
+  channelJoin('channel_join', SoundCueGroup.channel, hasBuiltin: true),
+  channelLeave('channel_leave', SoundCueGroup.channel, hasBuiltin: true),
+  peerMovedIn('peer_moved_in', SoundCueGroup.channel),
+  peerMovedOut('peer_moved_out', SoundCueGroup.channel),
+  peerConnectionLost('peer_connection_lost', SoundCueGroup.channel),
+  peerKickedChannel('peer_kicked_channel', SoundCueGroup.channel),
+  peerKickedChannelIn('peer_kicked_channel_in', SoundCueGroup.channel),
+  peerKickedServer('peer_kicked_server', SoundCueGroup.channel),
+  peerBanned('peer_banned', SoundCueGroup.channel),
+  otherChannelJoin('other_channel_join', SoundCueGroup.channel),
+  otherChannelLeave('other_channel_leave', SoundCueGroup.channel),
+  // 4. Channel admin
+  channelCreated('channel_created', SoundCueGroup.channelAdmin),
+  channelEdited('channel_edited', SoundCueGroup.channelAdmin),
+  channelEditedOther('channel_edited_other', SoundCueGroup.channelAdmin),
+  channelDeleted('channel_deleted', SoundCueGroup.channelAdmin),
+  channelMoved('channel_moved', SoundCueGroup.channelAdmin),
+  // 5. Chat
+  channelChatReceive('channel_chat_receive', SoundCueGroup.chat),
+  channelChatSend('channel_chat_send', SoundCueGroup.chat),
+  serverChatReceive('server_chat_receive', SoundCueGroup.chat),
+  serverChatSend('server_chat_send', SoundCueGroup.chat),
+  dmReceive('dm_receive', SoundCueGroup.chat, hasBuiltin: true),
+  dmSend('dm_send', SoundCueGroup.chat),
+  // 6. Poke
+  poke('poke', SoundCueGroup.poke, hasBuiltin: true),
+  // 7. Microphone & talk
+  micUnmute('mic_unmute', SoundCueGroup.microphone, hasBuiltin: true),
+  micMute('mic_mute', SoundCueGroup.microphone, hasBuiltin: true),
+  pttStart('ptt_start', SoundCueGroup.microphone),
+  pttStop('ptt_stop', SoundCueGroup.microphone),
+  talkPowerGranted('talk_power_granted', SoundCueGroup.microphone),
+  talkPowerRevoked('talk_power_revoked', SoundCueGroup.microphone),
+  talkPowerRequested('talk_power_requested', SoundCueGroup.microphone),
+  awayOn('away_on', SoundCueGroup.microphone),
+  awayOff('away_off', SoundCueGroup.microphone),
+  // 8. Speaker
+  speakerUnmute('speaker_unmute', SoundCueGroup.speaker, hasBuiltin: true),
+  speakerMute('speaker_mute', SoundCueGroup.speaker, hasBuiltin: true),
+  // 9. System (groups, recording & file transfer)
+  groupAssigned('group_assigned', SoundCueGroup.system),
+  groupRemoved('group_removed', SoundCueGroup.system),
+  channelGroupChanged('channel_group_changed', SoundCueGroup.system),
+  peerRecordingStart('peer_recording_start', SoundCueGroup.system),
+  peerRecordingStop('peer_recording_stop', SoundCueGroup.system),
+  peerRecordingInChannel('peer_recording_in_channel', SoundCueGroup.system),
+  fileTransferComplete('file_transfer_complete', SoundCueGroup.system),
+  fileTransferFailed('file_transfer_failed', SoundCueGroup.system),
+  // 10. Screen share
+  streamStart('stream_start', SoundCueGroup.screenShare, hasBuiltin: true),
+  streamJoin('stream_join', SoundCueGroup.screenShare, hasBuiltin: true),
+  streamStop('stream_stop', SoundCueGroup.screenShare, hasBuiltin: true);
 
-  const SoundCueKind(this.id, this.group);
+  const SoundCueKind(this.id, this.group, {this.hasBuiltin = false});
 
   final String id;
   final SoundCueGroup group;
+  final bool hasBuiltin;
 
   String get assetPath => 'assets/sounds/$id.ogg';
 }
@@ -845,6 +937,17 @@ String describeCoreError(
   ),
   CoreError_SoundCueTooLong(:final maxSecs) => l10n.soundCueTooLong(maxSecs),
   CoreError_SoundCueUnsupportedFormat() => l10n.soundCueUnsupportedFormat,
+  CoreError_SoundPackInvalid() => l10n.soundPackInvalid,
+  CoreError_SoundPackTooLarge() => l10n.soundPackTooLarge,
+  CoreError_ConnectionChanged() => l10n.adminErrorConnectionChanged,
+  CoreError_AdminPermissionDenied() => l10n.adminErrorPermissionDenied,
+  CoreError_ChannelNameInUse() => l10n.adminErrorChannelNameInUse,
+  CoreError_ChannelNotEmpty() => l10n.adminErrorChannelNotEmpty,
+  CoreError_ChannelCannotDeleteDefault() =>
+    l10n.adminErrorChannelCannotDeleteDefault,
+  CoreError_ChannelNotFound() => l10n.adminErrorChannelNotFound,
+  CoreError_GroupNotEmpty() => l10n.adminErrorGroupNotEmpty,
+  CoreError_DuplicateEntry() => l10n.adminErrorDuplicateEntry,
   CoreError_Internal() => l10n.errorInternal,
 };
 

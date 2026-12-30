@@ -3533,17 +3533,129 @@ abstract class AppLocalizations {
   /// **'Events'**
   String get settingsSoundCuesEvents;
 
+  /// No description provided for @settingsSoundPack.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound pack'**
+  String get settingsSoundPack;
+
+  /// No description provided for @settingsSoundPackBuiltin.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in default'**
+  String get settingsSoundPackBuiltin;
+
+  /// No description provided for @settingsSoundPackImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import pack'**
+  String get settingsSoundPackImport;
+
+  /// No description provided for @settingsSoundPackClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default'**
+  String get settingsSoundPackClear;
+
+  /// No description provided for @settingsSoundPackClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default sound cues?'**
+  String get settingsSoundPackClearTitle;
+
+  /// No description provided for @settingsSoundPackClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The imported sound pack will be removed while keeping your per-event custom audio.'**
+  String get settingsSoundPackClearMessage;
+
+  /// No description provided for @settingsSoundPackMetaSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers {count} events'**
+  String settingsSoundPackMetaSummary(int count);
+
+  /// No description provided for @settingsSoundPackMetaWithAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} · Covers {count} events'**
+  String settingsSoundPackMetaWithAuthor(String author, int count);
+
+  /// No description provided for @settingsSoundPackImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported \"{name}\" ({count} events)'**
+  String settingsSoundPackImported(String name, int count);
+
+  /// No description provided for @settingsSoundPackImportedWithSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported \"{name}\" ({count} events, {skipped} skipped)'**
+  String settingsSoundPackImportedWithSkipped(
+    String name,
+    int count,
+    int skipped,
+  );
+
+  /// No description provided for @settingsSoundPackCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound pack removed'**
+  String get settingsSoundPackCleared;
+
+  /// No description provided for @settingsSoundPackSkippedDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get settingsSoundPackSkippedDetails;
+
+  /// No description provided for @settingsSoundPackSkippedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped sound pack entries'**
+  String get settingsSoundPackSkippedTitle;
+
+  /// No description provided for @settingsSoundPackSourcePack.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound pack'**
+  String get settingsSoundPackSourcePack;
+
+  /// No description provided for @settingsSoundCueSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set (silent)'**
+  String get settingsSoundCueSilent;
+
   /// No description provided for @settingsSoundCueGroupConnection.
   ///
   /// In en, this message translates to:
   /// **'Connection'**
   String get settingsSoundCueGroupConnection;
 
+  /// No description provided for @settingsSoundCueGroupSelfChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Self channel'**
+  String get settingsSoundCueGroupSelfChannel;
+
   /// No description provided for @settingsSoundCueGroupChannel.
   ///
   /// In en, this message translates to:
-  /// **'Channel'**
+  /// **'Channel members'**
   String get settingsSoundCueGroupChannel;
+
+  /// No description provided for @settingsSoundCueGroupChannelAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel changes'**
+  String get settingsSoundCueGroupChannelAdmin;
+
+  /// No description provided for @settingsSoundCueGroupChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat messages'**
+  String get settingsSoundCueGroupChat;
 
   /// No description provided for @settingsSoundCueGroupPoke.
   ///
@@ -3551,16 +3663,10 @@ abstract class AppLocalizations {
   /// **'Poke'**
   String get settingsSoundCueGroupPoke;
 
-  /// No description provided for @settingsSoundCueGroupDirectMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct message'**
-  String get settingsSoundCueGroupDirectMessage;
-
   /// No description provided for @settingsSoundCueGroupMicrophone.
   ///
   /// In en, this message translates to:
-  /// **'Microphone'**
+  /// **'Microphone & talk'**
   String get settingsSoundCueGroupMicrophone;
 
   /// No description provided for @settingsSoundCueGroupSpeaker.
@@ -3568,6 +3674,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speaker'**
   String get settingsSoundCueGroupSpeaker;
+
+  /// No description provided for @settingsSoundCueGroupSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups & files'**
+  String get settingsSoundCueGroupSystem;
 
   /// No description provided for @settingsSoundCueGroupScreenShare.
   ///
@@ -3581,11 +3693,71 @@ abstract class AppLocalizations {
   /// **'Connected'**
   String get settingsSoundCueConnect;
 
+  /// No description provided for @settingsSoundCueConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get settingsSoundCueConnectFailed;
+
   /// No description provided for @settingsSoundCueDisconnect.
   ///
   /// In en, this message translates to:
   /// **'Disconnected'**
   String get settingsSoundCueDisconnect;
+
+  /// No description provided for @settingsSoundCueConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost'**
+  String get settingsSoundCueConnectionLost;
+
+  /// No description provided for @settingsSoundCueServerEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Server edited'**
+  String get settingsSoundCueServerEdited;
+
+  /// No description provided for @settingsSoundCueServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error'**
+  String get settingsSoundCueServerError;
+
+  /// No description provided for @settingsSoundCueInsufficientPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient permissions'**
+  String get settingsSoundCueInsufficientPermissions;
+
+  /// No description provided for @settingsSoundCueChannelSwitched.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched channel'**
+  String get settingsSoundCueChannelSwitched;
+
+  /// No description provided for @settingsSoundCueSelfMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to another channel'**
+  String get settingsSoundCueSelfMoved;
+
+  /// No description provided for @settingsSoundCueSelfKickedChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kicked from channel'**
+  String get settingsSoundCueSelfKickedChannel;
+
+  /// No description provided for @settingsSoundCueSelfKickedServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Kicked from server'**
+  String get settingsSoundCueSelfKickedServer;
+
+  /// No description provided for @settingsSoundCueSelfBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Banned from server'**
+  String get settingsSoundCueSelfBanned;
 
   /// No description provided for @settingsSoundCueChannelJoin.
   ///
@@ -3599,17 +3771,131 @@ abstract class AppLocalizations {
   /// **'Member left channel'**
   String get settingsSoundCueChannelLeave;
 
-  /// No description provided for @settingsSoundCuePoke.
+  /// No description provided for @settingsSoundCuePeerMovedIn.
   ///
   /// In en, this message translates to:
-  /// **'Poked'**
-  String get settingsSoundCuePoke;
+  /// **'Member moved into channel'**
+  String get settingsSoundCuePeerMovedIn;
+
+  /// No description provided for @settingsSoundCuePeerMovedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Member moved out of channel'**
+  String get settingsSoundCuePeerMovedOut;
+
+  /// No description provided for @settingsSoundCuePeerConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Member connection lost'**
+  String get settingsSoundCuePeerConnectionLost;
+
+  /// No description provided for @settingsSoundCuePeerKickedChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Member kicked from channel'**
+  String get settingsSoundCuePeerKickedChannel;
+
+  /// No description provided for @settingsSoundCuePeerKickedChannelIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Member kicked into channel'**
+  String get settingsSoundCuePeerKickedChannelIn;
+
+  /// No description provided for @settingsSoundCuePeerKickedServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Member kicked from server'**
+  String get settingsSoundCuePeerKickedServer;
+
+  /// No description provided for @settingsSoundCuePeerBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Member banned'**
+  String get settingsSoundCuePeerBanned;
+
+  /// No description provided for @settingsSoundCueOtherChannelJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Member joined other channel'**
+  String get settingsSoundCueOtherChannelJoin;
+
+  /// No description provided for @settingsSoundCueOtherChannelLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Member left other channel'**
+  String get settingsSoundCueOtherChannelLeave;
+
+  /// No description provided for @settingsSoundCueChannelCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel created'**
+  String get settingsSoundCueChannelCreated;
+
+  /// No description provided for @settingsSoundCueChannelEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Current channel edited'**
+  String get settingsSoundCueChannelEdited;
+
+  /// No description provided for @settingsSoundCueChannelEditedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other channel edited'**
+  String get settingsSoundCueChannelEditedOther;
+
+  /// No description provided for @settingsSoundCueChannelDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel deleted'**
+  String get settingsSoundCueChannelDeleted;
+
+  /// No description provided for @settingsSoundCueChannelMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel moved'**
+  String get settingsSoundCueChannelMoved;
+
+  /// No description provided for @settingsSoundCueChannelChatReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel message received'**
+  String get settingsSoundCueChannelChatReceive;
+
+  /// No description provided for @settingsSoundCueChannelChatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel message sent'**
+  String get settingsSoundCueChannelChatSend;
+
+  /// No description provided for @settingsSoundCueServerChatReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Server message received'**
+  String get settingsSoundCueServerChatReceive;
+
+  /// No description provided for @settingsSoundCueServerChatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Server message sent'**
+  String get settingsSoundCueServerChatSend;
 
   /// No description provided for @settingsSoundCueDmReceive.
   ///
   /// In en, this message translates to:
   /// **'Direct message received'**
   String get settingsSoundCueDmReceive;
+
+  /// No description provided for @settingsSoundCueDmSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct message sent'**
+  String get settingsSoundCueDmSend;
+
+  /// No description provided for @settingsSoundCuePoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Poked'**
+  String get settingsSoundCuePoke;
 
   /// No description provided for @settingsSoundCueMicUnmute.
   ///
@@ -3623,6 +3909,48 @@ abstract class AppLocalizations {
   /// **'Microphone off'**
   String get settingsSoundCueMicMute;
 
+  /// No description provided for @settingsSoundCuePttStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Push-to-talk pressed'**
+  String get settingsSoundCuePttStart;
+
+  /// No description provided for @settingsSoundCuePttStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Push-to-talk released'**
+  String get settingsSoundCuePttStop;
+
+  /// No description provided for @settingsSoundCueTalkPowerGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk power granted'**
+  String get settingsSoundCueTalkPowerGranted;
+
+  /// No description provided for @settingsSoundCueTalkPowerRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk power revoked'**
+  String get settingsSoundCueTalkPowerRevoked;
+
+  /// No description provided for @settingsSoundCueTalkPowerRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk power requested'**
+  String get settingsSoundCueTalkPowerRequested;
+
+  /// No description provided for @settingsSoundCueAwayOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Away mode enabled'**
+  String get settingsSoundCueAwayOn;
+
+  /// No description provided for @settingsSoundCueAwayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Away mode disabled'**
+  String get settingsSoundCueAwayOff;
+
   /// No description provided for @settingsSoundCueSpeakerUnmute.
   ///
   /// In en, this message translates to:
@@ -3634,6 +3962,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speaker off'**
   String get settingsSoundCueSpeakerMute;
+
+  /// No description provided for @settingsSoundCueGroupAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Server group assigned'**
+  String get settingsSoundCueGroupAssigned;
+
+  /// No description provided for @settingsSoundCueGroupRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from server group'**
+  String get settingsSoundCueGroupRemoved;
+
+  /// No description provided for @settingsSoundCueChannelGroupChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel group changed'**
+  String get settingsSoundCueChannelGroupChanged;
+
+  /// No description provided for @settingsSoundCuePeerRecordingStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Member started recording'**
+  String get settingsSoundCuePeerRecordingStart;
+
+  /// No description provided for @settingsSoundCuePeerRecordingStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Member stopped recording'**
+  String get settingsSoundCuePeerRecordingStop;
+
+  /// No description provided for @settingsSoundCuePeerRecordingInChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel recording active'**
+  String get settingsSoundCuePeerRecordingInChannel;
+
+  /// No description provided for @settingsSoundCueFileTransferComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'File transfer complete'**
+  String get settingsSoundCueFileTransferComplete;
+
+  /// No description provided for @settingsSoundCueFileTransferFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'File transfer failed'**
+  String get settingsSoundCueFileTransferFailed;
 
   /// No description provided for @settingsSoundCueStreamStart.
   ///
@@ -3700,6 +4076,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unsupported or unreadable audio file'**
   String get soundCueUnsupportedFormat;
+
+  /// No description provided for @soundPackInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid sound pack or no playable audio found'**
+  String get soundPackInvalid;
+
+  /// No description provided for @soundPackTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound pack archive exceeds the 64 MB limit'**
+  String get soundPackTooLarge;
 
   /// No description provided for @imageUploadModeCloud.
   ///
@@ -4090,6 +4478,1002 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cache cleared'**
   String get settingsCacheCleared;
+
+  /// No description provided for @adminErrorConnectionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection changed; please try again'**
+  String get adminErrorConnectionChanged;
+
+  /// No description provided for @adminErrorPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient server permissions'**
+  String get adminErrorPermissionDenied;
+
+  /// No description provided for @adminErrorChannelNameInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'A channel with that name already exists'**
+  String get adminErrorChannelNameInUse;
+
+  /// No description provided for @adminErrorChannelNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel is not empty; enable force delete to remove it'**
+  String get adminErrorChannelNotEmpty;
+
+  /// No description provided for @adminErrorChannelCannotDeleteDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot delete the default channel'**
+  String get adminErrorChannelCannotDeleteDefault;
+
+  /// No description provided for @adminErrorChannelNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel not found'**
+  String get adminErrorChannelNotFound;
+
+  /// No description provided for @adminErrorGroupNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Group is not empty; enable force delete to remove it'**
+  String get adminErrorGroupNotEmpty;
+
+  /// No description provided for @adminErrorDuplicateEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry already exists'**
+  String get adminErrorDuplicateEntry;
+
+  /// No description provided for @adminCreateChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Create channel'**
+  String get adminCreateChannel;
+
+  /// No description provided for @adminCreateSubchannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Create subchannel'**
+  String get adminCreateSubchannel;
+
+  /// No description provided for @adminEditChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit channel'**
+  String get adminEditChannel;
+
+  /// No description provided for @adminMoveChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Move channel'**
+  String get adminMoveChannel;
+
+  /// No description provided for @adminDeleteChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete channel'**
+  String get adminDeleteChannel;
+
+  /// No description provided for @adminDeleteChannelConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete channel \"{name}\"?'**
+  String adminDeleteChannelConfirm(String name);
+
+  /// No description provided for @adminDeleteChannelForce.
+  ///
+  /// In en, this message translates to:
+  /// **'Force delete (move members to default channel)'**
+  String get adminDeleteChannelForce;
+
+  /// No description provided for @adminDeleteChannelOccupiedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This channel currently has {count} members'**
+  String adminDeleteChannelOccupiedHint(int count);
+
+  /// No description provided for @adminChannelCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel created'**
+  String get adminChannelCreated;
+
+  /// No description provided for @adminChannelUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel updated'**
+  String get adminChannelUpdated;
+
+  /// No description provided for @adminChannelMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel moved'**
+  String get adminChannelMoved;
+
+  /// No description provided for @adminChannelDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel deleted'**
+  String get adminChannelDeleted;
+
+  /// No description provided for @adminSectionBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get adminSectionBasic;
+
+  /// No description provided for @adminSectionTypeLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Type and limits'**
+  String get adminSectionTypeLimits;
+
+  /// No description provided for @adminSectionAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get adminSectionAudio;
+
+  /// No description provided for @adminSectionHostDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Host display'**
+  String get adminSectionHostDisplay;
+
+  /// No description provided for @adminSectionSecurityDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Security and default groups'**
+  String get adminSectionSecurityDefaults;
+
+  /// No description provided for @adminChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel name'**
+  String get adminChannelName;
+
+  /// No description provided for @adminChannelParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent channel'**
+  String get adminChannelParent;
+
+  /// No description provided for @adminChannelParentTopLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Top level'**
+  String get adminChannelParentTopLevel;
+
+  /// No description provided for @adminChannelOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort after channel'**
+  String get adminChannelOrder;
+
+  /// No description provided for @adminChannelOrderFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'At top'**
+  String get adminChannelOrderFirst;
+
+  /// No description provided for @adminChannelTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get adminChannelTopic;
+
+  /// No description provided for @adminChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get adminChannelDescription;
+
+  /// No description provided for @adminChannelPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get adminChannelPassword;
+
+  /// No description provided for @adminPasswordKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to keep unchanged'**
+  String get adminPasswordKeepHint;
+
+  /// No description provided for @adminPasswordClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear existing password'**
+  String get adminPasswordClear;
+
+  /// No description provided for @adminChannelPersistence.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistence'**
+  String get adminChannelPersistence;
+
+  /// No description provided for @adminPersistenceTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary'**
+  String get adminPersistenceTemporary;
+
+  /// No description provided for @adminPersistenceSemiPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Semi-permanent'**
+  String get adminPersistenceSemiPermanent;
+
+  /// No description provided for @adminPersistencePermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent'**
+  String get adminPersistencePermanent;
+
+  /// No description provided for @adminChannelDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default channel'**
+  String get adminChannelDefault;
+
+  /// No description provided for @adminChannelMaxClientsUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited members'**
+  String get adminChannelMaxClientsUnlimited;
+
+  /// No description provided for @adminChannelMaxClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Max members'**
+  String get adminChannelMaxClients;
+
+  /// No description provided for @adminChannelNeededTalkPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed talk power'**
+  String get adminChannelNeededTalkPower;
+
+  /// No description provided for @adminChannelCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio codec'**
+  String get adminChannelCodec;
+
+  /// No description provided for @adminCodecOpusVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus Voice'**
+  String get adminCodecOpusVoice;
+
+  /// No description provided for @adminCodecOpusMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus Music'**
+  String get adminCodecOpusMusic;
+
+  /// No description provided for @adminChannelCodecQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio quality ({quality})'**
+  String adminChannelCodecQuality(int quality);
+
+  /// No description provided for @adminChannelVoiceEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt voice'**
+  String get adminChannelVoiceEncrypted;
+
+  /// No description provided for @adminEditVirtualServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit virtual server'**
+  String get adminEditVirtualServer;
+
+  /// No description provided for @adminServerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Server name'**
+  String get adminServerName;
+
+  /// No description provided for @adminServerWelcomeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome message'**
+  String get adminServerWelcomeMessage;
+
+  /// No description provided for @adminServerMaxClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Max clients'**
+  String get adminServerMaxClients;
+
+  /// No description provided for @adminServerPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Server password'**
+  String get adminServerPassword;
+
+  /// No description provided for @adminServerHostMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Host message'**
+  String get adminServerHostMessage;
+
+  /// No description provided for @adminServerHostMessageMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Host message mode'**
+  String get adminServerHostMessageMode;
+
+  /// No description provided for @adminHostMessageModeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get adminHostMessageModeNone;
+
+  /// No description provided for @adminHostMessageModeLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat log only'**
+  String get adminHostMessageModeLog;
+
+  /// No description provided for @adminHostMessageModeModal.
+  ///
+  /// In en, this message translates to:
+  /// **'Modal dialog'**
+  String get adminHostMessageModeModal;
+
+  /// No description provided for @adminHostMessageModeModalQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Modal dialog and disconnect'**
+  String get adminHostMessageModeModalQuit;
+
+  /// No description provided for @adminServerHostBannerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Host banner URL'**
+  String get adminServerHostBannerUrl;
+
+  /// No description provided for @adminServerHostBannerGfxUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Host banner image URL'**
+  String get adminServerHostBannerGfxUrl;
+
+  /// No description provided for @adminServerHostButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Host button hint'**
+  String get adminServerHostButtonTooltip;
+
+  /// No description provided for @adminServerSecurityLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Required security level'**
+  String get adminServerSecurityLevel;
+
+  /// No description provided for @adminServerDefaultServerGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Default server group'**
+  String get adminServerDefaultServerGroup;
+
+  /// No description provided for @adminServerDefaultChannelGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Default channel group'**
+  String get adminServerDefaultChannelGroup;
+
+  /// No description provided for @adminServerUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual server updated'**
+  String get adminServerUpdated;
+
+  /// No description provided for @adminMoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to channel'**
+  String get adminMoveMember;
+
+  /// No description provided for @adminMoveMemberTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {name} to channel'**
+  String adminMoveMemberTitle(String name);
+
+  /// No description provided for @adminMemberMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {name}'**
+  String adminMemberMoved(String name);
+
+  /// No description provided for @adminGrantTalkPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant talk power'**
+  String get adminGrantTalkPower;
+
+  /// No description provided for @adminRevokeTalkPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke talk power'**
+  String get adminRevokeTalkPower;
+
+  /// No description provided for @adminTalkPowerGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted talk power to {name}'**
+  String adminTalkPowerGranted(String name);
+
+  /// No description provided for @adminTalkPowerRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked talk power from {name}'**
+  String adminTalkPowerRevoked(String name);
+
+  /// No description provided for @adminEditDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit description'**
+  String get adminEditDescription;
+
+  /// No description provided for @adminEditDescriptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit description for {name}'**
+  String adminEditDescriptionTitle(String name);
+
+  /// No description provided for @adminDescriptionUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Description updated'**
+  String get adminDescriptionUpdated;
+
+  /// No description provided for @adminBanMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban'**
+  String get adminBanMember;
+
+  /// No description provided for @adminBanMemberTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban {name}'**
+  String adminBanMemberTitle(String name);
+
+  /// No description provided for @adminBanDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get adminBanDuration;
+
+  /// No description provided for @adminBanPreset10m.
+  ///
+  /// In en, this message translates to:
+  /// **'10 min'**
+  String get adminBanPreset10m;
+
+  /// No description provided for @adminBanPreset1h.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get adminBanPreset1h;
+
+  /// No description provided for @adminBanPreset1d.
+  ///
+  /// In en, this message translates to:
+  /// **'1 day'**
+  String get adminBanPreset1d;
+
+  /// No description provided for @adminBanPreset7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get adminBanPreset7d;
+
+  /// No description provided for @adminBanPresetPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent'**
+  String get adminBanPresetPermanent;
+
+  /// No description provided for @adminBanCustomMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom duration (minutes)'**
+  String get adminBanCustomMinutes;
+
+  /// No description provided for @adminBanReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get adminBanReason;
+
+  /// No description provided for @adminBanConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban'**
+  String get adminBanConfirm;
+
+  /// No description provided for @adminMemberBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Banned {name}'**
+  String adminMemberBanned(String name);
+
+  /// No description provided for @adminBanList.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban list'**
+  String get adminBanList;
+
+  /// No description provided for @adminBanListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No active ban rules'**
+  String get adminBanListEmpty;
+
+  /// No description provided for @adminBanAddRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add rule'**
+  String get adminBanAddRule;
+
+  /// No description provided for @adminBanClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get adminBanClearAll;
+
+  /// No description provided for @adminBanClearAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all bans?'**
+  String get adminBanClearAllTitle;
+
+  /// No description provided for @adminBanClearAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All active ban rules on this server will be removed'**
+  String get adminBanClearAllBody;
+
+  /// No description provided for @adminBanTargetIp.
+  ///
+  /// In en, this message translates to:
+  /// **'IP address'**
+  String get adminBanTargetIp;
+
+  /// No description provided for @adminBanTargetUid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unique ID (UID)'**
+  String get adminBanTargetUid;
+
+  /// No description provided for @adminBanTargetName.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname pattern'**
+  String get adminBanTargetName;
+
+  /// No description provided for @adminBanTargetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Provide at least one of UID, IP, or nickname pattern'**
+  String get adminBanTargetHint;
+
+  /// No description provided for @adminBanRuleAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban rule added'**
+  String get adminBanRuleAdded;
+
+  /// No description provided for @adminBanRuleDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban rule deleted'**
+  String get adminBanRuleDeleted;
+
+  /// No description provided for @adminBanAllCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'All ban rules cleared'**
+  String get adminBanAllCleared;
+
+  /// No description provided for @adminBanInvoker.
+  ///
+  /// In en, this message translates to:
+  /// **'By {name}'**
+  String adminBanInvoker(String name);
+
+  /// No description provided for @adminPrivilegeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege keys'**
+  String get adminPrivilegeKeys;
+
+  /// No description provided for @adminPrivilegeKeysEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No privilege keys'**
+  String get adminPrivilegeKeysEmpty;
+
+  /// No description provided for @adminPrivilegeKeyCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate key'**
+  String get adminPrivilegeKeyCreate;
+
+  /// No description provided for @adminPrivilegeKeyType.
+  ///
+  /// In en, this message translates to:
+  /// **'Key type'**
+  String get adminPrivilegeKeyType;
+
+  /// No description provided for @adminPrivilegeKeyServerGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Server group'**
+  String get adminPrivilegeKeyServerGroup;
+
+  /// No description provided for @adminPrivilegeKeyChannelGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel group'**
+  String get adminPrivilegeKeyChannelGroup;
+
+  /// No description provided for @adminPrivilegeKeyTargetGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Target group'**
+  String get adminPrivilegeKeyTargetGroup;
+
+  /// No description provided for @adminPrivilegeKeyTargetChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target channel'**
+  String get adminPrivilegeKeyTargetChannel;
+
+  /// No description provided for @adminPrivilegeKeyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get adminPrivilegeKeyNote;
+
+  /// No description provided for @adminPrivilegeKeyCreatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege key generated'**
+  String get adminPrivilegeKeyCreatedTitle;
+
+  /// No description provided for @adminPrivilegeKeyCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege key copied'**
+  String get adminPrivilegeKeyCopied;
+
+  /// No description provided for @adminPrivilegeKeyDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege key deleted'**
+  String get adminPrivilegeKeyDeleted;
+
+  /// No description provided for @adminGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get adminGroups;
+
+  /// No description provided for @adminServerGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Server groups'**
+  String get adminServerGroups;
+
+  /// No description provided for @adminChannelGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel groups'**
+  String get adminChannelGroups;
+
+  /// No description provided for @adminGroupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups available'**
+  String get adminGroupsEmpty;
+
+  /// No description provided for @adminGroupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get adminGroupCreate;
+
+  /// No description provided for @adminGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get adminGroupName;
+
+  /// No description provided for @adminGroupCopySource.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy permissions from'**
+  String get adminGroupCopySource;
+
+  /// No description provided for @adminGroupCopyBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank group'**
+  String get adminGroupCopyBlank;
+
+  /// No description provided for @adminGroupRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get adminGroupRename;
+
+  /// No description provided for @adminGroupCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get adminGroupCopy;
+
+  /// No description provided for @adminGroupDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get adminGroupDelete;
+
+  /// No description provided for @adminGroupDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group \"{name}\"?'**
+  String adminGroupDeleteConfirm(String name);
+
+  /// No description provided for @adminGroupDeleteForce.
+  ///
+  /// In en, this message translates to:
+  /// **'Force delete non-empty group'**
+  String get adminGroupDeleteForce;
+
+  /// No description provided for @adminGroupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Group created'**
+  String get adminGroupCreated;
+
+  /// No description provided for @adminGroupRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Group renamed'**
+  String get adminGroupRenamed;
+
+  /// No description provided for @adminGroupDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Group deleted'**
+  String get adminGroupDeleted;
+
+  /// No description provided for @adminGroupMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members of {name}'**
+  String adminGroupMembers(String name);
+
+  /// No description provided for @adminGroupMembersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No members in this group'**
+  String get adminGroupMembersEmpty;
+
+  /// No description provided for @adminGroupAddOnlineMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add online member'**
+  String get adminGroupAddOnlineMember;
+
+  /// No description provided for @adminGroupMemberAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to group'**
+  String get adminGroupMemberAdded;
+
+  /// No description provided for @adminGroupMemberRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from group'**
+  String get adminGroupMemberRemoved;
+
+  /// No description provided for @adminSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get adminSave;
+
+  /// No description provided for @adminCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get adminCreate;
+
+  /// No description provided for @adminDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get adminDelete;
+
+  /// No description provided for @adminCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get adminCopy;
+
+  /// No description provided for @adminRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get adminRefresh;
+
+  /// No description provided for @navDirectMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get navDirectMessages;
+
+  /// No description provided for @dmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct messages'**
+  String get dmTitle;
+
+  /// No description provided for @dmEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct messages yet'**
+  String get dmEmptyTitle;
+
+  /// No description provided for @dmEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming direct messages will appear here along with sender details, origin server, and available actions.'**
+  String get dmEmptyHint;
+
+  /// No description provided for @dmFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'From server'**
+  String get dmFromServer;
+
+  /// No description provided for @dmFromServerShort.
+  ///
+  /// In en, this message translates to:
+  /// **'From {server}'**
+  String dmFromServerShort(String server);
+
+  /// No description provided for @dmServerConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get dmServerConnected;
+
+  /// No description provided for @dmServerNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get dmServerNotConnected;
+
+  /// No description provided for @dmPeerOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get dmPeerOnline;
+
+  /// No description provided for @dmPeerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get dmPeerOffline;
+
+  /// No description provided for @dmPeerInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender info'**
+  String get dmPeerInfo;
+
+  /// No description provided for @dmPeerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get dmPeerDescription;
+
+  /// No description provided for @dmActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Available actions'**
+  String get dmActionsTitle;
+
+  /// No description provided for @dmActionsUnavailableOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'This user is currently offline, so live server actions are unavailable.'**
+  String get dmActionsUnavailableOffline;
+
+  /// No description provided for @dmActionsUnavailableOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to {server}, so live actions and replies are unavailable.'**
+  String dmActionsUnavailableOtherServer(String server);
+
+  /// No description provided for @dmReadOnlyOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Received on {server} (currently not connected)'**
+  String dmReadOnlyOtherServer(String server);
+
+  /// No description provided for @dmComposerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {name}'**
+  String dmComposerHint(String name);
+
+  /// No description provided for @dmComposerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'User is offline'**
+  String get dmComposerOffline;
+
+  /// No description provided for @dmYouPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {text}'**
+  String dmYouPrefix(String text);
+
+  /// No description provided for @dmTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing...'**
+  String get dmTyping;
+
+  /// No description provided for @dmServerGroupsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Server groups'**
+  String get dmServerGroupsAction;
+
+  /// No description provided for @dmConnectToServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get dmConnectToServer;
+
+  /// No description provided for @dmPokeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'You poked {name}'**
+  String dmPokeSent(String name);
+
+  /// No description provided for @dmPokeSentWithMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You poked {name}: \"{message}\"'**
+  String dmPokeSentWithMessage(String name, String message);
+
+  /// No description provided for @dmPokeReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} poked you'**
+  String dmPokeReceived(String name);
+
+  /// No description provided for @dmPokeReceivedWithMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} poked you: \"{message}\"'**
+  String dmPokeReceivedWithMessage(String name, String message);
 }
 
 class _AppLocalizationsDelegate

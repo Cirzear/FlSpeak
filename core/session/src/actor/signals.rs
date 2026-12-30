@@ -32,22 +32,66 @@ impl Actor {
                     }
                 }
                 self.push_recent_message(message.clone());
-                let is_incoming_dm = message.target_mode == 1 && !message.from_self;
+                let target_mode = message.target_mode;
+                let from_self = message.from_self;
                 self.emit(SessionEvent::TextMessage(message));
-                if is_incoming_dm {
-                    self.play_cue(audio::cues::SoundCueKind::DmReceive, false, false);
+                if !from_self {
+                    match target_mode {
+                        1 => self.play_cue(audio::cues::SoundCueKind::DmReceive, false, false),
+                        2 => self.play_cue(
+                            audio::cues::SoundCueKind::ChannelChatReceive,
+                            false,
+                            false,
+                        ),
+                        3 => self.play_cue(
+                            audio::cues::SoundCueKind::ServerChatReceive,
+                            false,
+                            false,
+                        ),
+                        _ => {}
+                    }
                 }
             }
             SessionSignal::Poked {
                 epoch,
                 from,
+                from_uid,
+                from_id,
                 message,
             } => {
                 if epoch != self.connection_epoch {
                     return;
                 }
-                self.emit(SessionEvent::Poked { from, message });
+                self.emit(SessionEvent::Poked {
+                    from: from.clone(),
+                    message: message.clone(),
+                });
                 self.play_cue(audio::cues::SoundCueKind::Poke, false, false);
+                let resolved_uid = if !from_uid.is_empty() {
+                    from_uid
+                } else if from_id > 0 {
+                    self.directory
+                        .find_non_empty_client_uid(from_id)
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                };
+                if !resolved_uid.is_empty() {
+                    let record = TextMessageView {
+                        seq: 0,
+                        history_cursor: 0,
+                        from,
+                        from_uid: resolved_uid.clone(),
+                        from_id,
+                        message: format!("{}{}", messaging::POKE_MESSAGE_PREFIX, message.trim()),
+                        target_mode: 1,
+                        target_id: self.self_client_id.unwrap_or(0).max(0) as u64,
+                        peer_uid: resolved_uid,
+                        from_self: false,
+                        at: now_millis(),
+                    };
+                    self.record_direct_system_message(record).await;
+                }
             }
             SessionSignal::ClientJoined {
                 epoch,
@@ -83,6 +127,8 @@ impl Actor {
                     }
                     client.is_priority_speaker =
                         client.is_priority_speaker.or(prev.is_priority_speaker);
+                    client.is_talker = client.is_talker.or(prev.is_talker);
+                    client.description = client.description.or(prev.description);
                     client.is_recording = client.is_recording.or(prev.is_recording);
                     client.icon_id = client.icon_id.or(prev.icon_id);
                     client.channel_group_id = client.channel_group_id.or(prev.channel_group_id);
@@ -118,17 +164,27 @@ impl Actor {
                 epoch,
                 id,
                 channel_id,
+                invoker_id,
+                reason_id,
             } => {
                 if epoch != self.connection_epoch {
                     return;
                 }
+                let prev_self_channel = self.self_channel_id;
                 let moved_client = self.build_moved_client_view(id, channel_id);
                 self.directory.upsert_client(moved_client.clone());
                 let snapshot_emitted = if self.self_client_id == Some(id) {
-                    self.on_self_moved(channel_id).await
+                    let emitted = self.on_self_moved(channel_id).await;
+                    self.maybe_play_self_channel_move_cue(
+                        prev_self_channel,
+                        channel_id,
+                        invoker_id,
+                        reason_id,
+                    );
+                    emitted
                 } else {
                     self.on_stream_peer_moved(id, channel_id);
-                    self.on_peer_moved_channel(id, channel_id);
+                    self.on_peer_moved_channel(id, channel_id, invoker_id, reason_id);
                     false
                 };
                 if !snapshot_emitted {
@@ -137,16 +193,73 @@ impl Actor {
                 self.sync_priority_speakers();
                 self.sync_member_audio_overrides();
             }
-            SessionSignal::ClientLeft { epoch, id } => {
+            SessionSignal::ClientLeft {
+                epoch,
+                id,
+                reason_id,
+            } => {
                 if epoch == self.connection_epoch {
+                    let was_in_other_channel = self
+                        .directory
+                        .known_client_row(id)
+                        .is_some_and(|c| c.channel_id != 0 && c.channel_id != self.self_channel_id);
                     self.directory.remove_client(id);
                     self.clear_dm_typing_peer(id);
                     self.open_protocol_peer_left(id);
                     self.on_stream_peer_left(id);
-                    self.on_peer_left_channel(id);
+                    self.on_peer_left_channel(id, reason_id, was_in_other_channel);
                     self.sync_priority_speakers();
                     self.sync_member_audio_overrides();
                     self.emit_ui_directory_event(SessionEvent::ClientLeft { id });
+                }
+            }
+            SessionSignal::ServerEdited { epoch } => {
+                if epoch == self.connection_epoch {
+                    self.play_cue(audio::cues::SoundCueKind::ServerEdited, false, false);
+                }
+            }
+            SessionSignal::ClientServerGroupAdded { epoch, client_id } => {
+                if epoch == self.connection_epoch && self.self_client_id == Some(client_id) {
+                    self.directory.reset_permissions();
+                    self.emit_ui_access_changed();
+                    self.play_cue(audio::cues::SoundCueKind::GroupAssigned, false, false);
+                }
+            }
+            SessionSignal::ClientServerGroupRemoved { epoch, client_id } => {
+                if epoch == self.connection_epoch && self.self_client_id == Some(client_id) {
+                    self.directory.reset_permissions();
+                    self.emit_ui_access_changed();
+                    self.play_cue(audio::cues::SoundCueKind::GroupRemoved, false, false);
+                }
+            }
+            SessionSignal::ClientChannelGroupChanged {
+                epoch,
+                client_id,
+                channel_id,
+                invoker_id,
+            } => {
+                if epoch == self.connection_epoch && self.self_client_id == Some(client_id) {
+                    self.directory.reset_permissions();
+                    self.emit_ui_access_changed();
+                    // Only play when modified by another user while remaining in the same channel;
+                    // suppress notifications emitted as side effects of switching or being moved.
+                    if self.should_play_channel_group_changed_cue(
+                        channel_id,
+                        invoker_id,
+                        Instant::now(),
+                    ) {
+                        self.play_cue(audio::cues::SoundCueKind::ChannelGroupChanged, false, false);
+                    }
+                }
+            }
+            SessionSignal::FileTransferOutcome { epoch, succeeded } => {
+                if epoch == self.connection_epoch {
+                    let cue = if succeeded {
+                        audio::cues::SoundCueKind::FileTransferComplete
+                    } else {
+                        audio::cues::SoundCueKind::FileTransferFailed
+                    };
+                    self.play_cue(cue, false, false);
                 }
             }
             SessionSignal::PluginCommand { epoch, event } => {
@@ -359,6 +472,28 @@ impl Actor {
                     }
                 }
                 if is_self {
+                    if let Some(&next_talker) = event.changes.is_talker.value() {
+                        let prev = self.self_is_talker;
+                        self.self_is_talker = Some(next_talker);
+                        if next_talker && prev != Some(true) {
+                            self.play_cue(
+                                audio::cues::SoundCueKind::TalkPowerGranted,
+                                false,
+                                false,
+                            );
+                        } else if !next_talker && prev == Some(true) {
+                            self.play_cue(
+                                audio::cues::SoundCueKind::TalkPowerRevoked,
+                                false,
+                                false,
+                            );
+                        }
+                    } else if let Some(current_talker) =
+                        event.current.as_ref().and_then(|c| c.is_talker)
+                        && self.self_is_talker.is_none()
+                    {
+                        self.self_is_talker = Some(current_talker);
+                    }
                     if !resolved_uid.is_empty() {
                         self.self_uid = Some(resolved_uid.clone());
                     }
@@ -381,6 +516,38 @@ impl Actor {
                     }
                 }
                 let existing = self.directory.known_client_row(id);
+                if !is_self {
+                    let prev_recording = existing.as_ref().and_then(|c| c.is_recording);
+                    let in_self_channel = existing
+                        .as_ref()
+                        .map(|c| c.channel_id)
+                        .or_else(|| event.current.as_ref().map(|c| c.channel_id))
+                        .is_some_and(|cid| cid != 0 && cid == self.self_channel_id);
+                    if in_self_channel {
+                        if let Some(&recording) = event.changes.is_recording.value() {
+                            if recording && prev_recording != Some(true) {
+                                self.play_cue(
+                                    audio::cues::SoundCueKind::PeerRecordingStart,
+                                    false,
+                                    false,
+                                );
+                            } else if !recording && prev_recording == Some(true) {
+                                self.play_cue(
+                                    audio::cues::SoundCueKind::PeerRecordingStop,
+                                    false,
+                                    false,
+                                );
+                            }
+                        }
+                        if event.changes.is_requesting_talk.value() == Some(&true) {
+                            self.play_cue(
+                                audio::cues::SoundCueKind::TalkPowerRequested,
+                                false,
+                                false,
+                            );
+                        }
+                    }
+                }
                 let mut row = match (event.current, existing) {
                     (Some(current), Some(prev)) => snapshot::merge_client_from_current(
                         ClientView::from(current),
@@ -529,6 +696,7 @@ impl Actor {
                             reason: event.reason_msg,
                             ban_duration_ms: None,
                         });
+                        self.play_cue(audio::cues::SoundCueKind::SelfKickedChannel, false, false);
                     }
                     5 | 6 => {
                         let kind = if event.reason_id == 6 {
@@ -637,6 +805,9 @@ impl Actor {
                 reply,
             } => {
                 self.handle_custom_sound_cue_imported(cue_id, result, reply);
+            }
+            SessionSignal::SoundPackImported { result, reply } => {
+                self.handle_sound_pack_imported(result, reply);
             }
             SessionSignal::RetryChannelIcon {
                 epoch,

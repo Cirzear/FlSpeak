@@ -1508,6 +1508,10 @@ class _ChatPaneState extends _ChatPaneStateBase with _ChatComposerMixin {
                                               message,
                                             ),
                                             message: message,
+                                            peerNickname:
+                                                _selectedRecipient?.nickname ??
+                                                _recipientName ??
+                                                '',
                                             highlightQuery: rowHighlightQuery,
                                             activeHighlight: rowIsActiveMatch,
                                             onImageTap: (url) => _openImage(

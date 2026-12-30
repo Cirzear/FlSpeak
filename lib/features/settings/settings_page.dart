@@ -400,7 +400,7 @@ class _SettingsPageState extends _SettingsPageStateBase
     );
 
     final tabScope = CompactRootTabScope.maybeOf(context);
-    final isActiveTab = tabScope == null || tabScope.activeTabIndex == 2;
+    final isActiveTab = tabScope == null || tabScope.activeTabIndex == 3;
     final hasRouteBack =
         (GoRouter.maybeOf(context)?.canPop() ?? false) ||
         Navigator.of(context).canPop();

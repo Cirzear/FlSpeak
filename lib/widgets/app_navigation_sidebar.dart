@@ -28,6 +28,11 @@ import '../core/providers.dart';
 import '../core/server_icon.dart';
 import '../features/connect/widgets/add_server_dialog.dart';
 import '../features/connect/widgets/connect_auth_dialog.dart';
+import '../features/workspace/admin/bans_page.dart';
+import '../features/workspace/admin/channel_edit_sheet.dart';
+import '../features/workspace/admin/groups_page.dart';
+import '../features/workspace/admin/privilege_keys_page.dart';
+import '../features/workspace/admin/server_edit_sheet.dart';
 import '../features/workspace/widgets/privilege_key_dialog.dart';
 import '../l10n/app_localizations.dart';
 import '../router.dart';
@@ -52,7 +57,7 @@ const double _indicatorHeight = 16.0;
 const Duration _expandDuration = Duration(milliseconds: 250);
 const _itemShape = AppShape.full;
 
-enum AppNavDestination { home, server, settings }
+enum AppNavDestination { home, directMessages, server, settings }
 
 /// 全局侧边栏展开状态的受管控制器（按 `ProviderScope` 隔离，替代进程级静态变量）。
 class SidebarExpandedNotifier extends Notifier<bool> {
@@ -229,6 +234,9 @@ class _AppNavigationSidebarState extends ConsumerState<AppNavigationSidebar>
       ),
     );
     final scheme = context.scheme;
+    final access = ref.watch(
+      sessionAccessProvider.select((value) => value.asData?.value),
+    );
     final expanded = ref.watch(sidebarExpandedProvider);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final windowControls =
@@ -245,6 +253,7 @@ class _AppNavigationSidebarState extends ConsumerState<AppNavigationSidebar>
         activeServerId: widget.activeServerId ?? activeServerId,
         servers: servers,
         connectedServerId: connected ? activeServerId : null,
+        adminAccess: connected ? access : null,
         isConnectingOrReconnecting: isConnectingOrReconnecting,
         busy: busy,
         onToggle: () => _handleToggle(canExpandInPlace: canExpandInPlace),
@@ -252,6 +261,12 @@ class _AppNavigationSidebarState extends ConsumerState<AppNavigationSidebar>
           if (isOverlay) _closeOverlay();
           if (widget.selectedDestination != AppNavDestination.home) {
             context.go(AppRoutes.connect);
+          }
+        },
+        onDirectMessages: () {
+          if (isOverlay) _closeOverlay();
+          if (widget.selectedDestination != AppNavDestination.directMessages) {
+            context.go(AppRoutes.directMessages);
           }
         },
         onAddServer: () {
@@ -274,6 +289,26 @@ class _AppNavigationSidebarState extends ConsumerState<AppNavigationSidebar>
         onRedeemPrivilegeKey: () {
           if (isOverlay) _closeOverlay();
           unawaited(showPrivilegeKeyDialog(context, ref));
+        },
+        onCreateChannel: () {
+          if (isOverlay) _closeOverlay();
+          unawaited(showChannelEditSheet(context));
+        },
+        onEditVirtualServer: () {
+          if (isOverlay) _closeOverlay();
+          unawaited(showServerEditSheet(context));
+        },
+        onOpenBanList: () {
+          if (isOverlay) _closeOverlay();
+          unawaited(showBansPage(context));
+        },
+        onOpenPrivilegeKeys: () {
+          if (isOverlay) _closeOverlay();
+          unawaited(showPrivilegeKeysPage(context));
+        },
+        onOpenGroups: () {
+          if (isOverlay) _closeOverlay();
+          unawaited(showGroupsPage(context));
         },
         onChangeServerIcon: (server) => _changeServerIcon(server),
       );
@@ -431,15 +466,22 @@ class _SidebarPane extends StatelessWidget {
     required this.activeServerId,
     required this.servers,
     required this.connectedServerId,
+    required this.adminAccess,
     required this.isConnectingOrReconnecting,
     required this.busy,
     required this.onToggle,
     required this.onHome,
+    required this.onDirectMessages,
     required this.onAddServer,
     required this.onSettings,
     required this.onConnectServer,
     required this.onDisconnectServer,
     required this.onRedeemPrivilegeKey,
+    required this.onCreateChannel,
+    required this.onEditVirtualServer,
+    required this.onOpenBanList,
+    required this.onOpenPrivilegeKeys,
+    required this.onOpenGroups,
     required this.onChangeServerIcon,
   });
 
@@ -450,15 +492,22 @@ class _SidebarPane extends StatelessWidget {
   final String? activeServerId;
   final List<ServerProfileView> servers;
   final String? connectedServerId;
+  final AccessView? adminAccess;
   final bool isConnectingOrReconnecting;
   final bool busy;
   final VoidCallback onToggle;
   final VoidCallback onHome;
+  final VoidCallback onDirectMessages;
   final VoidCallback onAddServer;
   final VoidCallback onSettings;
   final ValueChanged<ServerProfileView> onConnectServer;
   final VoidCallback onDisconnectServer;
   final VoidCallback onRedeemPrivilegeKey;
+  final VoidCallback onCreateChannel;
+  final VoidCallback onEditVirtualServer;
+  final VoidCallback onOpenBanList;
+  final VoidCallback onOpenPrivilegeKeys;
+  final VoidCallback onOpenGroups;
   final void Function(ServerProfileView server) onChangeServerIcon;
 
   @override
@@ -547,6 +596,29 @@ class _SidebarPane extends StatelessWidget {
             ),
           ),
 
+          // 3.5 私信导航项
+          _SidebarButton(
+            key: const ValueKey('sidebar-direct-messages'),
+            colors: colors,
+            height: _itemSize,
+            sideInset: sideInset,
+            selected: selectedDestination == AppNavDestination.directMessages,
+            radio: true,
+            semanticLabel: l10n.navDirectMessages,
+            onTap: onDirectMessages,
+            child: _SidebarNavRow(
+              icon: selectedDestination == AppNavDestination.directMessages
+                  ? Icons.chat_bubble_rounded
+                  : Icons.chat_bubble_outline_rounded,
+              label: l10n.navDirectMessages,
+              selected: selectedDestination == AppNavDestination.directMessages,
+              width: rowWidth,
+              iconInset: iconInset,
+              labelOpacity: labelOpacity,
+              colors: colors,
+            ),
+          ),
+
           // 4. 分割线
           Padding(
             padding: EdgeInsets.symmetric(
@@ -606,6 +678,14 @@ class _SidebarPane extends StatelessWidget {
                           onTap: busy ? null : () => onConnectServer(server),
                           onDisconnect: onDisconnectServer,
                           onRedeemPrivilegeKey: onRedeemPrivilegeKey,
+                          adminAccess: connectedServerId == server.id
+                              ? adminAccess
+                              : null,
+                          onCreateChannel: onCreateChannel,
+                          onEditVirtualServer: onEditVirtualServer,
+                          onOpenBanList: onOpenBanList,
+                          onOpenPrivilegeKeys: onOpenPrivilegeKeys,
+                          onOpenGroups: onOpenGroups,
                           onChangeIcon: () => onChangeServerIcon(server),
                         ),
                       );
@@ -736,6 +816,12 @@ class _SidebarServerTile extends StatelessWidget {
     required this.onTap,
     required this.onDisconnect,
     required this.onRedeemPrivilegeKey,
+    required this.adminAccess,
+    required this.onCreateChannel,
+    required this.onEditVirtualServer,
+    required this.onOpenBanList,
+    required this.onOpenPrivilegeKeys,
+    required this.onOpenGroups,
     required this.onChangeIcon,
   });
 
@@ -752,6 +838,12 @@ class _SidebarServerTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback onDisconnect;
   final VoidCallback onRedeemPrivilegeKey;
+  final AccessView? adminAccess;
+  final VoidCallback onCreateChannel;
+  final VoidCallback onEditVirtualServer;
+  final VoidCallback onOpenBanList;
+  final VoidCallback onOpenPrivilegeKeys;
+  final VoidCallback onOpenGroups;
   final VoidCallback onChangeIcon;
 
   @override
@@ -779,6 +871,36 @@ class _SidebarServerTile extends StatelessWidget {
             label: l10n.privilegeKeyMenu,
             onPressed: onRedeemPrivilegeKey,
           ),
+          if (adminAccess?.canCreateChannel == true)
+            PopupMenuItem(
+              glyph: AppGlyphs.add,
+              label: l10n.adminCreateChannel,
+              onPressed: onCreateChannel,
+            ),
+          if (adminAccess?.canEditServer == true)
+            PopupMenuItem(
+              glyph: AppGlyphs.settings,
+              label: l10n.adminEditVirtualServer,
+              onPressed: onEditVirtualServer,
+            ),
+          if (adminAccess?.canManageBans == true)
+            PopupMenuItem(
+              glyph: AppGlyphs.personRemove,
+              label: l10n.adminBanList,
+              onPressed: onOpenBanList,
+            ),
+          if (adminAccess?.canManagePrivilegeKeys == true)
+            PopupMenuItem(
+              glyph: AppGlyphs.key,
+              label: l10n.adminPrivilegeKeys,
+              onPressed: onOpenPrivilegeKeys,
+            ),
+          if (adminAccess?.canManageGroups == true)
+            PopupMenuItem(
+              glyph: AppGlyphs.permissions,
+              label: l10n.adminGroups,
+              onPressed: onOpenGroups,
+            ),
           PopupMenuItem(
             glyph: AppGlyphs.logout,
             label: l10n.serverDisconnect,

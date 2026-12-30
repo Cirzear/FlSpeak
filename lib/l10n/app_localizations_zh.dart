@@ -1836,22 +1836,88 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSoundCuesEvents => '事件';
 
   @override
+  String get settingsSoundPack => '语音包';
+
+  @override
+  String get settingsSoundPackBuiltin => '内置默认';
+
+  @override
+  String get settingsSoundPackImport => '导入语音包';
+
+  @override
+  String get settingsSoundPackClear => '恢复默认';
+
+  @override
+  String get settingsSoundPackClearTitle => '恢复默认提示音？';
+
+  @override
+  String get settingsSoundPackClearMessage => '将移除当前语音包，单条自定义提示音会保留。';
+
+  @override
+  String settingsSoundPackMetaSummary(int count) {
+    return '已覆盖 $count 项事件';
+  }
+
+  @override
+  String settingsSoundPackMetaWithAuthor(String author, int count) {
+    return '$author · 已覆盖 $count 项事件';
+  }
+
+  @override
+  String settingsSoundPackImported(String name, int count) {
+    return '已导入语音包「$name」（覆盖 $count 项事件）';
+  }
+
+  @override
+  String settingsSoundPackImportedWithSkipped(
+    String name,
+    int count,
+    int skipped,
+  ) {
+    return '已导入语音包「$name」（覆盖 $count 项，跳过 $skipped 项）';
+  }
+
+  @override
+  String get settingsSoundPackCleared => '已恢复默认语音包';
+
+  @override
+  String get settingsSoundPackSkippedDetails => '查看明细';
+
+  @override
+  String get settingsSoundPackSkippedTitle => '已跳过条目明细';
+
+  @override
+  String get settingsSoundPackSourcePack => '语音包';
+
+  @override
+  String get settingsSoundCueSilent => '未设置（静音）';
+
+  @override
   String get settingsSoundCueGroupConnection => '连接状态';
 
   @override
-  String get settingsSoundCueGroupChannel => '频道动态';
+  String get settingsSoundCueGroupSelfChannel => '自身频道动态';
+
+  @override
+  String get settingsSoundCueGroupChannel => '频道成员动态';
+
+  @override
+  String get settingsSoundCueGroupChannelAdmin => '频道变更';
+
+  @override
+  String get settingsSoundCueGroupChat => '聊天消息';
 
   @override
   String get settingsSoundCueGroupPoke => '戳一戳';
 
   @override
-  String get settingsSoundCueGroupDirectMessage => '私信';
-
-  @override
-  String get settingsSoundCueGroupMicrophone => '麦克风';
+  String get settingsSoundCueGroupMicrophone => '麦克风与通话';
 
   @override
   String get settingsSoundCueGroupSpeaker => '扬声器';
+
+  @override
+  String get settingsSoundCueGroupSystem => '群组与文件';
 
   @override
   String get settingsSoundCueGroupScreenShare => '屏幕共享';
@@ -1860,19 +1926,106 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSoundCueConnect => '已连接';
 
   @override
+  String get settingsSoundCueConnectFailed => '连接失败';
+
+  @override
   String get settingsSoundCueDisconnect => '已断开';
 
   @override
-  String get settingsSoundCueChannelJoin => '成员进入频道';
+  String get settingsSoundCueConnectionLost => '连接中断';
 
   @override
-  String get settingsSoundCueChannelLeave => '成员离开频道';
+  String get settingsSoundCueServerEdited => '服务器已编辑';
 
   @override
-  String get settingsSoundCuePoke => '收到戳一戳';
+  String get settingsSoundCueServerError => '服务器错误';
+
+  @override
+  String get settingsSoundCueInsufficientPermissions => '权限不足';
+
+  @override
+  String get settingsSoundCueChannelSwitched => '切换频道';
+
+  @override
+  String get settingsSoundCueSelfMoved => '被移动频道';
+
+  @override
+  String get settingsSoundCueSelfKickedChannel => '被踢出频道';
+
+  @override
+  String get settingsSoundCueSelfKickedServer => '被踢出服务器';
+
+  @override
+  String get settingsSoundCueSelfBanned => '被服务器封禁';
+
+  @override
+  String get settingsSoundCueChannelJoin => '成员进入当前频道';
+
+  @override
+  String get settingsSoundCueChannelLeave => '成员离开当前频道';
+
+  @override
+  String get settingsSoundCuePeerMovedIn => '成员被移入当前频道';
+
+  @override
+  String get settingsSoundCuePeerMovedOut => '成员被移出当前频道';
+
+  @override
+  String get settingsSoundCuePeerConnectionLost => '成员掉线';
+
+  @override
+  String get settingsSoundCuePeerKickedChannel => '成员被踢出当前频道';
+
+  @override
+  String get settingsSoundCuePeerKickedChannelIn => '成员被踢入当前频道';
+
+  @override
+  String get settingsSoundCuePeerKickedServer => '成员被踢出服务器';
+
+  @override
+  String get settingsSoundCuePeerBanned => '成员被封禁';
+
+  @override
+  String get settingsSoundCueOtherChannelJoin => '他人进入其他频道';
+
+  @override
+  String get settingsSoundCueOtherChannelLeave => '他人离开其他频道';
+
+  @override
+  String get settingsSoundCueChannelCreated => '频道已创建';
+
+  @override
+  String get settingsSoundCueChannelEdited => '当前频道已编辑';
+
+  @override
+  String get settingsSoundCueChannelEditedOther => '其他频道已编辑';
+
+  @override
+  String get settingsSoundCueChannelDeleted => '频道已删除';
+
+  @override
+  String get settingsSoundCueChannelMoved => '频道已移动';
+
+  @override
+  String get settingsSoundCueChannelChatReceive => '收到频道消息';
+
+  @override
+  String get settingsSoundCueChannelChatSend => '发送频道消息';
+
+  @override
+  String get settingsSoundCueServerChatReceive => '收到服务器消息';
+
+  @override
+  String get settingsSoundCueServerChatSend => '发送服务器消息';
 
   @override
   String get settingsSoundCueDmReceive => '收到私信';
+
+  @override
+  String get settingsSoundCueDmSend => '发送私信';
+
+  @override
+  String get settingsSoundCuePoke => '收到戳一戳';
 
   @override
   String get settingsSoundCueMicUnmute => '开启麦克风';
@@ -1881,10 +2034,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSoundCueMicMute => '关闭麦克风';
 
   @override
+  String get settingsSoundCuePttStart => '按住说话按下';
+
+  @override
+  String get settingsSoundCuePttStop => '按住说话松开';
+
+  @override
+  String get settingsSoundCueTalkPowerGranted => '获得发言权';
+
+  @override
+  String get settingsSoundCueTalkPowerRevoked => '撤销发言权';
+
+  @override
+  String get settingsSoundCueTalkPowerRequested => '成员请求发言权';
+
+  @override
+  String get settingsSoundCueAwayOn => '开启离开模式';
+
+  @override
+  String get settingsSoundCueAwayOff => '关闭离开模式';
+
+  @override
   String get settingsSoundCueSpeakerUnmute => '开启扬声器';
 
   @override
   String get settingsSoundCueSpeakerMute => '关闭扬声器';
+
+  @override
+  String get settingsSoundCueGroupAssigned => '被分配服务器组';
+
+  @override
+  String get settingsSoundCueGroupRemoved => '被移出服务器组';
+
+  @override
+  String get settingsSoundCueChannelGroupChanged => '频道组已变更';
+
+  @override
+  String get settingsSoundCuePeerRecordingStart => '当前频道开始录音';
+
+  @override
+  String get settingsSoundCuePeerRecordingStop => '当前频道停止录音';
+
+  @override
+  String get settingsSoundCuePeerRecordingInChannel => '当前频道正在录音';
+
+  @override
+  String get settingsSoundCueFileTransferComplete => '文件传输完成';
+
+  @override
+  String get settingsSoundCueFileTransferFailed => '文件传输失败';
 
   @override
   String get settingsSoundCueStreamStart => '开始屏幕共享';
@@ -1922,6 +2120,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get soundCueUnsupportedFormat => '不支持的音频格式或文件无法读取';
+
+  @override
+  String get soundPackInvalid => '语音包无效或未匹配到可用音频';
+
+  @override
+  String get soundPackTooLarge => '语音包归档超过 64 MB 上限';
 
   @override
   String get imageUploadModeCloud => '云图床';
@@ -2137,4 +2341,546 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsCacheCleared => '已清理缓存';
+
+  @override
+  String get adminErrorConnectionChanged => '连接状态已变更，请重试';
+
+  @override
+  String get adminErrorPermissionDenied => '服务器权限不足';
+
+  @override
+  String get adminErrorChannelNameInUse => '同名频道已存在';
+
+  @override
+  String get adminErrorChannelNotEmpty => '频道非空，请开启强制删除后重试';
+
+  @override
+  String get adminErrorChannelCannotDeleteDefault => '无法删除默认频道';
+
+  @override
+  String get adminErrorChannelNotFound => '目标频道不存在';
+
+  @override
+  String get adminErrorGroupNotEmpty => '群组非空，请开启强制删除后重试';
+
+  @override
+  String get adminErrorDuplicateEntry => '条目已存在';
+
+  @override
+  String get adminCreateChannel => '创建频道';
+
+  @override
+  String get adminCreateSubchannel => '创建子频道';
+
+  @override
+  String get adminEditChannel => '编辑频道';
+
+  @override
+  String get adminMoveChannel => '移动频道';
+
+  @override
+  String get adminDeleteChannel => '删除频道';
+
+  @override
+  String adminDeleteChannelConfirm(String name) {
+    return '确认删除频道“$name”？';
+  }
+
+  @override
+  String get adminDeleteChannelForce => '强制删除（将成员移回默认频道）';
+
+  @override
+  String adminDeleteChannelOccupiedHint(int count) {
+    return '该频道当前有 $count 名成员';
+  }
+
+  @override
+  String get adminChannelCreated => '已创建频道';
+
+  @override
+  String get adminChannelUpdated => '已更新频道';
+
+  @override
+  String get adminChannelMoved => '已移动频道';
+
+  @override
+  String get adminChannelDeleted => '已删除频道';
+
+  @override
+  String get adminSectionBasic => '基本';
+
+  @override
+  String get adminSectionTypeLimits => '类型与限制';
+
+  @override
+  String get adminSectionAudio => '音频';
+
+  @override
+  String get adminSectionHostDisplay => '主机展示';
+
+  @override
+  String get adminSectionSecurityDefaults => '安全与默认组';
+
+  @override
+  String get adminChannelName => '频道名称';
+
+  @override
+  String get adminChannelParent => '父频道';
+
+  @override
+  String get adminChannelParentTopLevel => '顶级频道';
+
+  @override
+  String get adminChannelOrder => '排序位置（排在所选频道后）';
+
+  @override
+  String get adminChannelOrderFirst => '置于最前';
+
+  @override
+  String get adminChannelTopic => '主题';
+
+  @override
+  String get adminChannelDescription => '简介';
+
+  @override
+  String get adminChannelPassword => '密码';
+
+  @override
+  String get adminPasswordKeepHint => '留空则保持不变';
+
+  @override
+  String get adminPasswordClear => '清除现有密码';
+
+  @override
+  String get adminChannelPersistence => '持久性';
+
+  @override
+  String get adminPersistenceTemporary => '临时';
+
+  @override
+  String get adminPersistenceSemiPermanent => '半永久';
+
+  @override
+  String get adminPersistencePermanent => '永久';
+
+  @override
+  String get adminChannelDefault => '设为默认频道';
+
+  @override
+  String get adminChannelMaxClientsUnlimited => '人数无限制';
+
+  @override
+  String get adminChannelMaxClients => '最大人数';
+
+  @override
+  String get adminChannelNeededTalkPower => '所需发言权';
+
+  @override
+  String get adminChannelCodec => '音频编码';
+
+  @override
+  String get adminCodecOpusVoice => 'Opus Voice';
+
+  @override
+  String get adminCodecOpusMusic => 'Opus Music';
+
+  @override
+  String adminChannelCodecQuality(int quality) {
+    return '音质（$quality）';
+  }
+
+  @override
+  String get adminChannelVoiceEncrypted => '开启语音加密';
+
+  @override
+  String get adminEditVirtualServer => '编辑服务器';
+
+  @override
+  String get adminServerName => '服务器名称';
+
+  @override
+  String get adminServerWelcomeMessage => '欢迎消息';
+
+  @override
+  String get adminServerMaxClients => '最大客户端数';
+
+  @override
+  String get adminServerPassword => '服务器密码';
+
+  @override
+  String get adminServerHostMessage => '主机消息';
+
+  @override
+  String get adminServerHostMessageMode => '主机消息显示模式';
+
+  @override
+  String get adminHostMessageModeNone => '关闭';
+
+  @override
+  String get adminHostMessageModeLog => '仅聊天记录';
+
+  @override
+  String get adminHostMessageModeModal => '弹窗';
+
+  @override
+  String get adminHostMessageModeModalQuit => '弹窗后断开';
+
+  @override
+  String get adminServerHostBannerUrl => '主机横幅链接';
+
+  @override
+  String get adminServerHostBannerGfxUrl => '主机横幅图片地址';
+
+  @override
+  String get adminServerHostButtonTooltip => '主机按钮提示文本';
+
+  @override
+  String get adminServerSecurityLevel => '所需身份安全等级';
+
+  @override
+  String get adminServerDefaultServerGroup => '默认服务器组';
+
+  @override
+  String get adminServerDefaultChannelGroup => '默认频道组';
+
+  @override
+  String get adminServerUpdated => '已更新服务器设置';
+
+  @override
+  String get adminMoveMember => '移动到频道';
+
+  @override
+  String adminMoveMemberTitle(String name) {
+    return '移动 $name 到频道';
+  }
+
+  @override
+  String adminMemberMoved(String name) {
+    return '已移动 $name';
+  }
+
+  @override
+  String get adminGrantTalkPower => '授予发言权';
+
+  @override
+  String get adminRevokeTalkPower => '撤销发言权';
+
+  @override
+  String adminTalkPowerGranted(String name) {
+    return '已向 $name 授予发言权';
+  }
+
+  @override
+  String adminTalkPowerRevoked(String name) {
+    return '已撤销 $name 的发言权';
+  }
+
+  @override
+  String get adminEditDescription => '编辑简介';
+
+  @override
+  String adminEditDescriptionTitle(String name) {
+    return '编辑 $name 的简介';
+  }
+
+  @override
+  String get adminDescriptionUpdated => '已更新简介';
+
+  @override
+  String get adminBanMember => '封禁';
+
+  @override
+  String adminBanMemberTitle(String name) {
+    return '封禁 $name';
+  }
+
+  @override
+  String get adminBanDuration => '封禁时长';
+
+  @override
+  String get adminBanPreset10m => '10 分钟';
+
+  @override
+  String get adminBanPreset1h => '1 小时';
+
+  @override
+  String get adminBanPreset1d => '1 天';
+
+  @override
+  String get adminBanPreset7d => '7 天';
+
+  @override
+  String get adminBanPresetPermanent => '永久';
+
+  @override
+  String get adminBanCustomMinutes => '自定义时长（分钟）';
+
+  @override
+  String get adminBanReason => '原因';
+
+  @override
+  String get adminBanConfirm => '封禁';
+
+  @override
+  String adminMemberBanned(String name) {
+    return '已封禁 $name';
+  }
+
+  @override
+  String get adminBanList => '封禁列表';
+
+  @override
+  String get adminBanListEmpty => '暂无封禁规则';
+
+  @override
+  String get adminBanAddRule => '新增规则';
+
+  @override
+  String get adminBanClearAll => '清空全部';
+
+  @override
+  String get adminBanClearAllTitle => '清空全部封禁规则？';
+
+  @override
+  String get adminBanClearAllBody => '将移除当前服务器上的所有封禁规则';
+
+  @override
+  String get adminBanTargetIp => 'IP 地址';
+
+  @override
+  String get adminBanTargetUid => '唯一标识（UID）';
+
+  @override
+  String get adminBanTargetName => '昵称正则';
+
+  @override
+  String get adminBanTargetHint => 'UID、IP 或昵称正则至少填写一项';
+
+  @override
+  String get adminBanRuleAdded => '已新增封禁规则';
+
+  @override
+  String get adminBanRuleDeleted => '已删除封禁规则';
+
+  @override
+  String get adminBanAllCleared => '已清空全部封禁规则';
+
+  @override
+  String adminBanInvoker(String name) {
+    return '操作者：$name';
+  }
+
+  @override
+  String get adminPrivilegeKeys => '权限密钥管理';
+
+  @override
+  String get adminPrivilegeKeysEmpty => '暂无权限密钥';
+
+  @override
+  String get adminPrivilegeKeyCreate => '生成密钥';
+
+  @override
+  String get adminPrivilegeKeyType => '密钥类型';
+
+  @override
+  String get adminPrivilegeKeyServerGroup => '服务器组';
+
+  @override
+  String get adminPrivilegeKeyChannelGroup => '频道组';
+
+  @override
+  String get adminPrivilegeKeyTargetGroup => '目标群组';
+
+  @override
+  String get adminPrivilegeKeyTargetChannel => '目标频道';
+
+  @override
+  String get adminPrivilegeKeyNote => '备注';
+
+  @override
+  String get adminPrivilegeKeyCreatedTitle => '已生成权限密钥';
+
+  @override
+  String get adminPrivilegeKeyCopied => '已复制权限密钥';
+
+  @override
+  String get adminPrivilegeKeyDeleted => '已删除权限密钥';
+
+  @override
+  String get adminGroups => '群组管理';
+
+  @override
+  String get adminServerGroups => '服务器组';
+
+  @override
+  String get adminChannelGroups => '频道组';
+
+  @override
+  String get adminGroupsEmpty => '暂无可用群组';
+
+  @override
+  String get adminGroupCreate => '新建组';
+
+  @override
+  String get adminGroupName => '群组名称';
+
+  @override
+  String get adminGroupCopySource => '复制权限来源';
+
+  @override
+  String get adminGroupCopyBlank => '空白新建';
+
+  @override
+  String get adminGroupRename => '重命名';
+
+  @override
+  String get adminGroupCopy => '复制为新组';
+
+  @override
+  String get adminGroupDelete => '删除组';
+
+  @override
+  String adminGroupDeleteConfirm(String name) {
+    return '确认删除群组“$name”？';
+  }
+
+  @override
+  String get adminGroupDeleteForce => '强制删除非空组';
+
+  @override
+  String get adminGroupCreated => '已创建群组';
+
+  @override
+  String get adminGroupRenamed => '已重命名群组';
+
+  @override
+  String get adminGroupDeleted => '已删除群组';
+
+  @override
+  String adminGroupMembers(String name) {
+    return '$name 的成员';
+  }
+
+  @override
+  String get adminGroupMembersEmpty => '该群组暂无成员';
+
+  @override
+  String get adminGroupAddOnlineMember => '添加在线成员';
+
+  @override
+  String get adminGroupMemberAdded => '已添加到群组';
+
+  @override
+  String get adminGroupMemberRemoved => '已从群组移除';
+
+  @override
+  String get adminSave => '保存';
+
+  @override
+  String get adminCreate => '创建';
+
+  @override
+  String get adminDelete => '删除';
+
+  @override
+  String get adminCopy => '复制';
+
+  @override
+  String get adminRefresh => '刷新';
+
+  @override
+  String get navDirectMessages => '私信';
+
+  @override
+  String get dmTitle => '私信';
+
+  @override
+  String get dmEmptyTitle => '暂无私信';
+
+  @override
+  String get dmEmptyHint => '收到私信后会显示在这里，可查看对方信息、来自的服务器以及私信状态下的可用操作。';
+
+  @override
+  String get dmFromServer => '来自服务器';
+
+  @override
+  String dmFromServerShort(String server) {
+    return '来自 $server';
+  }
+
+  @override
+  String get dmServerConnected => '当前已连接';
+
+  @override
+  String get dmServerNotConnected => '未连接此服务器';
+
+  @override
+  String get dmPeerOnline => '在线';
+
+  @override
+  String get dmPeerOffline => '离线';
+
+  @override
+  String get dmPeerInfo => '对方信息';
+
+  @override
+  String get dmPeerDescription => '个人描述';
+
+  @override
+  String get dmActionsTitle => '私信可用操作';
+
+  @override
+  String get dmActionsUnavailableOffline => '对方当前不在线，无法执行实时操作。';
+
+  @override
+  String dmActionsUnavailableOtherServer(String server) {
+    return '当前未连接到「$server」，无法回复或执行实时操作。';
+  }
+
+  @override
+  String dmReadOnlyOtherServer(String server) {
+    return '来自服务器「$server」（当前未连接）';
+  }
+
+  @override
+  String dmComposerHint(String name) {
+    return '私信 $name';
+  }
+
+  @override
+  String get dmComposerOffline => '对方当前离线';
+
+  @override
+  String dmYouPrefix(String text) {
+    return '我: $text';
+  }
+
+  @override
+  String get dmTyping => '正在输入...';
+
+  @override
+  String get dmServerGroupsAction => '修改服务器组';
+
+  @override
+  String get dmConnectToServer => '连接服务器';
+
+  @override
+  String dmPokeSent(String name) {
+    return '你戳了戳 $name';
+  }
+
+  @override
+  String dmPokeSentWithMessage(String name, String message) {
+    return '你戳了戳 $name：“$message”';
+  }
+
+  @override
+  String dmPokeReceived(String name) {
+    return '$name 戳了戳你';
+  }
+
+  @override
+  String dmPokeReceivedWithMessage(String name, String message) {
+    return '$name 戳了戳你：“$message”';
+  }
 }

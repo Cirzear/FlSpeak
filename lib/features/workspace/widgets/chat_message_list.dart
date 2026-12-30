@@ -253,6 +253,7 @@ class _MessageRow extends StatelessWidget {
     this.avatar,
     required this.message,
     required this.onImageTap,
+    this.peerNickname = '',
     this.onSaveImage,
     this.highlightQuery = '',
     this.activeHighlight = false,
@@ -270,6 +271,7 @@ class _MessageRow extends StatelessWidget {
 
   final ChatMessage message;
   final Widget? avatar;
+  final String peerNickname;
   final ValueChanged<String> onImageTap;
   final ValueChanged<MediaImageItem>? onSaveImage;
   final String highlightQuery;
@@ -290,6 +292,52 @@ class _MessageRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = context.scheme;
     final texts = context.texts;
+    if (parsePokeMessageNote(message.text) != null) {
+      final label = formatPokeRecordText(
+        l10n: l10n,
+        message: message,
+        peerNickname: peerNickname,
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: Surface(
+            color: scheme.surfaceContainerHigh,
+            shape: AppShape.full,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlyphIcon(
+                    AppGlyphs.poke,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: texts.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    clockTime(message.at),
+                    style: texts.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                      fontFeatures: tabularFigures,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final pinnedChannelId = pinnedChannelIdForMessage(message);
     final standaloneImageUrl = standaloneImageUrlForMessage(message);
     final messageMenuItems = <PopupMenuItem>[
