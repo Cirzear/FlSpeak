@@ -28,6 +28,11 @@ import '../../widgets/common.dart';
 import '../../widgets/compact_navigation_shell.dart';
 import '../../widgets/prism.dart';
 import '../../widgets/scaffold/scaffold.dart' as app_scaffold;
+import 'admin/bans_page.dart';
+import 'admin/channel_edit_sheet.dart';
+import 'admin/groups_page.dart';
+import 'admin/privilege_keys_page.dart';
+import 'admin/server_edit_sheet.dart';
 import 'widgets/channel_pane.dart';
 import 'widgets/channel_pane_resizer.dart';
 import 'widgets/network_status.dart';
@@ -165,6 +170,9 @@ class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
       }
     }
 
+    final access = ref.watch(
+      sessionAccessProvider.select((value) => value.asData?.value),
+    );
     final compactWidth = AppNavigationSidebar.compactWidthOf(context);
 
     final Widget scaffold;
@@ -230,6 +238,36 @@ class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
               label: l10n.privilegeKeyMenu,
               onPressed: () => unawaited(showPrivilegeKeyDialog(context, ref)),
             ),
+            if (access?.canCreateChannel == true)
+              PopupMenuItem(
+                glyph: AppGlyphs.add,
+                label: l10n.adminCreateChannel,
+                onPressed: () => unawaited(showChannelEditSheet(context)),
+              ),
+            if (access?.canEditServer == true)
+              PopupMenuItem(
+                glyph: AppGlyphs.edit,
+                label: l10n.adminEditVirtualServer,
+                onPressed: () => unawaited(showServerEditSheet(context)),
+              ),
+            if (access?.canManageBans == true)
+              PopupMenuItem(
+                glyph: AppGlyphs.personRemove,
+                label: l10n.adminBanList,
+                onPressed: () => unawaited(showBansPage(context)),
+              ),
+            if (access?.canManagePrivilegeKeys == true)
+              PopupMenuItem(
+                glyph: AppGlyphs.key,
+                label: l10n.adminPrivilegeKeys,
+                onPressed: () => unawaited(showPrivilegeKeysPage(context)),
+              ),
+            if (access?.canManageGroups == true)
+              PopupMenuItem(
+                glyph: AppGlyphs.permissions,
+                label: l10n.adminGroups,
+                onPressed: () => unawaited(showGroupsPage(context)),
+              ),
           ],
           body: Builder(
             builder: (context) => Material(
@@ -351,7 +389,8 @@ class _CompactOverviewTitle extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SheetDragHandle(),
+              if (SheetProvider.of(sheetContext)?.type == SheetType.bottomSheet)
+                const Center(child: SheetDragHandle()),
               NetworkTelemetryPanel(
                 onClose: () => Navigator.of(sheetContext).maybePop(),
               ),

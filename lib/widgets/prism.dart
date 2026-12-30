@@ -130,7 +130,6 @@ export 'package:prism_ui/prism_ui.dart'
         SelectionArea,
         SelectionBadge,
         SelectionCheck,
-        SheetDragHandle,
         SheetProps,
         SheetProvider,
         SheetType,
@@ -208,6 +207,23 @@ typedef PrismThemeData = prism.ThemeData;
 typedef PrismColorScheme = prism.ColorScheme;
 typedef PrismButtonTheme = prism.ButtonTheme;
 typedef PrismButtonThemeData = prism.ButtonThemeData;
+
+/// 包裹上游 `prism.SheetDragHandle` 并居中收束宽度，避免在
+/// `Column(crossAxisAlignment: CrossAxisAlignment.stretch)` 等紧约束容器内被横向拉满。
+class SheetDragHandle extends StatelessWidget {
+  const SheetDragHandle({super.key});
+
+  static const double height = prism.SheetDragHandle.height;
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.topCenter,
+      heightFactor: 1,
+      child: prism.SheetDragHandle(),
+    );
+  }
+}
 
 /// 将 `AppLocalizations` 映射到 `prism_ui` 内置组件所需的文案。
 class PrismUiLocalizationsDelegate
