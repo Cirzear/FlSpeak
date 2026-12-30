@@ -22,6 +22,9 @@ import '../../../widgets/avatar_dialog.dart';
 import '../../../widgets/common.dart';
 import '../../../widgets/prism.dart';
 import '../../connect/widgets/identity_dialog.dart';
+import '../admin/client_ban_dialog.dart';
+import '../admin/client_description_dialog.dart';
+import '../admin/client_move_dialog.dart';
 import '../workspace_state.dart';
 import 'member_audio_dialog.dart';
 import 'member_permissions_dialog.dart';
@@ -242,11 +245,7 @@ class ClientActionsButton extends ConsumerWidget {
       PopupMenuItem(
         glyph: AppGlyphs.poke,
         label: l10n.pokeAction,
-        onPressed: () => showAppModal<void>(
-          context,
-          title: l10n.pokeTitle(client.nickname),
-          builder: (_) => _PokeForm(client: client),
-        ),
+        onPressed: () => showPokeClientDialog(context, client),
       ),
       PopupMenuItem(
         glyph: AppGlyphs.volumeUp,
@@ -260,6 +259,41 @@ class ClientActionsButton extends ConsumerWidget {
             ? () => showMemberPermissions(context, client)
             : null,
       ),
+      if (access?.canMoveClients == true)
+        PopupMenuItem(
+          glyph: AppGlyphs.layers,
+          label: l10n.adminMoveMember,
+          onPressed: connected && !busy
+              ? () => unawaited(showClientMoveDialog(context, client))
+              : null,
+        ),
+      if (access?.canGrantTalkPower == true)
+        PopupMenuItem(
+          glyph: client.isTalker == true
+              ? AppGlyphs.volumeOff
+              : AppGlyphs.volumeUp,
+          label: client.isTalker == true
+              ? l10n.adminRevokeTalkPower
+              : l10n.adminGrantTalkPower,
+          onPressed: connected && !busy
+              ? () => unawaited(
+                  ref
+                      .read(sessionViewProvider.notifier)
+                      .setClientTalker(
+                        client,
+                        isTalker: !(client.isTalker == true),
+                      ),
+                )
+              : null,
+        ),
+      if (access?.canEditClientDescription == true)
+        PopupMenuItem(
+          glyph: AppGlyphs.edit,
+          label: l10n.adminEditDescription,
+          onPressed: connected && !busy
+              ? () => unawaited(showClientDescriptionDialog(context, client))
+              : null,
+        ),
       for (final target in KickTarget.values)
         PopupMenuItem(
           glyph: target == KickTarget.channel
@@ -280,6 +314,15 @@ class ClientActionsButton extends ConsumerWidget {
                   target,
                   access!.connectionEpoch!,
                 )
+              : null,
+        ),
+      if (access?.canBanClients == true)
+        PopupMenuItem(
+          glyph: AppGlyphs.personRemove,
+          label: l10n.adminBanMember,
+          danger: true,
+          onPressed: connected && !busy
+              ? () => unawaited(showClientBanDialog(context, client))
               : null,
         ),
     ];
@@ -313,6 +356,13 @@ class ClientActionsButton extends ConsumerWidget {
     );
   }
 }
+
+Future<void> showPokeClientDialog(BuildContext context, ClientView client) =>
+    showAppModal<void>(
+      context,
+      title: AppLocalizations.of(context).pokeTitle(client.nickname),
+      builder: (_) => _PokeForm(client: client),
+    );
 
 class _PokeForm extends ConsumerStatefulWidget {
   const _PokeForm({required this.client});

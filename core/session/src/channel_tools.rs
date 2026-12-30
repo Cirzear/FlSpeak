@@ -19,6 +19,21 @@ pub struct AccessView {
     pub can_manage_members: bool,
     pub can_kick_channel: bool,
     pub can_kick_server: bool,
+    pub can_create_channel: bool,
+    pub can_create_permanent_channel: bool,
+    pub can_create_semi_permanent_channel: bool,
+    pub can_create_temporary_channel: bool,
+    pub can_edit_channel: bool,
+    pub can_delete_channel: bool,
+    pub can_move_channel: bool,
+    pub can_edit_server: bool,
+    pub can_move_clients: bool,
+    pub can_ban_clients: bool,
+    pub can_manage_bans: bool,
+    pub can_manage_privilege_keys: bool,
+    pub can_edit_client_description: bool,
+    pub can_grant_talk_power: bool,
+    pub can_manage_groups: bool,
     pub connection_epoch: Option<u64>,
 }
 
@@ -320,6 +335,108 @@ struct AccessPowers {
     kick_server: Option<i32>,
 }
 
+const CHANNEL_MODIFY_PERMISSIONS: &[&str] = &[
+    "b_channel_modify_name",
+    "b_channel_modify_topic",
+    "b_channel_modify_description",
+    "b_channel_modify_password",
+    "b_channel_modify_codec",
+    "b_channel_modify_codec_quality",
+    "b_channel_modify_maxclients",
+    "b_channel_modify_needed_talk_power",
+    "b_channel_modify_make_default",
+    "b_channel_modify_make_permanent",
+    "b_channel_modify_make_semi_permanent",
+    "b_channel_modify_make_temporary",
+    "b_channel_modify_make_codec_encrypted",
+    "b_channel_modify_sortorder",
+    "b_channel_modify_parent",
+];
+
+const SERVER_MODIFY_PERMISSIONS: &[&str] = &[
+    "b_virtualserver_modify_name",
+    "b_virtualserver_modify_welcomemessage",
+    "b_virtualserver_modify_maxclients",
+    "b_virtualserver_modify_password",
+    "b_virtualserver_modify_hostmessage",
+    "b_virtualserver_modify_hostbanner",
+    "b_virtualserver_modify_needed_identity_security_level",
+    "b_virtualserver_modify_default_servergroup",
+    "b_virtualserver_modify_default_channelgroup",
+    "b_virtualserver_modify_default_channeladmingroup",
+];
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct AdminAccessFlags {
+    pub can_create_channel: bool,
+    pub can_create_permanent_channel: bool,
+    pub can_create_semi_permanent_channel: bool,
+    pub can_create_temporary_channel: bool,
+    pub can_edit_channel: bool,
+    pub can_delete_channel: bool,
+    pub can_move_channel: bool,
+    pub can_edit_server: bool,
+    pub can_move_clients: bool,
+    pub can_ban_clients: bool,
+    pub can_manage_bans: bool,
+    pub can_manage_privilege_keys: bool,
+    pub can_edit_client_description: bool,
+    pub can_grant_talk_power: bool,
+    pub can_manage_groups: bool,
+}
+
+pub(crate) fn compute_admin_access<F>(perm: F, can_manage_members: bool) -> AdminAccessFlags
+where
+    F: Fn(&str) -> Option<i32>,
+{
+    let positive = |name: &str| perm(name).is_some_and(|v| v > 0);
+    let can_create_permanent_channel = positive("b_channel_create_permanent");
+    let can_create_semi_permanent_channel = positive("b_channel_create_semi_permanent");
+    let can_create_temporary_channel = positive("b_channel_create_temporary");
+    let can_create_channel = can_create_permanent_channel
+        || can_create_semi_permanent_channel
+        || can_create_temporary_channel;
+    let can_edit_channel = CHANNEL_MODIFY_PERMISSIONS.iter().any(|p| positive(p));
+    let can_delete_channel = positive("b_channel_delete_permanent")
+        || positive("b_channel_delete_semi_permanent")
+        || positive("b_channel_delete_temporary");
+    let can_move_channel =
+        positive("b_channel_modify_parent") || positive("b_channel_modify_sortorder");
+    let can_edit_server = SERVER_MODIFY_PERMISSIONS.iter().any(|p| positive(p));
+    let can_move_clients = positive("i_client_move_power");
+    let can_ban_clients = positive("i_client_ban_power") || positive("b_client_ban_create");
+    let can_manage_bans = positive("b_virtualserver_ban_list")
+        || positive("b_client_ban_create")
+        || positive("b_client_ban_delete");
+    let can_manage_privilege_keys =
+        positive("b_virtualserver_token_list") || positive("b_virtualserver_token_add");
+    let can_edit_client_description = positive("b_client_modify_description");
+    let can_grant_talk_power = positive("b_client_set_flag_talker");
+    let can_manage_groups = positive("b_virtualserver_servergroup_create")
+        || positive("b_virtualserver_servergroup_delete")
+        || positive("b_virtualserver_channelgroup_create")
+        || positive("b_virtualserver_channelgroup_delete")
+        || can_manage_members;
+
+    AdminAccessFlags {
+        can_create_channel,
+        can_create_permanent_channel,
+        can_create_semi_permanent_channel,
+        can_create_temporary_channel,
+        can_edit_channel,
+        can_delete_channel,
+        can_move_channel,
+        can_edit_server,
+        can_move_clients,
+        can_ban_clients,
+        can_manage_bans,
+        can_manage_privilege_keys,
+        can_edit_client_description,
+        can_grant_talk_power,
+        can_manage_groups,
+    }
+}
+
 async fn access_powers(
     client: &Client,
     tools: &mut ChannelTools,
@@ -398,6 +515,11 @@ async fn access_inner(
     } else {
         false
     };
+    let ids = tools.ensure_permission_ids(client).await?;
+    let admin = compute_admin_access(
+        |name| ids.get(name).and_then(|id| client.permission_value(*id)),
+        can_manage_members,
+    );
     Ok(AccessView {
         member_add_power: powers.member_add,
         member_remove_power: powers.member_remove,
@@ -406,6 +528,21 @@ async fn access_inner(
         can_manage_members,
         can_kick_channel,
         can_kick_server,
+        can_create_channel: admin.can_create_channel,
+        can_create_permanent_channel: admin.can_create_permanent_channel,
+        can_create_semi_permanent_channel: admin.can_create_semi_permanent_channel,
+        can_create_temporary_channel: admin.can_create_temporary_channel,
+        can_edit_channel: admin.can_edit_channel,
+        can_delete_channel: admin.can_delete_channel,
+        can_move_channel: admin.can_move_channel,
+        can_edit_server: admin.can_edit_server,
+        can_move_clients: admin.can_move_clients,
+        can_ban_clients: admin.can_ban_clients,
+        can_manage_bans: admin.can_manage_bans,
+        can_manage_privilege_keys: admin.can_manage_privilege_keys,
+        can_edit_client_description: admin.can_edit_client_description,
+        can_grant_talk_power: admin.can_grant_talk_power,
+        can_manage_groups: admin.can_manage_groups,
         connection_epoch: None,
     })
 }
@@ -1900,5 +2037,68 @@ mod tests {
         assert_eq!(rename_chunks[0].len(), 10);
         assert_eq!(rename_chunks[1].len(), 10);
         assert_eq!(rename_chunks[2].len(), 5);
+    }
+
+    #[test]
+    fn compute_admin_access_denies_all_for_ordinary_user_and_grants_per_bit() {
+        let ordinary = compute_admin_access(|_| None, false);
+        assert_eq!(ordinary, AdminAccessFlags::default());
+
+        let zero_perms = compute_admin_access(|_| Some(0), false);
+        assert_eq!(zero_perms, AdminAccessFlags::default());
+
+        let negative_perms = compute_admin_access(|_| Some(-1), false);
+        assert_eq!(negative_perms, AdminAccessFlags::default());
+
+        let partial = compute_admin_access(
+            |name| match name {
+                "b_channel_create_temporary" => Some(1),
+                "b_channel_modify_topic" => Some(1),
+                "b_channel_delete_temporary" => Some(1),
+                "i_client_move_power" => Some(50),
+                "b_client_ban_create" => Some(1),
+                "b_virtualserver_token_list" => Some(1),
+                "b_client_modify_description" => Some(1),
+                "b_client_set_flag_talker" => Some(1),
+                _ => None,
+            },
+            false,
+        );
+        assert!(partial.can_create_channel);
+        assert!(partial.can_create_temporary_channel);
+        assert!(!partial.can_create_permanent_channel);
+        assert!(!partial.can_create_semi_permanent_channel);
+        assert!(partial.can_edit_channel);
+        assert!(partial.can_delete_channel);
+        assert!(!partial.can_move_channel);
+        assert!(!partial.can_edit_server);
+        assert!(partial.can_move_clients);
+        assert!(partial.can_ban_clients);
+        assert!(partial.can_manage_bans);
+        assert!(partial.can_manage_privilege_keys);
+        assert!(partial.can_edit_client_description);
+        assert!(partial.can_grant_talk_power);
+        assert!(!partial.can_manage_groups);
+
+        let group_via_members = compute_admin_access(|_| None, true);
+        assert!(group_via_members.can_manage_groups);
+        assert!(!group_via_members.can_edit_server);
+
+        let full_admin = compute_admin_access(|_| Some(75), true);
+        assert!(full_admin.can_create_channel);
+        assert!(full_admin.can_create_permanent_channel);
+        assert!(full_admin.can_create_semi_permanent_channel);
+        assert!(full_admin.can_create_temporary_channel);
+        assert!(full_admin.can_edit_channel);
+        assert!(full_admin.can_delete_channel);
+        assert!(full_admin.can_move_channel);
+        assert!(full_admin.can_edit_server);
+        assert!(full_admin.can_move_clients);
+        assert!(full_admin.can_ban_clients);
+        assert!(full_admin.can_manage_bans);
+        assert!(full_admin.can_manage_privilege_keys);
+        assert!(full_admin.can_edit_client_description);
+        assert!(full_admin.can_grant_talk_power);
+        assert!(full_admin.can_manage_groups);
     }
 }

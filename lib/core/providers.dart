@@ -35,6 +35,7 @@ part 'providers/session_connection_chat.dart';
 part 'providers/session_voice_streams.dart';
 part 'providers/session_media_transfers.dart';
 part 'providers/session_events.dart';
+part 'providers/session_admin.dart';
 
 final appLocalizationsProvider = Provider<AppLocalizations>((ref) {
   final code =
@@ -424,7 +425,8 @@ class SessionController extends _SessionControllerBase
         _SessionConnectionChatMixin,
         _SessionVoiceStreamsMixin,
         _SessionMediaTransfersMixin,
-        _SessionEventsMixin {
+        _SessionEventsMixin,
+        _SessionAdminMixin {
   /// 新消息落在当前查看范围之外时，记录来源给输入框范围按钮与频道树未读徽标。
   static ({
     Set<ChatScope> scopes,

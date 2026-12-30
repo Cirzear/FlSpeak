@@ -371,6 +371,8 @@ pub(crate) enum SessionSignal {
     Poked {
         epoch: u64,
         from: String,
+        from_uid: String,
+        from_id: i32,
         message: String,
     },
     ClientJoined {
@@ -382,6 +384,8 @@ pub(crate) enum SessionSignal {
         epoch: u64,
         id: i32,
         channel_id: u64,
+        invoker_id: i32,
+        reason_id: i32,
     },
     /// ViewStore 就绪或版本推进：触发 Actor 从 `Client::channels()` / `Client::clients()` 同步视图。
     ViewUpdated {
@@ -453,6 +457,28 @@ pub(crate) enum SessionSignal {
     ClientLeft {
         epoch: u64,
         id: i32,
+        reason_id: i32,
+    },
+    ServerEdited {
+        epoch: u64,
+    },
+    ClientServerGroupAdded {
+        epoch: u64,
+        client_id: i32,
+    },
+    ClientServerGroupRemoved {
+        epoch: u64,
+        client_id: i32,
+    },
+    ClientChannelGroupChanged {
+        epoch: u64,
+        client_id: i32,
+        channel_id: u64,
+        invoker_id: i32,
+    },
+    FileTransferOutcome {
+        epoch: u64,
+        succeeded: bool,
     },
     PluginCommand {
         epoch: u64,
@@ -577,6 +603,10 @@ pub(crate) enum SessionSignal {
         result: Result<(String, Arc<[f32]>), SessionError>,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
+    SoundPackImported {
+        result: Result<crate::sound_pack::SoundPackImportOutcome, SessionError>,
+        reply: oneshot::Sender<Result<crate::SoundPackImportReport, SessionError>>,
+    },
     /// 频道图标瞬态失败退避到期，准备重新入队尝试。
     RetryChannelIcon {
         epoch: u64,
@@ -692,6 +722,9 @@ pub(crate) struct Actor {
     sound_cue_store: crate::sound_cues::SoundCueStore,
     channel_roster_channel_id: u64,
     channel_peers_snapshot: HashSet<i32>,
+    last_cue_self_channel_id: u64,
+    last_self_channel_change_at: Option<Instant>,
+    self_is_talker: Option<bool>,
     #[cfg(test)]
     played_cues: Vec<(audio::cues::SoundCueKind, bool)>,
     known_input_keys: HashMap<String, String>,
@@ -860,6 +893,9 @@ impl Actor {
             sound_cue_store: crate::sound_cues::SoundCueStore::new(),
             channel_roster_channel_id: 0,
             channel_peers_snapshot: HashSet::new(),
+            last_cue_self_channel_id: 0,
+            last_self_channel_change_at: None,
+            self_is_talker: None,
             #[cfg(test)]
             played_cues: Vec::new(),
             known_input_keys: HashMap::new(),

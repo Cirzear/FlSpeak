@@ -72,6 +72,17 @@ String _describeImageHostError(
   ),
   CoreError_SoundCueTooLong(:final maxSecs) => l10n.soundCueTooLong(maxSecs),
   CoreError_SoundCueUnsupportedFormat() => l10n.soundCueUnsupportedFormat,
+  CoreError_SoundPackInvalid() => l10n.soundPackInvalid,
+  CoreError_SoundPackTooLarge() => l10n.soundPackTooLarge,
+  CoreError_ConnectionChanged() => l10n.adminErrorConnectionChanged,
+  CoreError_AdminPermissionDenied() => l10n.adminErrorPermissionDenied,
+  CoreError_ChannelNameInUse() => l10n.adminErrorChannelNameInUse,
+  CoreError_ChannelNotEmpty() => l10n.adminErrorChannelNotEmpty,
+  CoreError_ChannelCannotDeleteDefault() =>
+    l10n.adminErrorChannelCannotDeleteDefault,
+  CoreError_ChannelNotFound() => l10n.adminErrorChannelNotFound,
+  CoreError_GroupNotEmpty() => l10n.adminErrorGroupNotEmpty,
+  CoreError_DuplicateEntry() => l10n.adminErrorDuplicateEntry,
   CoreError_Internal() => l10n.imageHostErrorInternal,
 };
 

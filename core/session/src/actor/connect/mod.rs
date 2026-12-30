@@ -604,6 +604,8 @@ impl Actor {
         self.active_server_id = None;
         self.self_client_id = None;
         self.self_channel_id = 0;
+        self.last_cue_self_channel_id = 0;
+        self.last_self_channel_change_at = None;
         self.clear_recent_messages();
         self.stop_voice();
         if !matches!(self.state, SessionState::Disconnected) {
@@ -777,10 +779,12 @@ impl Actor {
             self.active_server_id = None;
             self.clear_recent_messages();
             self.set_state(SessionState::Disconnected);
+            self.play_cue(audio::cues::SoundCueKind::ConnectFailed, false, false);
         } else {
             self.emit(SessionEvent::Failed {
                 message: crate::notices::SESSION_CONNECT_FAILED.into(),
             });
+            self.play_cue(audio::cues::SoundCueKind::ConnectFailed, false, false);
             self.schedule_reconnect();
         }
         protocol_error(err)
@@ -839,6 +843,7 @@ impl Actor {
             });
             self.schedule_reconnect();
         }
+        self.play_cue(audio::cues::SoundCueKind::ConnectFailed, false, false);
         SessionError::Timeout
     }
 
@@ -972,6 +977,7 @@ impl Actor {
 
         self.directory.reset_on_disconnect();
         self.media.reset_on_disconnect();
+        self.self_is_talker = None;
         self.streams
             .reset_on_disconnect(StreamEndReason::Disconnected, &self.events);
         self.connection_epoch = self.connection_epoch.wrapping_add(1);
@@ -1032,6 +1038,8 @@ impl Actor {
                 self.self_client_id = Some(client_id);
                 self.open_protocol.set_self_client_id(Some(client_id));
                 self.self_channel_id = channel_id;
+                self.last_cue_self_channel_id = channel_id;
+                self.last_self_channel_change_at = Some(Instant::now());
                 self.media.record_channel_password(
                     channel_id,
                     effective_profile.default_channel_password.as_deref(),
@@ -1261,6 +1269,8 @@ impl Actor {
             self.active_server_id = None;
             self.self_client_id = None;
             self.self_channel_id = 0;
+            self.last_cue_self_channel_id = 0;
+            self.last_self_channel_change_at = None;
             self.stop_voice();
             self.set_state(SessionState::Disconnected);
             return Ok(());
@@ -1270,6 +1280,9 @@ impl Actor {
         self.active_server_id = None;
         self.self_client_id = None;
         self.self_channel_id = 0;
+        self.last_cue_self_channel_id = 0;
+        self.last_self_channel_change_at = None;
+        self.self_is_talker = None;
         self.play_cue(audio::cues::SoundCueKind::Disconnect, false, false);
         self.stop_voice();
         self.set_state(SessionState::Disconnected);
@@ -1317,8 +1330,18 @@ impl Actor {
         self.active_server_id = None;
         self.self_client_id = None;
         self.self_channel_id = 0;
+        self.last_cue_self_channel_id = 0;
+        self.last_self_channel_change_at = None;
+        self.self_is_talker = None;
         self.current_codec = VOICE_CODEC;
-        self.play_cue(audio::cues::SoundCueKind::Disconnect, false, false);
+        let removed_cue = match kind {
+            crate::KickKind::Ban | crate::KickKind::FloodBan => {
+                audio::cues::SoundCueKind::SelfBanned
+            }
+            crate::KickKind::Server => audio::cues::SoundCueKind::SelfKickedServer,
+            crate::KickKind::Channel => audio::cues::SoundCueKind::SelfKickedChannel,
+        };
+        self.play_cue(removed_cue, false, false);
         self.stop_voice();
         self.set_state(SessionState::Disconnected);
         self.emit(SessionEvent::Kicked {
@@ -1345,8 +1368,16 @@ impl Actor {
         self.sync_voice_gate();
         self.self_client_id = None;
         self.self_channel_id = 0;
+        self.last_cue_self_channel_id = 0;
+        self.last_self_channel_change_at = None;
+        self.self_is_talker = None;
         self.current_codec = VOICE_CODEC;
-        self.play_cue(audio::cues::SoundCueKind::Disconnect, false, false);
+        let loss_cue = if notice == crate::notices::SESSION_CONNECTION_LOST {
+            audio::cues::SoundCueKind::ConnectionLost
+        } else {
+            audio::cues::SoundCueKind::Disconnect
+        };
+        self.play_cue(loss_cue, false, false);
         self.stop_voice();
         let will_reconnect = self.reconnect.can_schedule_reconnect(allow_reconnect);
         if will_reconnect {

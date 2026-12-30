@@ -848,13 +848,17 @@ void main() {
         volumePercent: 45,
         events: CoreSoundCueEventToggles(
           connection: true,
+          selfChannel: true,
           channel: false,
+          channelAdmin: true,
+          chat: true,
           poke: true,
-          directMessage: true,
           microphone: false,
           speaker: true,
+          system: true,
           screenShare: false,
         ),
+        packFiles: <CoreSoundCueCustomFile>[],
         customFiles: <CoreSoundCueCustomFile>[
           CoreSoundCueCustomFile(cueId: 'poke', filename: 'poke.wav'),
         ],

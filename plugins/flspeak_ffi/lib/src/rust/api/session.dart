@@ -9,7 +9,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `cancel_events`, `from_snapshot`, `image_progress_callback`, `map_avatar_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// 仅从本地磁盘缓存读取第三方图片字节，未命中或无效时返回 `None`，不发起任何网络请求。
 Future<Uint8List?> loadCachedImage({required String url}) =>
@@ -184,6 +184,18 @@ int defaultMaxStreamViewers() =>
 abstract class CoreSession implements RustOpaqueInterface {
   Future<AccessView> access();
 
+  Future<void> addBan({
+    required CoreBanAddInput input,
+    required int connectionEpoch,
+  });
+
+  Future<void> addServerGroupMember({
+    required int groupId,
+    int? clientDbId,
+    String? uid,
+    required int connectionEpoch,
+  });
+
   /// 附着或初始化常驻持久化会话；视图卸载后句柄槽位仍保留在 Rust 侧。
   static CoreSession attachOrInit({
     required String storePath,
@@ -192,6 +204,14 @@ abstract class CoreSession implements RustOpaqueInterface {
     storePath: storePath,
     audioEnabled: audioEnabled,
   );
+
+  Future<void> banClient({
+    required String uid,
+    required int clientId,
+    required int durationSeconds,
+    required String reason,
+    required int connectionEpoch,
+  });
 
   Future<void> cancelIdentityUpgrade();
 
@@ -207,6 +227,8 @@ abstract class CoreSession implements RustOpaqueInterface {
 
   Future<void> clearMediaCache();
 
+  Future<void> clearSoundPack();
+
   /// 向私聊对端发送关闭私聊状态（`clientchatclosed`），忽略未连接或协议拒绝。
   Future<void> closePrivateChat({required int clientId});
 
@@ -216,19 +238,68 @@ abstract class CoreSession implements RustOpaqueInterface {
     ConnectAuthOptionsView? options,
   });
 
+  Future<int> createChannel({
+    required CoreChannelCreateInput input,
+    required int connectionEpoch,
+  });
+
+  Future<int> createChannelGroup({
+    required String name,
+    int? sourceGroupId,
+    required int connectionEpoch,
+  });
+
   Future<void> createDirectory({
     required int channelId,
     required String path,
     String? password,
   });
 
+  Future<String> createPrivilegeKey({
+    required CorePrivilegeKeyCreateInput input,
+    required int connectionEpoch,
+  });
+
+  Future<int> createServerGroup({
+    required String name,
+    int? sourceGroupId,
+    required int connectionEpoch,
+  });
+
+  Future<void> deleteAllBans({required int connectionEpoch});
+
   Future<void> deleteAvatar();
+
+  Future<void> deleteBan({required int banId, required int connectionEpoch});
+
+  Future<void> deleteChannel({
+    required int channelId,
+    required bool force,
+    required int connectionEpoch,
+  });
+
+  Future<void> deleteChannelGroup({
+    required int groupId,
+    required bool force,
+    required int connectionEpoch,
+  });
 
   Future<BatchFileOperationView> deleteFile({
     required int channelId,
     required String path,
     required bool isDirectory,
     String? password,
+  });
+
+  Future<void> deletePrivilegeKey({
+    required String token,
+    required int connectionEpoch,
+  });
+
+  Future<void> deleteServerGroup({
+    required int groupId,
+    required bool force,
+    required int connectionEpoch,
   });
 
   /// 主动解除当前前端视图事件转发，不停止后台持久化会话。
@@ -241,6 +312,23 @@ abstract class CoreSession implements RustOpaqueInterface {
     required String localPath,
     required int channelId,
     String? password,
+  });
+
+  Future<void> editChannel({
+    required CoreChannelEditInput input,
+    required int connectionEpoch,
+  });
+
+  Future<void> editClientDescription({
+    required String uid,
+    required int clientId,
+    required String description,
+    required int connectionEpoch,
+  });
+
+  Future<void> editServer({
+    required CoreServerEditInput input,
+    required int connectionEpoch,
   });
 
   /// 订阅事件流。
@@ -268,8 +356,16 @@ abstract class CoreSession implements RustOpaqueInterface {
 
   Future<Uint8List> fetchIcon({required int iconId});
 
+  Future<CoreChannelDetails> getChannelDetails({required int channelId});
+
+  Future<CoreServerDetails> getServerDetails();
+
   /// 单次往返拉取完整会话快照并消费暂存的 UI 瞬态上下文。
   Future<SessionHydrationView> hydrate();
+
+  Future<CoreSoundPackImportReport> importSoundPack({
+    required String archivePath,
+  });
 
   Future<DirectorySummaryView> inspectDirectory({
     required int channelId,
@@ -292,7 +388,16 @@ abstract class CoreSession implements RustOpaqueInterface {
 
   Future<void> leaveStream({required String streamId});
 
+  Future<CoreAdminGroups> listAdminGroups();
+
   Future<AudioDevicesView> listAudioDevices();
+
+  Future<List<CoreBanEntry>> listBans();
+
+  Future<List<CoreGroupMember>> listChannelGroupMembers({
+    required int groupId,
+    int? channelId,
+  });
 
   Future<List<ChannelView>> listChannels();
 
@@ -303,6 +408,10 @@ abstract class CoreSession implements RustOpaqueInterface {
     required String path,
     String? password,
   });
+
+  Future<List<CorePrivilegeKey>> listPrivilegeKeys();
+
+  Future<List<CoreGroupMember>> listServerGroupMembers({required int groupId});
 
   Future<List<ServerIconView>> listServerIcons();
 
@@ -321,6 +430,21 @@ abstract class CoreSession implements RustOpaqueInterface {
   Future<List<MemberGroupView>> memberGroups({
     required String uid,
     required int clientId,
+  });
+
+  Future<void> moveChannel({
+    required int channelId,
+    required int parentId,
+    int? order,
+    required int connectionEpoch,
+  });
+
+  Future<void> moveClientAdmin({
+    required String uid,
+    required int clientId,
+    required int targetChannelId,
+    String? password,
+    required int connectionEpoch,
   });
 
   Future<void> moveToChannel({
@@ -352,7 +476,25 @@ abstract class CoreSession implements RustOpaqueInterface {
     ServerProfileOptionsView? options,
   });
 
+  Future<void> removeChannelGroupMember({
+    required int channelId,
+    required int clientDbId,
+    required int connectionEpoch,
+  });
+
   Future<void> removeServer({required String id});
+
+  Future<void> removeServerGroupMember({
+    required int groupId,
+    required int clientDbId,
+    required int connectionEpoch,
+  });
+
+  Future<void> renameChannelGroup({
+    required int groupId,
+    required String name,
+    required int connectionEpoch,
+  });
 
   Future<BatchFileOperationView> renameFile({
     required int channelId,
@@ -360,6 +502,12 @@ abstract class CoreSession implements RustOpaqueInterface {
     required String newPath,
     required bool isDirectory,
     String? password,
+  });
+
+  Future<void> renameServerGroup({
+    required int groupId,
+    required String name,
+    required int connectionEpoch,
   });
 
   /// 主动拉一次频道/成员快照；平时由实时频道通知与 5 分钟低频校对同步。
@@ -415,6 +563,20 @@ abstract class CoreSession implements RustOpaqueInterface {
   Future<void> setAutoReconnect({required bool enabled});
 
   Future<void> setAway({required bool away});
+
+  Future<void> setChannelGroupMember({
+    required int groupId,
+    required int channelId,
+    required int clientDbId,
+    required int connectionEpoch,
+  });
+
+  Future<void> setClientTalker({
+    required String uid,
+    required int clientId,
+    required bool isTalker,
+    required int connectionEpoch,
+  });
 
   Future<void> setCustomSoundCue({
     required String cueId,
@@ -519,6 +681,21 @@ class AccessView {
   final bool canManageMembers;
   final bool canKickChannel;
   final bool canKickServer;
+  final bool canCreateChannel;
+  final bool canCreatePermanentChannel;
+  final bool canCreateSemiPermanentChannel;
+  final bool canCreateTemporaryChannel;
+  final bool canEditChannel;
+  final bool canDeleteChannel;
+  final bool canMoveChannel;
+  final bool canEditServer;
+  final bool canMoveClients;
+  final bool canBanClients;
+  final bool canManageBans;
+  final bool canManagePrivilegeKeys;
+  final bool canEditClientDescription;
+  final bool canGrantTalkPower;
+  final bool canManageGroups;
   final int? connectionEpoch;
 
   const AccessView({
@@ -529,6 +706,21 @@ class AccessView {
     this.canManageMembers = false,
     this.canKickChannel = false,
     this.canKickServer = false,
+    this.canCreateChannel = false,
+    this.canCreatePermanentChannel = false,
+    this.canCreateSemiPermanentChannel = false,
+    this.canCreateTemporaryChannel = false,
+    this.canEditChannel = false,
+    this.canDeleteChannel = false,
+    this.canMoveChannel = false,
+    this.canEditServer = false,
+    this.canMoveClients = false,
+    this.canBanClients = false,
+    this.canManageBans = false,
+    this.canManagePrivilegeKeys = false,
+    this.canEditClientDescription = false,
+    this.canGrantTalkPower = false,
+    this.canManageGroups = false,
     this.connectionEpoch,
   });
 
@@ -541,6 +733,21 @@ class AccessView {
       canManageMembers.hashCode ^
       canKickChannel.hashCode ^
       canKickServer.hashCode ^
+      canCreateChannel.hashCode ^
+      canCreatePermanentChannel.hashCode ^
+      canCreateSemiPermanentChannel.hashCode ^
+      canCreateTemporaryChannel.hashCode ^
+      canEditChannel.hashCode ^
+      canDeleteChannel.hashCode ^
+      canMoveChannel.hashCode ^
+      canEditServer.hashCode ^
+      canMoveClients.hashCode ^
+      canBanClients.hashCode ^
+      canManageBans.hashCode ^
+      canManagePrivilegeKeys.hashCode ^
+      canEditClientDescription.hashCode ^
+      canGrantTalkPower.hashCode ^
+      canManageGroups.hashCode ^
       connectionEpoch.hashCode;
 
   @override
@@ -555,6 +762,22 @@ class AccessView {
           canManageMembers == other.canManageMembers &&
           canKickChannel == other.canKickChannel &&
           canKickServer == other.canKickServer &&
+          canCreateChannel == other.canCreateChannel &&
+          canCreatePermanentChannel == other.canCreatePermanentChannel &&
+          canCreateSemiPermanentChannel ==
+              other.canCreateSemiPermanentChannel &&
+          canCreateTemporaryChannel == other.canCreateTemporaryChannel &&
+          canEditChannel == other.canEditChannel &&
+          canDeleteChannel == other.canDeleteChannel &&
+          canMoveChannel == other.canMoveChannel &&
+          canEditServer == other.canEditServer &&
+          canMoveClients == other.canMoveClients &&
+          canBanClients == other.canBanClients &&
+          canManageBans == other.canManageBans &&
+          canManagePrivilegeKeys == other.canManagePrivilegeKeys &&
+          canEditClientDescription == other.canEditClientDescription &&
+          canGrantTalkPower == other.canGrantTalkPower &&
+          canManageGroups == other.canManageGroups &&
           connectionEpoch == other.connectionEpoch;
 }
 
@@ -882,6 +1105,12 @@ class ClientView {
   /// 是否为优先发言人。
   final bool? isPrioritySpeaker;
 
+  /// 是否具有发言权标志。
+  final bool? isTalker;
+
+  /// 成员简介。
+  final String? description;
+
   /// 是否正在录制。
   final bool? isRecording;
 
@@ -919,6 +1148,8 @@ class ClientView {
     this.away,
     this.awayMessage,
     this.isPrioritySpeaker,
+    this.isTalker,
+    this.description,
     this.isRecording,
     this.iconId,
     this.channelGroupId,
@@ -949,6 +1180,8 @@ class ClientView {
       away.hashCode ^
       awayMessage.hashCode ^
       isPrioritySpeaker.hashCode ^
+      isTalker.hashCode ^
+      description.hashCode ^
       isRecording.hashCode ^
       iconId.hashCode ^
       channelGroupId.hashCode ^
@@ -981,6 +1214,8 @@ class ClientView {
           away == other.away &&
           awayMessage == other.awayMessage &&
           isPrioritySpeaker == other.isPrioritySpeaker &&
+          isTalker == other.isTalker &&
+          description == other.description &&
           isRecording == other.isRecording &&
           iconId == other.iconId &&
           channelGroupId == other.channelGroupId &&
@@ -1124,6 +1359,160 @@ class ConnectAuthOptionsView {
 
 enum ConnectPasswordKindView { server, defaultChannel }
 
+class CoreAdminGroup {
+  final int id;
+  final String name;
+  final GroupKind kind;
+  final int? iconId;
+  final int sortId;
+  final bool saveDb;
+
+  const CoreAdminGroup({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.iconId,
+    required this.sortId,
+    required this.saveDb,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      kind.hashCode ^
+      iconId.hashCode ^
+      sortId.hashCode ^
+      saveDb.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreAdminGroup &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          kind == other.kind &&
+          iconId == other.iconId &&
+          sortId == other.sortId &&
+          saveDb == other.saveDb;
+}
+
+class CoreAdminGroups {
+  final List<CoreAdminGroup> serverGroups;
+  final List<CoreAdminGroup> channelGroups;
+
+  const CoreAdminGroups({
+    required this.serverGroups,
+    required this.channelGroups,
+  });
+
+  @override
+  int get hashCode => serverGroups.hashCode ^ channelGroups.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreAdminGroups &&
+          runtimeType == other.runtimeType &&
+          serverGroups == other.serverGroups &&
+          channelGroups == other.channelGroups;
+}
+
+class CoreBanAddInput {
+  final String? ip;
+  final String? name;
+  final String? uid;
+  final int durationSeconds;
+  final String reason;
+
+  const CoreBanAddInput({
+    this.ip,
+    this.name,
+    this.uid,
+    required this.durationSeconds,
+    required this.reason,
+  });
+
+  @override
+  int get hashCode =>
+      ip.hashCode ^
+      name.hashCode ^
+      uid.hashCode ^
+      durationSeconds.hashCode ^
+      reason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreBanAddInput &&
+          runtimeType == other.runtimeType &&
+          ip == other.ip &&
+          name == other.name &&
+          uid == other.uid &&
+          durationSeconds == other.durationSeconds &&
+          reason == other.reason;
+}
+
+class CoreBanEntry {
+  final int id;
+  final String ip;
+  final String name;
+  final String uid;
+  final String lastNickname;
+  final int? createdAtMs;
+  final int durationMs;
+  final String invokerName;
+  final String invokerUid;
+  final String reason;
+  final int enforcements;
+
+  const CoreBanEntry({
+    required this.id,
+    required this.ip,
+    required this.name,
+    required this.uid,
+    required this.lastNickname,
+    this.createdAtMs,
+    required this.durationMs,
+    required this.invokerName,
+    required this.invokerUid,
+    required this.reason,
+    required this.enforcements,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      ip.hashCode ^
+      name.hashCode ^
+      uid.hashCode ^
+      lastNickname.hashCode ^
+      createdAtMs.hashCode ^
+      durationMs.hashCode ^
+      invokerName.hashCode ^
+      invokerUid.hashCode ^
+      reason.hashCode ^
+      enforcements.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreBanEntry &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          ip == other.ip &&
+          name == other.name &&
+          uid == other.uid &&
+          lastNickname == other.lastNickname &&
+          createdAtMs == other.createdAtMs &&
+          durationMs == other.durationMs &&
+          invokerName == other.invokerName &&
+          invokerUid == other.invokerUid &&
+          reason == other.reason &&
+          enforcements == other.enforcements;
+}
+
 class CoreBuiltinSoundCueAsset {
   final String cueId;
   final Uint8List bytes;
@@ -1141,6 +1530,230 @@ class CoreBuiltinSoundCueAsset {
           cueId == other.cueId &&
           bytes == other.bytes;
 }
+
+enum CoreChannelCodecKind {
+  speexNarrowband,
+  speexWideband,
+  speexUltraWideband,
+  celtMono,
+  opusVoice,
+  opusMusic,
+}
+
+class CoreChannelCreateInput {
+  final String name;
+  final int parentId;
+  final int? order;
+  final String topic;
+  final String description;
+  final String? password;
+  final CoreChannelPersistence persistence;
+  final bool isDefault;
+  final int? maxClients;
+  final int neededTalkPower;
+  final CoreChannelCodecKind codec;
+  final int codecQuality;
+  final bool isUnencrypted;
+
+  const CoreChannelCreateInput({
+    required this.name,
+    required this.parentId,
+    this.order,
+    required this.topic,
+    required this.description,
+    this.password,
+    required this.persistence,
+    required this.isDefault,
+    this.maxClients,
+    required this.neededTalkPower,
+    required this.codec,
+    required this.codecQuality,
+    required this.isUnencrypted,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      parentId.hashCode ^
+      order.hashCode ^
+      topic.hashCode ^
+      description.hashCode ^
+      password.hashCode ^
+      persistence.hashCode ^
+      isDefault.hashCode ^
+      maxClients.hashCode ^
+      neededTalkPower.hashCode ^
+      codec.hashCode ^
+      codecQuality.hashCode ^
+      isUnencrypted.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreChannelCreateInput &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          parentId == other.parentId &&
+          order == other.order &&
+          topic == other.topic &&
+          description == other.description &&
+          password == other.password &&
+          persistence == other.persistence &&
+          isDefault == other.isDefault &&
+          maxClients == other.maxClients &&
+          neededTalkPower == other.neededTalkPower &&
+          codec == other.codec &&
+          codecQuality == other.codecQuality &&
+          isUnencrypted == other.isUnencrypted;
+}
+
+class CoreChannelDetails {
+  final int id;
+  final int parentId;
+  final int order;
+  final String name;
+  final String topic;
+  final String description;
+  final bool hasPassword;
+  final CoreChannelPersistence persistence;
+  final bool isDefault;
+  final int maxClients;
+  final bool maxClientsUnlimited;
+  final int neededTalkPower;
+  final CoreChannelCodecKind codec;
+  final int codecQuality;
+  final bool isUnencrypted;
+
+  const CoreChannelDetails({
+    required this.id,
+    required this.parentId,
+    required this.order,
+    required this.name,
+    required this.topic,
+    required this.description,
+    required this.hasPassword,
+    required this.persistence,
+    required this.isDefault,
+    required this.maxClients,
+    required this.maxClientsUnlimited,
+    required this.neededTalkPower,
+    required this.codec,
+    required this.codecQuality,
+    required this.isUnencrypted,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      parentId.hashCode ^
+      order.hashCode ^
+      name.hashCode ^
+      topic.hashCode ^
+      description.hashCode ^
+      hasPassword.hashCode ^
+      persistence.hashCode ^
+      isDefault.hashCode ^
+      maxClients.hashCode ^
+      maxClientsUnlimited.hashCode ^
+      neededTalkPower.hashCode ^
+      codec.hashCode ^
+      codecQuality.hashCode ^
+      isUnencrypted.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreChannelDetails &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          parentId == other.parentId &&
+          order == other.order &&
+          name == other.name &&
+          topic == other.topic &&
+          description == other.description &&
+          hasPassword == other.hasPassword &&
+          persistence == other.persistence &&
+          isDefault == other.isDefault &&
+          maxClients == other.maxClients &&
+          maxClientsUnlimited == other.maxClientsUnlimited &&
+          neededTalkPower == other.neededTalkPower &&
+          codec == other.codec &&
+          codecQuality == other.codecQuality &&
+          isUnencrypted == other.isUnencrypted;
+}
+
+class CoreChannelEditInput {
+  final int channelId;
+  final String name;
+  final int parentId;
+  final int order;
+  final String topic;
+  final String description;
+  final CorePasswordPatch password;
+  final CoreChannelPersistence persistence;
+  final bool isDefault;
+  final int? maxClients;
+  final int neededTalkPower;
+  final CoreChannelCodecKind codec;
+  final int codecQuality;
+  final bool isUnencrypted;
+
+  const CoreChannelEditInput({
+    required this.channelId,
+    required this.name,
+    required this.parentId,
+    required this.order,
+    required this.topic,
+    required this.description,
+    required this.password,
+    required this.persistence,
+    required this.isDefault,
+    this.maxClients,
+    required this.neededTalkPower,
+    required this.codec,
+    required this.codecQuality,
+    required this.isUnencrypted,
+  });
+
+  @override
+  int get hashCode =>
+      channelId.hashCode ^
+      name.hashCode ^
+      parentId.hashCode ^
+      order.hashCode ^
+      topic.hashCode ^
+      description.hashCode ^
+      password.hashCode ^
+      persistence.hashCode ^
+      isDefault.hashCode ^
+      maxClients.hashCode ^
+      neededTalkPower.hashCode ^
+      codec.hashCode ^
+      codecQuality.hashCode ^
+      isUnencrypted.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreChannelEditInput &&
+          runtimeType == other.runtimeType &&
+          channelId == other.channelId &&
+          name == other.name &&
+          parentId == other.parentId &&
+          order == other.order &&
+          topic == other.topic &&
+          description == other.description &&
+          password == other.password &&
+          persistence == other.persistence &&
+          isDefault == other.isDefault &&
+          maxClients == other.maxClients &&
+          neededTalkPower == other.neededTalkPower &&
+          codec == other.codec &&
+          codecQuality == other.codecQuality &&
+          isUnencrypted == other.isUnencrypted;
+}
+
+enum CoreChannelPersistence { temporary, semiPermanent, permanent }
 
 @freezed
 sealed class CoreError with _$CoreError implements FrbException {
@@ -1280,6 +1893,39 @@ sealed class CoreError with _$CoreError implements FrbException {
   /// 自定义提示音格式不受支持或文件无效。
   const factory CoreError.soundCueUnsupportedFormat() =
       CoreError_SoundCueUnsupportedFormat;
+
+  /// 语音包无效或未包含可用音频。
+  const factory CoreError.soundPackInvalid({required String message}) =
+      CoreError_SoundPackInvalid;
+
+  /// 语音包归档超过大小上限。
+  const factory CoreError.soundPackTooLarge() = CoreError_SoundPackTooLarge;
+
+  /// 连接已切换，拒绝陈旧管理操作。
+  const factory CoreError.connectionChanged() = CoreError_ConnectionChanged;
+
+  /// 管理员操作权限不足（TS 错误码 `2568`）。
+  const factory CoreError.adminPermissionDenied() =
+      CoreError_AdminPermissionDenied;
+
+  /// 频道名称已存在（TS 错误码 `770`/`771`）。
+  const factory CoreError.channelNameInUse() = CoreError_ChannelNameInUse;
+
+  /// 频道非空，需启用强制删除（TS 错误码 `772`/`777`）。
+  const factory CoreError.channelNotEmpty() = CoreError_ChannelNotEmpty;
+
+  /// 默认频道不允许删除（TS 错误码 `773`）。
+  const factory CoreError.channelCannotDeleteDefault() =
+      CoreError_ChannelCannotDeleteDefault;
+
+  /// 目标频道不存在（TS 错误码 `768`）。
+  const factory CoreError.channelNotFound() = CoreError_ChannelNotFound;
+
+  /// 群组非空，需启用强制删除（TS 错误码 `2567`）。
+  const factory CoreError.groupNotEmpty() = CoreError_GroupNotEmpty;
+
+  /// 条目已存在（TS 错误码 `1282`）。
+  const factory CoreError.duplicateEntry() = CoreError_DuplicateEntry;
 
   /// 桥自身的问题。
   const factory CoreError.internal({required String message}) =
@@ -1465,6 +2111,37 @@ sealed class CoreEvent with _$CoreEvent {
   const factory CoreEvent.failed({required String message}) = CoreEvent_Failed;
 }
 
+class CoreGroupMember {
+  final int databaseId;
+  final String nickname;
+  final String uid;
+  final int? channelId;
+
+  const CoreGroupMember({
+    required this.databaseId,
+    required this.nickname,
+    required this.uid,
+    this.channelId,
+  });
+
+  @override
+  int get hashCode =>
+      databaseId.hashCode ^
+      nickname.hashCode ^
+      uid.hashCode ^
+      channelId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreGroupMember &&
+          runtimeType == other.runtimeType &&
+          databaseId == other.databaseId &&
+          nickname == other.nickname &&
+          uid == other.uid &&
+          channelId == other.channelId;
+}
+
 class CoreHistoryPage {
   final List<CoreMessage> messages;
   final bool hasMore;
@@ -1639,7 +2316,217 @@ class CoreMessage {
           at == other.at;
 }
 
+@freezed
+sealed class CorePasswordPatch with _$CorePasswordPatch {
+  const CorePasswordPatch._();
+
+  const factory CorePasswordPatch.keep() = CorePasswordPatch_Keep;
+  const factory CorePasswordPatch.clear() = CorePasswordPatch_Clear;
+  const factory CorePasswordPatch.set_({required String value}) =
+      CorePasswordPatch_Set;
+}
+
 enum CorePowerMode { foreground, shallowSleep, deepSleep }
+
+class CorePrivilegeKey {
+  final String token;
+  final CorePrivilegeKeyKind kind;
+  final int groupId;
+  final int? channelId;
+  final String description;
+  final int? createdAtMs;
+
+  const CorePrivilegeKey({
+    required this.token,
+    required this.kind,
+    required this.groupId,
+    this.channelId,
+    required this.description,
+    this.createdAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      token.hashCode ^
+      kind.hashCode ^
+      groupId.hashCode ^
+      channelId.hashCode ^
+      description.hashCode ^
+      createdAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CorePrivilegeKey &&
+          runtimeType == other.runtimeType &&
+          token == other.token &&
+          kind == other.kind &&
+          groupId == other.groupId &&
+          channelId == other.channelId &&
+          description == other.description &&
+          createdAtMs == other.createdAtMs;
+}
+
+class CorePrivilegeKeyCreateInput {
+  final CorePrivilegeKeyKind kind;
+  final int groupId;
+  final int? channelId;
+  final String description;
+
+  const CorePrivilegeKeyCreateInput({
+    required this.kind,
+    required this.groupId,
+    this.channelId,
+    required this.description,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      groupId.hashCode ^
+      channelId.hashCode ^
+      description.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CorePrivilegeKeyCreateInput &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          groupId == other.groupId &&
+          channelId == other.channelId &&
+          description == other.description;
+}
+
+enum CorePrivilegeKeyKind { serverGroup, channelGroup }
+
+class CoreServerDetails {
+  final String name;
+  final String welcomeMessage;
+  final int maxClients;
+  final bool hasPassword;
+  final String hostMessage;
+  final CoreServerHostMessageMode hostMessageMode;
+  final String hostBannerUrl;
+  final String hostBannerGfxUrl;
+  final String hostButtonTooltip;
+  final int neededIdentitySecurityLevel;
+  final int? defaultServerGroup;
+  final int? defaultChannelGroup;
+
+  const CoreServerDetails({
+    required this.name,
+    required this.welcomeMessage,
+    required this.maxClients,
+    required this.hasPassword,
+    required this.hostMessage,
+    required this.hostMessageMode,
+    required this.hostBannerUrl,
+    required this.hostBannerGfxUrl,
+    required this.hostButtonTooltip,
+    required this.neededIdentitySecurityLevel,
+    this.defaultServerGroup,
+    this.defaultChannelGroup,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      welcomeMessage.hashCode ^
+      maxClients.hashCode ^
+      hasPassword.hashCode ^
+      hostMessage.hashCode ^
+      hostMessageMode.hashCode ^
+      hostBannerUrl.hashCode ^
+      hostBannerGfxUrl.hashCode ^
+      hostButtonTooltip.hashCode ^
+      neededIdentitySecurityLevel.hashCode ^
+      defaultServerGroup.hashCode ^
+      defaultChannelGroup.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreServerDetails &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          welcomeMessage == other.welcomeMessage &&
+          maxClients == other.maxClients &&
+          hasPassword == other.hasPassword &&
+          hostMessage == other.hostMessage &&
+          hostMessageMode == other.hostMessageMode &&
+          hostBannerUrl == other.hostBannerUrl &&
+          hostBannerGfxUrl == other.hostBannerGfxUrl &&
+          hostButtonTooltip == other.hostButtonTooltip &&
+          neededIdentitySecurityLevel == other.neededIdentitySecurityLevel &&
+          defaultServerGroup == other.defaultServerGroup &&
+          defaultChannelGroup == other.defaultChannelGroup;
+}
+
+class CoreServerEditInput {
+  final String name;
+  final String welcomeMessage;
+  final int maxClients;
+  final CorePasswordPatch password;
+  final String hostMessage;
+  final CoreServerHostMessageMode hostMessageMode;
+  final String hostBannerUrl;
+  final String hostBannerGfxUrl;
+  final String hostButtonTooltip;
+  final int neededIdentitySecurityLevel;
+  final int? defaultServerGroup;
+  final int? defaultChannelGroup;
+
+  const CoreServerEditInput({
+    required this.name,
+    required this.welcomeMessage,
+    required this.maxClients,
+    required this.password,
+    required this.hostMessage,
+    required this.hostMessageMode,
+    required this.hostBannerUrl,
+    required this.hostBannerGfxUrl,
+    required this.hostButtonTooltip,
+    required this.neededIdentitySecurityLevel,
+    this.defaultServerGroup,
+    this.defaultChannelGroup,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      welcomeMessage.hashCode ^
+      maxClients.hashCode ^
+      password.hashCode ^
+      hostMessage.hashCode ^
+      hostMessageMode.hashCode ^
+      hostBannerUrl.hashCode ^
+      hostBannerGfxUrl.hashCode ^
+      hostButtonTooltip.hashCode ^
+      neededIdentitySecurityLevel.hashCode ^
+      defaultServerGroup.hashCode ^
+      defaultChannelGroup.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreServerEditInput &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          welcomeMessage == other.welcomeMessage &&
+          maxClients == other.maxClients &&
+          password == other.password &&
+          hostMessage == other.hostMessage &&
+          hostMessageMode == other.hostMessageMode &&
+          hostBannerUrl == other.hostBannerUrl &&
+          hostBannerGfxUrl == other.hostBannerGfxUrl &&
+          hostButtonTooltip == other.hostButtonTooltip &&
+          neededIdentitySecurityLevel == other.neededIdentitySecurityLevel &&
+          defaultServerGroup == other.defaultServerGroup &&
+          defaultChannelGroup == other.defaultChannelGroup;
+}
+
+enum CoreServerHostMessageMode { none, log, modal, modalQuit }
 
 @freezed
 sealed class CoreSessionState with _$CoreSessionState {
@@ -1678,31 +2565,40 @@ class CoreSoundCueCustomFile {
 
 class CoreSoundCueEventToggles {
   final bool connection;
+  final bool selfChannel;
   final bool channel;
+  final bool channelAdmin;
+  final bool chat;
   final bool poke;
-  final bool directMessage;
   final bool microphone;
   final bool speaker;
+  final bool system;
   final bool screenShare;
 
   const CoreSoundCueEventToggles({
     required this.connection,
+    required this.selfChannel,
     required this.channel,
+    required this.channelAdmin,
+    required this.chat,
     required this.poke,
-    required this.directMessage,
     required this.microphone,
     required this.speaker,
+    required this.system,
     required this.screenShare,
   });
 
   @override
   int get hashCode =>
       connection.hashCode ^
+      selfChannel.hashCode ^
       channel.hashCode ^
+      channelAdmin.hashCode ^
+      chat.hashCode ^
       poke.hashCode ^
-      directMessage.hashCode ^
       microphone.hashCode ^
       speaker.hashCode ^
+      system.hashCode ^
       screenShare.hashCode;
 
   @override
@@ -1711,11 +2607,14 @@ class CoreSoundCueEventToggles {
       other is CoreSoundCueEventToggles &&
           runtimeType == other.runtimeType &&
           connection == other.connection &&
+          selfChannel == other.selfChannel &&
           channel == other.channel &&
+          channelAdmin == other.channelAdmin &&
+          chat == other.chat &&
           poke == other.poke &&
-          directMessage == other.directMessage &&
           microphone == other.microphone &&
           speaker == other.speaker &&
+          system == other.system &&
           screenShare == other.screenShare;
 }
 
@@ -1723,12 +2622,16 @@ class CoreSoundCuesSettings {
   final bool enabled;
   final int volumePercent;
   final CoreSoundCueEventToggles events;
+  final CoreSoundPackMeta? activePack;
+  final List<CoreSoundCueCustomFile> packFiles;
   final List<CoreSoundCueCustomFile> customFiles;
 
   const CoreSoundCuesSettings({
     required this.enabled,
     required this.volumePercent,
     required this.events,
+    this.activePack,
+    required this.packFiles,
     required this.customFiles,
   });
 
@@ -1737,6 +2640,8 @@ class CoreSoundCuesSettings {
       enabled.hashCode ^
       volumePercent.hashCode ^
       events.hashCode ^
+      activePack.hashCode ^
+      packFiles.hashCode ^
       customFiles.hashCode;
 
   @override
@@ -1747,7 +2652,75 @@ class CoreSoundCuesSettings {
           enabled == other.enabled &&
           volumePercent == other.volumePercent &&
           events == other.events &&
+          activePack == other.activePack &&
+          packFiles == other.packFiles &&
           customFiles == other.customFiles;
+}
+
+class CoreSoundPackImportReport {
+  final CoreSoundPackMeta pack;
+  final int importedCount;
+  final int skippedTtsCount;
+  final int skippedInvalidCount;
+  final List<String> skippedDetails;
+
+  const CoreSoundPackImportReport({
+    required this.pack,
+    required this.importedCount,
+    required this.skippedTtsCount,
+    required this.skippedInvalidCount,
+    required this.skippedDetails,
+  });
+
+  @override
+  int get hashCode =>
+      pack.hashCode ^
+      importedCount.hashCode ^
+      skippedTtsCount.hashCode ^
+      skippedInvalidCount.hashCode ^
+      skippedDetails.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreSoundPackImportReport &&
+          runtimeType == other.runtimeType &&
+          pack == other.pack &&
+          importedCount == other.importedCount &&
+          skippedTtsCount == other.skippedTtsCount &&
+          skippedInvalidCount == other.skippedInvalidCount &&
+          skippedDetails == other.skippedDetails;
+}
+
+class CoreSoundPackMeta {
+  final String name;
+  final String author;
+  final String version;
+  final int matchedCount;
+
+  const CoreSoundPackMeta({
+    required this.name,
+    required this.author,
+    required this.version,
+    required this.matchedCount,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      author.hashCode ^
+      version.hashCode ^
+      matchedCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoreSoundPackMeta &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          author == other.author &&
+          version == other.version &&
+          matchedCount == other.matchedCount;
 }
 
 enum CoreTransferDirection { upload, download }

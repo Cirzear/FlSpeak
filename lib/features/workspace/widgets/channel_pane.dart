@@ -30,6 +30,8 @@ import '../../../widgets/common.dart';
 import '../../../widgets/monogram.dart';
 import '../../../widgets/prism.dart';
 import '../../../widgets/window_header.dart';
+import '../admin/channel_edit_sheet.dart';
+import '../admin/channel_move_dialog.dart';
 import '../workspace_state.dart';
 import 'channel_password_dialog.dart';
 import 'channel_tree_model.dart';
@@ -116,13 +118,24 @@ class _ChannelHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final serverLabel = ref.watch(
+    final (:connected, :serverLabel) = ref.watch(
       sessionViewProvider.select(
-        (view) => view.activeServer == null
-            ? null
-            : serverDisplayName(view.activeServer!),
+        (view) => (
+          connected: view.connected,
+          serverLabel: view.activeServer == null
+              ? null
+              : serverDisplayName(view.activeServer!),
+        ),
       ),
     );
+    final canCreateChannel =
+        connected &&
+        (ref.watch(
+              sessionAccessProvider.select(
+                (value) => value.asData?.value.canCreateChannel,
+              ),
+            ) ??
+            false);
     return SafeArea(
       bottom: false,
       left: false,
@@ -151,6 +164,13 @@ class _ChannelHeader extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (canCreateChannel)
+                  IconButton(
+                    key: const ValueKey('channel-header-create-channel'),
+                    icon: const Icon(Icons.add_rounded, size: IconSizes.medium),
+                    semanticLabel: l10n.adminCreateChannel,
+                    onPressed: () => unawaited(showChannelEditSheet(context)),
+                  ),
               ],
             ),
           ),
@@ -400,6 +420,15 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
     final compact = context.isCompact;
     final dividerColor = dividerColorOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final access = ref.watch(
+      sessionAccessProvider.select((value) => value.asData?.value),
+    );
+    final canCreateSub =
+        connected && !busy && (access?.canCreateChannel ?? false);
+    final canEditChan = connected && !busy && (access?.canEditChannel ?? false);
+    final canMoveChan = connected && !busy && (access?.canMoveChannel ?? false);
+    final canDeleteChan =
+        connected && !busy && (access?.canDeleteChannel ?? false);
     return PrismListView(
       padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + widget.bottomInset),
       estimatedItemExtent: 40,
@@ -438,6 +467,10 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
                   compact,
                   widget.onShowChannelDetails != null,
                   widget.onShowChannelFiles != null,
+                  canCreateSub,
+                  canEditChan,
+                  canMoveChan,
+                  canDeleteChan,
                 ],
                 builder: (context) => _ChannelTile(
                   channel: channel,
@@ -460,6 +493,26 @@ class _ChannelTreeState extends ConsumerState<_ChannelTree> {
                       : null,
                   onShowFiles: compact && widget.onShowChannelFiles != null
                       ? () => widget.onShowChannelFiles!(channel)
+                      : null,
+                  onCreateSubchannel: canCreateSub
+                      ? () => unawaited(
+                          showChannelEditSheet(
+                            context,
+                            initialParentId: channel.id,
+                          ),
+                        )
+                      : null,
+                  onEditChannel: canEditChan
+                      ? () => unawaited(
+                          showChannelEditSheet(context, channel: channel),
+                        )
+                      : null,
+                  onMoveChannel: canMoveChan
+                      ? () => unawaited(showChannelMoveDialog(context, channel))
+                      : null,
+                  onDeleteChannel: canDeleteChan
+                      ? () =>
+                            unawaited(showChannelDeleteDialog(context, channel))
                       : null,
                 ),
               );
@@ -505,6 +558,10 @@ class _ChannelTile extends StatelessWidget {
     this.spacer,
     this.onShowDetails,
     this.onShowFiles,
+    this.onCreateSubchannel,
+    this.onEditChannel,
+    this.onMoveChannel,
+    this.onDeleteChannel,
   });
 
   final ChannelView channel;
@@ -527,6 +584,10 @@ class _ChannelTile extends StatelessWidget {
   final ChannelSpacer? spacer;
   final VoidCallback? onShowDetails;
   final VoidCallback? onShowFiles;
+  final VoidCallback? onCreateSubchannel;
+  final VoidCallback? onEditChannel;
+  final VoidCallback? onMoveChannel;
+  final VoidCallback? onDeleteChannel;
 
   Widget _buildCollapseToggle(
     BuildContext context,
@@ -601,6 +662,31 @@ class _ChannelTile extends StatelessWidget {
           glyph: AppGlyphs.folder,
           label: l10n.chatTabFiles,
           onPressed: onShowFiles,
+        ),
+      if (onCreateSubchannel != null)
+        PopupMenuItem(
+          glyph: AppGlyphs.add,
+          label: l10n.adminCreateSubchannel,
+          onPressed: onCreateSubchannel,
+        ),
+      if (onEditChannel != null)
+        PopupMenuItem(
+          glyph: AppGlyphs.edit,
+          label: l10n.adminEditChannel,
+          onPressed: onEditChannel,
+        ),
+      if (onMoveChannel != null)
+        PopupMenuItem(
+          glyph: AppGlyphs.layers,
+          label: l10n.adminMoveChannel,
+          onPressed: onMoveChannel,
+        ),
+      if (onDeleteChannel != null)
+        PopupMenuItem(
+          glyph: AppGlyphs.delete,
+          label: l10n.adminDeleteChannel,
+          danger: true,
+          onPressed: onDeleteChannel,
         ),
     ];
 

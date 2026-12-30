@@ -234,6 +234,10 @@ impl Actor {
             is_priority_speaker: info
                 .get("client_is_priority_speaker")
                 .map(|value| value == "1"),
+            is_talker: info.get("client_is_talker").map(|value| value == "1"),
+            description: info
+                .get("client_description")
+                .map(|value| unescape_text(value)),
             is_recording: info.get("client_is_recording").map(|value| value == "1"),
             icon_id: info
                 .get("client_icon_id")
@@ -697,6 +701,7 @@ impl Actor {
         if let Some(emitted) = self.directory.commit_channels_only(next_channels) {
             self.emit_ui_channels(emitted, false);
         }
+        self.play_cue(audio::cues::SoundCueKind::ChannelCreated, false, false);
     }
 
     pub(in crate::actor) fn handle_channel_edited(
@@ -767,6 +772,12 @@ impl Actor {
         if let Some(emitted) = self.directory.commit_channels_only(next_channels) {
             self.emit_ui_channels(emitted, force_self_rename);
         }
+        let cue = if event.channel_id == self.self_channel_id {
+            audio::cues::SoundCueKind::ChannelEdited
+        } else {
+            audio::cues::SoundCueKind::ChannelEditedOther
+        };
+        self.play_cue(cue, false, false);
     }
 
     pub(in crate::actor) fn handle_channel_moved(&mut self, event: tsclient_rs::ChannelMovedEvent) {
@@ -790,6 +801,7 @@ impl Actor {
         if let Some(emitted) = self.directory.commit_channels_only(next_channels) {
             self.emit_ui_channels(emitted, false);
         }
+        self.play_cue(audio::cues::SoundCueKind::ChannelMoved, false, false);
     }
 
     pub(in crate::actor) fn handle_channel_deleted(
@@ -804,6 +816,7 @@ impl Actor {
         if let Some(channels) = emitted {
             self.emit_ui_channels(channels, false);
         }
+        self.play_cue(audio::cues::SoundCueKind::ChannelDeleted, false, false);
     }
 
     pub(in crate::actor) fn handle_channel_description_changed(&mut self, channel_id: u64) {

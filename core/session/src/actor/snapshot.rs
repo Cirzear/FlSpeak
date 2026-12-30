@@ -282,6 +282,8 @@ pub(super) fn apply_changes_to_client_view(
     changes
         .is_priority_speaker
         .apply_to(&mut row.is_priority_speaker);
+    changes.is_talker.apply_to(&mut row.is_talker);
+    changes.description.apply_to(&mut row.description);
     changes.is_recording.apply_to(&mut row.is_recording);
     changes.icon_id.apply_to(&mut row.icon_id);
     changes.channel_group_id.apply_to(&mut row.channel_group_id);
@@ -340,6 +342,12 @@ pub(super) fn merge_client_from_current(
     if changes.is_priority_speaker.is_unchanged() {
         row.is_priority_speaker = row.is_priority_speaker.or(prev.is_priority_speaker);
     }
+    if changes.is_talker.is_unchanged() {
+        row.is_talker = row.is_talker.or(prev.is_talker);
+    }
+    if changes.description.is_unchanged() {
+        row.description = row.description.or_else(|| prev.description.clone());
+    }
     if changes.is_recording.is_unchanged() {
         row.is_recording = row.is_recording.or(prev.is_recording);
     }
@@ -396,6 +404,8 @@ pub(super) fn merge_clients(
                 client.away_message = client.away_message.or_else(|| prev.away_message.clone());
             }
             client.is_priority_speaker = client.is_priority_speaker.or(prev.is_priority_speaker);
+            client.is_talker = client.is_talker.or(prev.is_talker);
+            client.description = client.description.or_else(|| prev.description.clone());
             client.is_recording = client.is_recording.or(prev.is_recording);
             client.icon_id = client.icon_id.or(prev.icon_id);
             client.channel_group_id = client.channel_group_id.or(prev.channel_group_id);
@@ -481,6 +491,8 @@ pub(super) fn merged_clients(
                 info.away_message = info.away_message.or(dir.away_message);
             }
             info.is_priority_speaker = info.is_priority_speaker.or(dir.is_priority_speaker);
+            info.is_talker = info.is_talker.or(dir.is_talker);
+            info.description = info.description.or(dir.description);
             info.is_recording = info.is_recording.or(dir.is_recording);
             info.icon_id = info.icon_id.or(dir.icon_id);
             info.channel_group_id = info.channel_group_id.or(dir.channel_group_id);
@@ -536,6 +548,8 @@ impl From<ClientInfo> for ClientView {
             away: info.away,
             away_message: info.away_message,
             is_priority_speaker: info.is_priority_speaker,
+            is_talker: info.is_talker,
+            description: info.description,
             is_recording: info.is_recording,
             icon_id: info.icon_id,
             channel_group_id: info.channel_group_id,

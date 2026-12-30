@@ -39,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int dco_decode_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
   int dco_decode_CastedPrimitive_u_64(dynamic raw);
 
   @protected
@@ -92,10 +95,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CoreBanAddInput dco_decode_box_autoadd_core_ban_add_input(dynamic raw);
+
+  @protected
+  CoreChannelCreateInput dco_decode_box_autoadd_core_channel_create_input(
+    dynamic raw,
+  );
+
+  @protected
+  CoreChannelEditInput dco_decode_box_autoadd_core_channel_edit_input(
+    dynamic raw,
+  );
+
+  @protected
   CoreError dco_decode_box_autoadd_core_error(dynamic raw);
 
   @protected
   CoreImageUploadSettings dco_decode_box_autoadd_core_image_upload_settings(
+    dynamic raw,
+  );
+
+  @protected
+  CorePrivilegeKeyCreateInput
+  dco_decode_box_autoadd_core_privilege_key_create_input(dynamic raw);
+
+  @protected
+  CoreServerEditInput dco_decode_box_autoadd_core_server_edit_input(
     dynamic raw,
   );
 
@@ -106,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CoreSoundCuesSettings dco_decode_box_autoadd_core_sound_cues_settings(
     dynamic raw,
   );
+
+  @protected
+  CoreSoundPackMeta dco_decode_box_autoadd_core_sound_pack_meta(dynamic raw);
 
   @protected
   CoreVoiceState dco_decode_box_autoadd_core_voice_state(dynamic raw);
@@ -177,13 +205,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectPasswordKindView dco_decode_connect_password_kind_view(dynamic raw);
 
   @protected
+  CoreAdminGroup dco_decode_core_admin_group(dynamic raw);
+
+  @protected
+  CoreAdminGroups dco_decode_core_admin_groups(dynamic raw);
+
+  @protected
+  CoreBanAddInput dco_decode_core_ban_add_input(dynamic raw);
+
+  @protected
+  CoreBanEntry dco_decode_core_ban_entry(dynamic raw);
+
+  @protected
   CoreBuiltinSoundCueAsset dco_decode_core_builtin_sound_cue_asset(dynamic raw);
+
+  @protected
+  CoreChannelCodecKind dco_decode_core_channel_codec_kind(dynamic raw);
+
+  @protected
+  CoreChannelCreateInput dco_decode_core_channel_create_input(dynamic raw);
+
+  @protected
+  CoreChannelDetails dco_decode_core_channel_details(dynamic raw);
+
+  @protected
+  CoreChannelEditInput dco_decode_core_channel_edit_input(dynamic raw);
+
+  @protected
+  CoreChannelPersistence dco_decode_core_channel_persistence(dynamic raw);
 
   @protected
   CoreError dco_decode_core_error(dynamic raw);
 
   @protected
   CoreEvent dco_decode_core_event(dynamic raw);
+
+  @protected
+  CoreGroupMember dco_decode_core_group_member(dynamic raw);
 
   @protected
   CoreHistoryPage dco_decode_core_history_page(dynamic raw);
@@ -207,7 +265,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CoreMessage dco_decode_core_message(dynamic raw);
 
   @protected
+  CorePasswordPatch dco_decode_core_password_patch(dynamic raw);
+
+  @protected
   CorePowerMode dco_decode_core_power_mode(dynamic raw);
+
+  @protected
+  CorePrivilegeKey dco_decode_core_privilege_key(dynamic raw);
+
+  @protected
+  CorePrivilegeKeyCreateInput dco_decode_core_privilege_key_create_input(
+    dynamic raw,
+  );
+
+  @protected
+  CorePrivilegeKeyKind dco_decode_core_privilege_key_kind(dynamic raw);
+
+  @protected
+  CoreServerDetails dco_decode_core_server_details(dynamic raw);
+
+  @protected
+  CoreServerEditInput dco_decode_core_server_edit_input(dynamic raw);
+
+  @protected
+  CoreServerHostMessageMode dco_decode_core_server_host_message_mode(
+    dynamic raw,
+  );
 
   @protected
   CoreSessionState dco_decode_core_session_state(dynamic raw);
@@ -220,6 +303,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CoreSoundCuesSettings dco_decode_core_sound_cues_settings(dynamic raw);
+
+  @protected
+  CoreSoundPackImportReport dco_decode_core_sound_pack_import_report(
+    dynamic raw,
+  );
+
+  @protected
+  CoreSoundPackMeta dco_decode_core_sound_pack_meta(dynamic raw);
 
   @protected
   CoreTransferDirection dco_decode_core_transfer_direction(dynamic raw);
@@ -238,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
   KickTarget dco_decode_kick_target(dynamic raw);
@@ -267,9 +361,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ClientView> dco_decode_list_client_view(dynamic raw);
 
   @protected
+  List<CoreAdminGroup> dco_decode_list_core_admin_group(dynamic raw);
+
+  @protected
+  List<CoreBanEntry> dco_decode_list_core_ban_entry(dynamic raw);
+
+  @protected
   List<CoreBuiltinSoundCueAsset> dco_decode_list_core_builtin_sound_cue_asset(
     dynamic raw,
   );
+
+  @protected
+  List<CoreGroupMember> dco_decode_list_core_group_member(dynamic raw);
 
   @protected
   List<CoreMemberAudioOverride> dco_decode_list_core_member_audio_override(
@@ -278,6 +381,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CoreMessage> dco_decode_list_core_message(dynamic raw);
+
+  @protected
+  List<CorePrivilegeKey> dco_decode_list_core_privilege_key(dynamic raw);
 
   @protected
   List<CoreSoundCueCustomFile> dco_decode_list_core_sound_cue_custom_file(
@@ -315,6 +421,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NetworkTelemetry dco_decode_network_telemetry(dynamic raw);
 
   @protected
+  int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
   int? dco_decode_opt_CastedPrimitive_u_64(dynamic raw);
 
   @protected
@@ -330,6 +439,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ConnectAuthOptionsView? dco_decode_opt_box_autoadd_connect_auth_options_view(
+    dynamic raw,
+  );
+
+  @protected
+  CoreSoundPackMeta? dco_decode_opt_box_autoadd_core_sound_pack_meta(
     dynamic raw,
   );
 
@@ -439,6 +553,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int sse_decode_CastedPrimitive_i_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_CastedPrimitive_u_64(SseDeserializer deserializer);
 
   @protected
@@ -498,10 +615,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CoreBanAddInput sse_decode_box_autoadd_core_ban_add_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelCreateInput sse_decode_box_autoadd_core_channel_create_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelEditInput sse_decode_box_autoadd_core_channel_edit_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CoreError sse_decode_box_autoadd_core_error(SseDeserializer deserializer);
 
   @protected
   CoreImageUploadSettings sse_decode_box_autoadd_core_image_upload_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CorePrivilegeKeyCreateInput
+  sse_decode_box_autoadd_core_privilege_key_create_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreServerEditInput sse_decode_box_autoadd_core_server_edit_input(
     SseDeserializer deserializer,
   );
 
@@ -512,6 +655,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CoreSoundCuesSettings sse_decode_box_autoadd_core_sound_cues_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreSoundPackMeta sse_decode_box_autoadd_core_sound_pack_meta(
     SseDeserializer deserializer,
   );
 
@@ -605,7 +753,44 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CoreAdminGroup sse_decode_core_admin_group(SseDeserializer deserializer);
+
+  @protected
+  CoreAdminGroups sse_decode_core_admin_groups(SseDeserializer deserializer);
+
+  @protected
+  CoreBanAddInput sse_decode_core_ban_add_input(SseDeserializer deserializer);
+
+  @protected
+  CoreBanEntry sse_decode_core_ban_entry(SseDeserializer deserializer);
+
+  @protected
   CoreBuiltinSoundCueAsset sse_decode_core_builtin_sound_cue_asset(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelCodecKind sse_decode_core_channel_codec_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelCreateInput sse_decode_core_channel_create_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelDetails sse_decode_core_channel_details(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelEditInput sse_decode_core_channel_edit_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreChannelPersistence sse_decode_core_channel_persistence(
     SseDeserializer deserializer,
   );
 
@@ -614,6 +799,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CoreEvent sse_decode_core_event(SseDeserializer deserializer);
+
+  @protected
+  CoreGroupMember sse_decode_core_group_member(SseDeserializer deserializer);
 
   @protected
   CoreHistoryPage sse_decode_core_history_page(SseDeserializer deserializer);
@@ -645,7 +833,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CoreMessage sse_decode_core_message(SseDeserializer deserializer);
 
   @protected
+  CorePasswordPatch sse_decode_core_password_patch(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CorePowerMode sse_decode_core_power_mode(SseDeserializer deserializer);
+
+  @protected
+  CorePrivilegeKey sse_decode_core_privilege_key(SseDeserializer deserializer);
+
+  @protected
+  CorePrivilegeKeyCreateInput sse_decode_core_privilege_key_create_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CorePrivilegeKeyKind sse_decode_core_privilege_key_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreServerDetails sse_decode_core_server_details(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreServerEditInput sse_decode_core_server_edit_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreServerHostMessageMode sse_decode_core_server_host_message_mode(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CoreSessionState sse_decode_core_session_state(SseDeserializer deserializer);
@@ -662,6 +883,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CoreSoundCuesSettings sse_decode_core_sound_cues_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreSoundPackImportReport sse_decode_core_sound_pack_import_report(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreSoundPackMeta sse_decode_core_sound_pack_meta(
     SseDeserializer deserializer,
   );
 
@@ -686,6 +917,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
   KickTarget sse_decode_kick_target(SseDeserializer deserializer);
@@ -723,7 +957,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ClientView> sse_decode_list_client_view(SseDeserializer deserializer);
 
   @protected
+  List<CoreAdminGroup> sse_decode_list_core_admin_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CoreBanEntry> sse_decode_list_core_ban_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CoreBuiltinSoundCueAsset> sse_decode_list_core_builtin_sound_cue_asset(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CoreGroupMember> sse_decode_list_core_group_member(
     SseDeserializer deserializer,
   );
 
@@ -734,6 +983,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CoreMessage> sse_decode_list_core_message(SseDeserializer deserializer);
+
+  @protected
+  List<CorePrivilegeKey> sse_decode_list_core_privilege_key(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<CoreSoundCueCustomFile> sse_decode_list_core_sound_cue_custom_file(
@@ -779,6 +1033,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NetworkTelemetry sse_decode_network_telemetry(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_CastedPrimitive_u_64(SseDeserializer deserializer);
 
   @protected
@@ -794,6 +1051,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ConnectAuthOptionsView? sse_decode_opt_box_autoadd_connect_auth_options_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoreSoundPackMeta? sse_decode_opt_box_autoadd_core_sound_pack_meta(
     SseDeserializer deserializer,
   );
 
@@ -924,6 +1186,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_CastedPrimitive_i_64(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_CastedPrimitive_u_64(int self, SseSerializer serializer);
 
   @protected
@@ -1000,6 +1265,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_core_ban_add_input(
+    CoreBanAddInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_core_channel_create_input(
+    CoreChannelCreateInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_core_channel_edit_input(
+    CoreChannelEditInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_core_error(
     CoreError self,
     SseSerializer serializer,
@@ -1012,6 +1295,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_core_privilege_key_create_input(
+    CorePrivilegeKeyCreateInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_core_server_edit_input(
+    CoreServerEditInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_core_session_state(
     CoreSessionState self,
     SseSerializer serializer,
@@ -1020,6 +1315,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_core_sound_cues_settings(
     CoreSoundCuesSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_core_sound_pack_meta(
+    CoreSoundPackMeta self,
     SseSerializer serializer,
   );
 
@@ -1129,8 +1430,59 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_core_admin_group(
+    CoreAdminGroup self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_admin_groups(
+    CoreAdminGroups self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_ban_add_input(
+    CoreBanAddInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_ban_entry(CoreBanEntry self, SseSerializer serializer);
+
+  @protected
   void sse_encode_core_builtin_sound_cue_asset(
     CoreBuiltinSoundCueAsset self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_channel_codec_kind(
+    CoreChannelCodecKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_channel_create_input(
+    CoreChannelCreateInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_channel_details(
+    CoreChannelDetails self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_channel_edit_input(
+    CoreChannelEditInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_channel_persistence(
+    CoreChannelPersistence self,
     SseSerializer serializer,
   );
 
@@ -1139,6 +1491,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_core_event(CoreEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_core_group_member(
+    CoreGroupMember self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_core_history_page(
@@ -1177,7 +1535,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_core_message(CoreMessage self, SseSerializer serializer);
 
   @protected
+  void sse_encode_core_password_patch(
+    CorePasswordPatch self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_core_power_mode(CorePowerMode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_core_privilege_key(
+    CorePrivilegeKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_privilege_key_create_input(
+    CorePrivilegeKeyCreateInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_privilege_key_kind(
+    CorePrivilegeKeyKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_server_details(
+    CoreServerDetails self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_server_edit_input(
+    CoreServerEditInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_server_host_message_mode(
+    CoreServerHostMessageMode self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_core_session_state(
@@ -1200,6 +1600,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_core_sound_cues_settings(
     CoreSoundCuesSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_sound_pack_import_report(
+    CoreSoundPackImportReport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_core_sound_pack_meta(
+    CoreSoundPackMeta self,
     SseSerializer serializer,
   );
 
@@ -1229,6 +1641,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
   void sse_encode_kick_target(KickTarget self, SseSerializer serializer);
@@ -1279,8 +1694,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_core_admin_group(
+    List<CoreAdminGroup> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_core_ban_entry(
+    List<CoreBanEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_core_builtin_sound_cue_asset(
     List<CoreBuiltinSoundCueAsset> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_core_group_member(
+    List<CoreGroupMember> self,
     SseSerializer serializer,
   );
 
@@ -1293,6 +1726,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_core_message(
     List<CoreMessage> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_core_privilege_key(
+    List<CorePrivilegeKey> self,
     SseSerializer serializer,
   );
 
@@ -1360,6 +1799,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_CastedPrimitive_i_64(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_CastedPrimitive_u_64(int? self, SseSerializer serializer);
 
   @protected
@@ -1377,6 +1819,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_connect_auth_options_view(
     ConnectAuthOptionsView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_core_sound_pack_meta(
+    CoreSoundPackMeta? self,
     SseSerializer serializer,
   );
 

@@ -71,7 +71,11 @@ impl Actor {
                 );
             }
             SessionCommand::UsePrivilegeKey { token, reply } => {
-                let _ = reply.send(self.use_privilege_key(token).await);
+                let result = self.use_privilege_key(token).await;
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
             }
             SessionCommand::RetryConnect {
                 generation,
@@ -95,7 +99,11 @@ impl Actor {
                 message,
                 reply,
             } => {
-                let _ = reply.send(self.send_text(target_mode, target_id, message).await);
+                let result = self.send_text(target_mode, target_id, message).await;
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
             }
             SessionCommand::SendChatComposing { client_id } => {
                 let _ = self.send_chat_composing(client_id).await;
@@ -108,7 +116,11 @@ impl Actor {
                 message,
                 reply,
             } => {
-                let _ = reply.send(self.poke_client(client_id, &message).await);
+                let result = self.poke_client(client_id, &message).await;
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
             }
             SessionCommand::Move {
                 client_id,
@@ -117,27 +129,41 @@ impl Actor {
                 reply,
             } => {
                 let supplied_password = password.clone();
+                let is_self = self.self_client_id == Some(client_id);
+                let prev_self_channel = self.self_channel_id;
                 let result = self.move_to_channel(client_id, channel_id, password).await;
                 if result.is_ok() {
-                    if self.self_client_id == Some(client_id) {
+                    if is_self {
                         self.media
                             .record_channel_password(channel_id, supplied_password.as_deref());
-                    }
-                    if self.self_client_id == Some(client_id) && self.self_channel_id != channel_id
-                    {
-                        self.directory.reset_on_channel_change();
-                    }
-                    if self.self_client_id == Some(client_id) && channel_id != 0 {
-                        self.ensure_channel_subscribed(channel_id).await;
+                        if prev_self_channel != channel_id {
+                            self.directory.reset_on_channel_change();
+                        }
+                        if channel_id != 0 {
+                            self.maybe_play_self_channel_move_cue(
+                                prev_self_channel,
+                                channel_id,
+                                0,
+                                0,
+                            );
+                            self.ensure_channel_subscribed(channel_id).await;
+                        }
+                    } else if channel_id != 0 {
+                        self.on_peer_moved_channel(
+                            client_id,
+                            channel_id,
+                            self.self_client_id.unwrap_or(0),
+                            1,
+                        );
                     }
                     let _ = self.refresh_snapshot(true).await;
-                    if self.self_client_id == Some(client_id) && channel_id != 0 {
+                    if is_self && channel_id != 0 {
                         self.open_protocol_self_moved(channel_id);
                     }
-                } else if self.self_client_id == Some(client_id)
-                    && matches!(result, Err(SessionError::ChannelPasswordRequired))
-                {
+                } else if is_self && matches!(result, Err(SessionError::ChannelPasswordRequired)) {
                     self.media.clear_channel_password(channel_id);
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
                 }
                 let _ = reply.send(result);
             }
@@ -230,6 +256,9 @@ impl Actor {
                         }
                     }
                 };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
                 let _ = reply.send(result);
             }
             SessionCommand::MemberGroups {
@@ -281,6 +310,9 @@ impl Actor {
                         Err(error)
                     }
                 };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
                 let _ = reply.send(result);
             }
             SessionCommand::ListFiles {
@@ -486,6 +518,15 @@ impl Actor {
                     reply,
                     self.clear_custom_sound_cue(cue_id),
                 );
+            }
+            SessionCommand::ImportSoundPack {
+                archive_path,
+                reply,
+            } => {
+                self.spawn_import_sound_pack(archive_path, reply);
+            }
+            SessionCommand::ClearSoundPack { reply } => {
+                reply_logged("clear_sound_pack", reply, self.clear_sound_pack());
             }
             SessionCommand::PreviewSoundCue { cue_id, reply } => {
                 reply_logged("preview_sound_cue", reply, self.preview_sound_cue(cue_id));
@@ -761,6 +802,813 @@ impl Actor {
                     reply,
                     self.update_nickname(nickname).await,
                 );
+            }
+            SessionCommand::GetChannelDetails { channel_id, reply } => {
+                let result = match self.connected() {
+                    Ok(client) => {
+                        crate::admin::channels::get_channel_details(&client, channel_id).await
+                    }
+                    Err(error) => {
+                        log_command_rejected("get_channel_details", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::CreateChannel {
+                input,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "create_channel",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::channels::create_channel(&client, &input).await,
+                        Err(error) => {
+                            log_command_rejected("create_channel", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    let _ = self.refresh_snapshot(true).await;
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::EditChannel {
+                input,
+                connection_epoch,
+                reply,
+            } => {
+                let channel_id = input.channel_id;
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "edit_channel",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::channels::edit_channel(&client, &input).await,
+                        Err(error) => {
+                            log_command_rejected("edit_channel", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.emit(SessionEvent::ChannelDescriptionsInvalidated {
+                        channel_ids: vec![channel_id],
+                    });
+                    let _ = self.refresh_snapshot(true).await;
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::MoveChannel {
+                channel_id,
+                parent_id,
+                order,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "move_channel",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::channels::move_channel(
+                                &client, channel_id, parent_id, order,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("move_channel", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    let _ = self.refresh_snapshot(true).await;
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeleteChannel {
+                channel_id,
+                force,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_channel",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::channels::delete_channel(&client, channel_id, force).await
+                        }
+                        Err(error) => {
+                            log_command_rejected("delete_channel", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    let _ = self.refresh_snapshot(true).await;
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::GetServerDetails { reply } => {
+                let result = match self.connected() {
+                    Ok(client) => crate::admin::server::get_server_details(&client).await,
+                    Err(error) => {
+                        log_command_rejected("get_server_details", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::EditServer {
+                input,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "edit_server",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::server::edit_server(&client, &input).await,
+                        Err(error) => {
+                            log_command_rejected("edit_server", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::MoveClientAdmin {
+                uid,
+                client_id,
+                target_channel_id,
+                password,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "move_client_admin",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::clients::move_client(
+                                &client,
+                                &uid,
+                                client_id,
+                                target_channel_id,
+                                password,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("move_client_admin", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    let _ = self.refresh_snapshot(true).await;
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::BanClient {
+                uid,
+                client_id,
+                duration_seconds,
+                reason,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "ban_client",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::clients::ban_client(
+                                &client,
+                                &uid,
+                                client_id,
+                                duration_seconds,
+                                &reason,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("ban_client", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::EditClientDescription {
+                uid,
+                client_id,
+                description,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "edit_client_description",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::clients::edit_client_description(
+                                &client,
+                                &uid,
+                                client_id,
+                                &description,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("edit_client_description", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::SetClientTalker {
+                uid,
+                client_id,
+                is_talker,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "set_client_talker",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::clients::set_client_talker(
+                                &client, &uid, client_id, is_talker,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("set_client_talker", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::ListBans { reply } => {
+                let result = match self.connected() {
+                    Ok(client) => crate::admin::server::list_bans(&client).await,
+                    Err(error) => {
+                        log_command_rejected("list_bans", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::AddBan {
+                input,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "add_ban",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::server::add_ban(&client, &input).await,
+                        Err(error) => {
+                            log_command_rejected("add_ban", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeleteBan {
+                ban_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_ban",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::server::delete_ban(&client, ban_id).await,
+                        Err(error) => {
+                            log_command_rejected("delete_ban", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeleteAllBans {
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_all_bans",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => crate::admin::server::delete_all_bans(&client).await,
+                        Err(error) => {
+                            log_command_rejected("delete_all_bans", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::ListPrivilegeKeys { reply } => {
+                let result = match self.connected() {
+                    Ok(client) => crate::admin::server::list_privilege_keys(&client).await,
+                    Err(error) => {
+                        log_command_rejected("list_privilege_keys", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::CreatePrivilegeKey {
+                input,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "create_privilege_key",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::server::add_privilege_key(&client, &input).await
+                        }
+                        Err(error) => {
+                            log_command_rejected("create_privilege_key", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeletePrivilegeKey {
+                token,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_privilege_key",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::server::delete_privilege_key(&client, &token).await
+                        }
+                        Err(error) => {
+                            log_command_rejected("delete_privilege_key", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::ListAdminGroups { reply } => {
+                let result = match self.connected() {
+                    Ok(client) => crate::admin::groups::list_admin_groups(&client).await,
+                    Err(error) => {
+                        log_command_rejected("list_admin_groups", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::CreateServerGroup {
+                name,
+                source_group_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "create_server_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::create_server_group(
+                                &client,
+                                &name,
+                                source_group_id,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("create_server_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::RenameServerGroup {
+                group_id,
+                name,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "rename_server_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::rename_server_group(&client, group_id, &name)
+                                .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("rename_server_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeleteServerGroup {
+                group_id,
+                force,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_server_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::delete_server_group(&client, group_id, force)
+                                .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("delete_server_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::ListServerGroupMembers { group_id, reply } => {
+                let result = match self.connected() {
+                    Ok(client) => {
+                        crate::admin::groups::list_server_group_members(&client, group_id).await
+                    }
+                    Err(error) => {
+                        log_command_rejected("list_server_group_members", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::AddServerGroupMember {
+                group_id,
+                client_db_id,
+                uid,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "add_server_group_member",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::add_server_group_member(
+                                &client,
+                                group_id,
+                                client_db_id,
+                                uid.as_deref(),
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("add_server_group_member", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::RemoveServerGroupMember {
+                group_id,
+                client_db_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "remove_server_group_member",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::remove_server_group_member(
+                                &client,
+                                group_id,
+                                client_db_id,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("remove_server_group_member", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::CreateChannelGroup {
+                name,
+                source_group_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "create_channel_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::create_channel_group(
+                                &client,
+                                &name,
+                                source_group_id,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("create_channel_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::RenameChannelGroup {
+                group_id,
+                name,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "rename_channel_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::rename_channel_group(&client, group_id, &name)
+                                .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("rename_channel_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::DeleteChannelGroup {
+                group_id,
+                force,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "delete_channel_group",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::delete_channel_group(&client, group_id, force)
+                                .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("delete_channel_group", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if result.is_ok() {
+                    self.directory.reset_permissions();
+                } else if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::ListChannelGroupMembers {
+                group_id,
+                channel_id,
+                reply,
+            } => {
+                let result = match self.connected() {
+                    Ok(client) => {
+                        crate::admin::groups::list_channel_group_members(
+                            &client, group_id, channel_id,
+                        )
+                        .await
+                    }
+                    Err(error) => {
+                        log_command_rejected("list_channel_group_members", &error);
+                        Err(error)
+                    }
+                };
+                let _ = reply.send(result);
+            }
+            SessionCommand::SetChannelGroupMember {
+                group_id,
+                channel_id,
+                client_db_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "set_channel_group_member",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::set_channel_group_member(
+                                &client,
+                                group_id,
+                                channel_id,
+                                client_db_id,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("set_channel_group_member", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
+            }
+            SessionCommand::RemoveChannelGroupMember {
+                channel_id,
+                client_db_id,
+                connection_epoch,
+                reply,
+            } => {
+                let result = match crate::admin::check_epoch(
+                    connection_epoch,
+                    self.connection_epoch,
+                    "remove_channel_group_member",
+                ) {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.connected() {
+                        Ok(client) => {
+                            crate::admin::groups::remove_channel_group_member(
+                                &client,
+                                channel_id,
+                                client_db_id,
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            log_command_rejected("remove_channel_group_member", &error);
+                            Err(error)
+                        }
+                    },
+                };
+                if let Err(ref err) = result {
+                    self.play_command_error_cue(err);
+                }
+                let _ = reply.send(result);
             }
         }
         true

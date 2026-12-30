@@ -2,6 +2,7 @@
 //! 编码后的语音包由音频线程回送，仍由 actor 串行调用 `Client::send_voice`。
 
 mod actor;
+pub mod admin;
 mod atomic_fs;
 mod downloads;
 mod events;
@@ -13,6 +14,7 @@ pub mod notices;
 mod proxy;
 pub mod settings;
 pub mod sound_cues;
+pub mod sound_pack;
 mod store;
 mod streams;
 mod updates;
@@ -20,12 +22,20 @@ mod updates;
 pub use settings::{
     AppSettings, AudioSettings, HotkeyBinding, ImageHostSecrets, ImageUploadMode,
     ImageUploadSettings, MemberAudioOverride, NetworkSettings, ResolvedImageUploadSettings,
-    SecretStoreError, SettingsManager, SoundCueEventToggles, SoundCuesSettings, UiSettings,
+    SecretStoreError, SettingsManager, SoundCueEventToggles, SoundCuesSettings, SoundPackMeta,
+    UiSettings,
 };
+pub use sound_pack::SoundPackImportReport;
 pub use streams::{PublisherSignal, StreamEndReason, StreamView};
 
 mod channel_tools;
 pub mod text_format;
+pub use admin::{
+    AdminGroupView, AdminGroupsView, BanAddInput, BanEntryView, ChannelCodecKind,
+    ChannelCreateInput, ChannelDetailsView, ChannelEditInput, ChannelPersistence, GroupMemberView,
+    PasswordPatch, PrivilegeKeyCreateInput, PrivilegeKeyKind, PrivilegeKeyView, ServerDetailsView,
+    ServerEditInput, ServerHostMessageMode,
+};
 pub use audio::{log_debug, log_error, log_info, log_warn};
 pub use channel_tools::{
     AccessView, BatchFileOperationView, ChannelFileAccessView, ChannelFileView,
@@ -207,6 +217,10 @@ pub struct ClientView {
     pub away_message: Option<String>,
     /// 是否为优先发言人（`client_is_priority_speaker`）。
     pub is_priority_speaker: Option<bool>,
+    /// 是否具有发言权标志（`client_is_talker`）。
+    pub is_talker: Option<bool>,
+    /// 成员简介（`client_description`）。
+    pub description: Option<String>,
     /// 是否正在录制（`client_is_recording`）。
     pub is_recording: Option<bool>,
     /// 客户端自定义图标 ID（`client_icon_id`）。
@@ -724,6 +738,13 @@ pub enum SessionCommand {
         cue_id: String,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
+    ImportSoundPack {
+        archive_path: String,
+        reply: oneshot::Sender<Result<SoundPackImportReport, SessionError>>,
+    },
+    ClearSoundPack {
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
     PreviewSoundCue {
         cue_id: String,
         reply: oneshot::Sender<Result<(), SessionError>>,
@@ -934,6 +955,175 @@ pub enum SessionCommand {
         nickname: String,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
+    GetChannelDetails {
+        channel_id: u64,
+        reply: oneshot::Sender<Result<ChannelDetailsView, SessionError>>,
+    },
+    CreateChannel {
+        input: ChannelCreateInput,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<u64, SessionError>>,
+    },
+    EditChannel {
+        input: ChannelEditInput,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    MoveChannel {
+        channel_id: u64,
+        parent_id: u64,
+        order: Option<u64>,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    DeleteChannel {
+        channel_id: u64,
+        force: bool,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    GetServerDetails {
+        reply: oneshot::Sender<Result<ServerDetailsView, SessionError>>,
+    },
+    EditServer {
+        input: ServerEditInput,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    MoveClientAdmin {
+        uid: String,
+        client_id: i32,
+        target_channel_id: u64,
+        password: Option<String>,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    BanClient {
+        uid: String,
+        client_id: i32,
+        duration_seconds: u64,
+        reason: String,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    EditClientDescription {
+        uid: String,
+        client_id: i32,
+        description: String,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    SetClientTalker {
+        uid: String,
+        client_id: i32,
+        is_talker: bool,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    ListBans {
+        reply: oneshot::Sender<Result<Vec<BanEntryView>, SessionError>>,
+    },
+    AddBan {
+        input: BanAddInput,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    DeleteBan {
+        ban_id: u64,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    DeleteAllBans {
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    ListPrivilegeKeys {
+        reply: oneshot::Sender<Result<Vec<PrivilegeKeyView>, SessionError>>,
+    },
+    CreatePrivilegeKey {
+        input: PrivilegeKeyCreateInput,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<String, SessionError>>,
+    },
+    DeletePrivilegeKey {
+        token: String,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    ListAdminGroups {
+        reply: oneshot::Sender<Result<AdminGroupsView, SessionError>>,
+    },
+    CreateServerGroup {
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<u64, SessionError>>,
+    },
+    RenameServerGroup {
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    DeleteServerGroup {
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    ListServerGroupMembers {
+        group_id: u64,
+        reply: oneshot::Sender<Result<Vec<GroupMemberView>, SessionError>>,
+    },
+    AddServerGroupMember {
+        group_id: u64,
+        client_db_id: Option<u64>,
+        uid: Option<String>,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    RemoveServerGroupMember {
+        group_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    CreateChannelGroup {
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<u64, SessionError>>,
+    },
+    RenameChannelGroup {
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    DeleteChannelGroup {
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    ListChannelGroupMembers {
+        group_id: u64,
+        channel_id: Option<u64>,
+        reply: oneshot::Sender<Result<Vec<GroupMemberView>, SessionError>>,
+    },
+    SetChannelGroupMember {
+        group_id: u64,
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
+    RemoveChannelGroupMember {
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
     Shutdown,
 }
 
@@ -1070,6 +1260,36 @@ pub enum SessionError {
 
     #[error("unsupported sound cue format: {0}")]
     SoundCueUnsupportedFormat(String),
+
+    #[error("invalid sound pack archive: {0}")]
+    SoundPackInvalid(String),
+
+    #[error("sound pack archive exceeds maximum size limit")]
+    SoundPackTooLarge,
+
+    #[error("connection changed")]
+    ConnectionChanged,
+
+    #[error("insufficient admin permissions")]
+    AdminPermissionDenied,
+
+    #[error("channel name is already in use")]
+    ChannelNameInUse,
+
+    #[error("channel is not empty")]
+    ChannelNotEmpty,
+
+    #[error("cannot delete default channel")]
+    ChannelCannotDeleteDefault,
+
+    #[error("channel not found")]
+    ChannelNotFound,
+
+    #[error("group is not empty")]
+    GroupNotEmpty,
+
+    #[error("entry already exists")]
+    DuplicateEntry,
 
     #[error("actor thread failed to start: {0}")]
     Spawn(String),
@@ -1629,6 +1849,24 @@ impl SessionHandle {
         rx.await.map_err(|_| SessionError::Closed)?
     }
 
+    pub async fn import_sound_pack(
+        &self,
+        archive_path: String,
+    ) -> Result<SoundPackImportReport, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ImportSoundPack {
+            archive_path,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn clear_sound_pack(&self) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ClearSoundPack { reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
     pub async fn preview_sound_cue(&self, cue_id: String) -> Result<(), SessionError> {
         let (reply, rx) = oneshot::channel();
         self.send(SessionCommand::PreviewSoundCue { cue_id, reply })?;
@@ -2154,6 +2392,439 @@ impl SessionHandle {
         rx.await.map_err(|_| SessionError::Closed)?
     }
 
+    pub async fn get_channel_details(
+        &self,
+        channel_id: u64,
+    ) -> Result<ChannelDetailsView, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::GetChannelDetails { channel_id, reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn create_channel(
+        &self,
+        input: ChannelCreateInput,
+        connection_epoch: u64,
+    ) -> Result<u64, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::CreateChannel {
+            input,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn edit_channel(
+        &self,
+        input: ChannelEditInput,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::EditChannel {
+            input,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn move_channel(
+        &self,
+        channel_id: u64,
+        parent_id: u64,
+        order: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::MoveChannel {
+            channel_id,
+            parent_id,
+            order,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_channel(
+        &self,
+        channel_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeleteChannel {
+            channel_id,
+            force,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn get_server_details(&self) -> Result<ServerDetailsView, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::GetServerDetails { reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn edit_server(
+        &self,
+        input: ServerEditInput,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::EditServer {
+            input,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn move_client_admin(
+        &self,
+        uid: String,
+        client_id: i32,
+        target_channel_id: u64,
+        password: Option<String>,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::MoveClientAdmin {
+            uid,
+            client_id,
+            target_channel_id,
+            password,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn ban_client(
+        &self,
+        uid: String,
+        client_id: i32,
+        duration_seconds: u64,
+        reason: String,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::BanClient {
+            uid,
+            client_id,
+            duration_seconds,
+            reason,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn edit_client_description(
+        &self,
+        uid: String,
+        client_id: i32,
+        description: String,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::EditClientDescription {
+            uid,
+            client_id,
+            description,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn set_client_talker(
+        &self,
+        uid: String,
+        client_id: i32,
+        is_talker: bool,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::SetClientTalker {
+            uid,
+            client_id,
+            is_talker,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn list_bans(&self) -> Result<Vec<BanEntryView>, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ListBans { reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn add_ban(
+        &self,
+        input: BanAddInput,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::AddBan {
+            input,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_ban(&self, ban_id: u64, connection_epoch: u64) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeleteBan {
+            ban_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_all_bans(&self, connection_epoch: u64) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeleteAllBans {
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn list_privilege_keys(&self) -> Result<Vec<PrivilegeKeyView>, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ListPrivilegeKeys { reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn create_privilege_key(
+        &self,
+        input: PrivilegeKeyCreateInput,
+        connection_epoch: u64,
+    ) -> Result<String, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::CreatePrivilegeKey {
+            input,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_privilege_key(
+        &self,
+        token: String,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeletePrivilegeKey {
+            token,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn list_admin_groups(&self) -> Result<AdminGroupsView, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ListAdminGroups { reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn create_server_group(
+        &self,
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<u64, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::CreateServerGroup {
+            name,
+            source_group_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn rename_server_group(
+        &self,
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::RenameServerGroup {
+            group_id,
+            name,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_server_group(
+        &self,
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeleteServerGroup {
+            group_id,
+            force,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn list_server_group_members(
+        &self,
+        group_id: u64,
+    ) -> Result<Vec<GroupMemberView>, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ListServerGroupMembers { group_id, reply })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn add_server_group_member(
+        &self,
+        group_id: u64,
+        client_db_id: Option<u64>,
+        uid: Option<String>,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::AddServerGroupMember {
+            group_id,
+            client_db_id,
+            uid,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn remove_server_group_member(
+        &self,
+        group_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::RemoveServerGroupMember {
+            group_id,
+            client_db_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn create_channel_group(
+        &self,
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<u64, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::CreateChannelGroup {
+            name,
+            source_group_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn rename_channel_group(
+        &self,
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::RenameChannelGroup {
+            group_id,
+            name,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn delete_channel_group(
+        &self,
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::DeleteChannelGroup {
+            group_id,
+            force,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn list_channel_group_members(
+        &self,
+        group_id: u64,
+        channel_id: Option<u64>,
+    ) -> Result<Vec<GroupMemberView>, SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::ListChannelGroupMembers {
+            group_id,
+            channel_id,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn set_channel_group_member(
+        &self,
+        group_id: u64,
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::SetChannelGroupMember {
+            group_id,
+            channel_id,
+            client_db_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
+    pub async fn remove_channel_group_member(
+        &self,
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), SessionError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(SessionCommand::RemoveChannelGroupMember {
+            channel_id,
+            client_db_id,
+            connection_epoch,
+            reply,
+        })?;
+        rx.await.map_err(|_| SessionError::Closed)?
+    }
+
     /// 请求关闭 actor；订阅在连接与音频线程收尾后结束。
     pub async fn shutdown(&self) -> Result<(), SessionError> {
         self.connect_abort.abort_all("session shutdown");
@@ -2275,6 +2946,28 @@ mod tests {
                 .kick("peer".into(), 2, 5, KickTarget::Channel, String::new(), 0)
                 .await,
             Err(SessionError::NotConnected)
+        ));
+        assert!(matches!(
+            handle.delete_channel(5, false, u64::MAX).await,
+            Err(SessionError::ConnectionChanged)
+        ));
+        assert!(matches!(
+            handle.delete_channel(5, false, 0).await,
+            Err(SessionError::NotConnected)
+        ));
+        assert!(matches!(
+            handle
+                .ban_client("peer".into(), 2, 600, "spam".into(), u64::MAX)
+                .await,
+            Err(SessionError::ConnectionChanged)
+        ));
+        assert!(matches!(
+            handle.delete_all_bans(u64::MAX).await,
+            Err(SessionError::ConnectionChanged)
+        ));
+        assert!(matches!(
+            handle.delete_server_group(9, false, u64::MAX).await,
+            Err(SessionError::ConnectionChanged)
         ));
         handle.shutdown().await.unwrap();
         let _ = tokio::fs::remove_dir_all(dir).await;

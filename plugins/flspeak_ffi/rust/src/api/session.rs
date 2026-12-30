@@ -18,7 +18,9 @@ use session::{
     ServerIconView as CoreServerIconView, ServerProfileOptions as CoreServerProfileOptions,
     SessionError, SessionEvent, SessionHandle, SessionHydrationSnapshot,
     SessionState as SessionStateCore, SoundCueEventToggles as CoreSoundCueEventTogglesModel,
-    SoundCuesSettings as CoreSoundCuesSettingsModel, StreamEndReason as CoreStreamEndReason,
+    SoundCuesSettings as CoreSoundCuesSettingsModel,
+    SoundPackImportReport as CoreSoundPackImportReportModel,
+    SoundPackMeta as CoreSoundPackMetaModel, StreamEndReason as CoreStreamEndReason,
     StreamView as CoreStreamView, TextMessageView as CoreTextMessage,
     TransferDirection as SessionTransferDirection, TypingPeerView as CoreTypingPeerView,
 };
@@ -153,6 +155,10 @@ pub struct ClientView {
     pub away_message: Option<String>,
     /// 是否为优先发言人。
     pub is_priority_speaker: Option<bool>,
+    /// 是否具有发言权标志。
+    pub is_talker: Option<bool>,
+    /// 成员简介。
+    pub description: Option<String>,
     /// 是否正在录制。
     pub is_recording: Option<bool>,
     /// 客户端自定义图标 ID。
@@ -228,12 +234,32 @@ pub struct CoreMemberAudioOverride {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoreSoundCueEventToggles {
     pub connection: bool,
+    pub self_channel: bool,
     pub channel: bool,
+    pub channel_admin: bool,
+    pub chat: bool,
     pub poke: bool,
-    pub direct_message: bool,
     pub microphone: bool,
     pub speaker: bool,
+    pub system: bool,
     pub screen_share: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreSoundPackMeta {
+    pub name: String,
+    pub author: String,
+    pub version: String,
+    pub matched_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreSoundPackImportReport {
+    pub pack: CoreSoundPackMeta,
+    pub imported_count: u32,
+    pub skipped_tts_count: u32,
+    pub skipped_invalid_count: u32,
+    pub skipped_details: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -247,6 +273,8 @@ pub struct CoreSoundCuesSettings {
     pub enabled: bool,
     pub volume_percent: u32,
     pub events: CoreSoundCueEventToggles,
+    pub active_pack: Option<CoreSoundPackMeta>,
+    pub pack_files: Vec<CoreSoundCueCustomFile>,
     pub custom_files: Vec<CoreSoundCueCustomFile>,
 }
 
@@ -652,6 +680,28 @@ pub enum CoreError {
     },
     /// 自定义提示音格式不受支持或文件无效。
     SoundCueUnsupportedFormat,
+    /// 语音包无效或未包含可用音频。
+    SoundPackInvalid {
+        message: String,
+    },
+    /// 语音包归档超过大小上限。
+    SoundPackTooLarge,
+    /// 连接已切换，拒绝陈旧管理操作。
+    ConnectionChanged,
+    /// 管理员操作权限不足（TS 错误码 `2568`）。
+    AdminPermissionDenied,
+    /// 频道名称已存在（TS 错误码 `770`/`771`）。
+    ChannelNameInUse,
+    /// 频道非空，需启用强制删除（TS 错误码 `772`/`777`）。
+    ChannelNotEmpty,
+    /// 默认频道不允许删除（TS 错误码 `773`）。
+    ChannelCannotDeleteDefault,
+    /// 目标频道不存在（TS 错误码 `768`）。
+    ChannelNotFound,
+    /// 群组非空，需启用强制删除（TS 错误码 `2567`）。
+    GroupNotEmpty,
+    /// 条目已存在（TS 错误码 `1282`）。
+    DuplicateEntry,
     /// 桥自身的问题。
     Internal {
         message: String,
@@ -671,14 +721,234 @@ pub struct AccessView {
     pub can_kick_channel: bool,
     #[frb(default = "false")]
     pub can_kick_server: bool,
+    #[frb(default = "false")]
+    pub can_create_channel: bool,
+    #[frb(default = "false")]
+    pub can_create_permanent_channel: bool,
+    #[frb(default = "false")]
+    pub can_create_semi_permanent_channel: bool,
+    #[frb(default = "false")]
+    pub can_create_temporary_channel: bool,
+    #[frb(default = "false")]
+    pub can_edit_channel: bool,
+    #[frb(default = "false")]
+    pub can_delete_channel: bool,
+    #[frb(default = "false")]
+    pub can_move_channel: bool,
+    #[frb(default = "false")]
+    pub can_edit_server: bool,
+    #[frb(default = "false")]
+    pub can_move_clients: bool,
+    #[frb(default = "false")]
+    pub can_ban_clients: bool,
+    #[frb(default = "false")]
+    pub can_manage_bans: bool,
+    #[frb(default = "false")]
+    pub can_manage_privilege_keys: bool,
+    #[frb(default = "false")]
+    pub can_edit_client_description: bool,
+    #[frb(default = "false")]
+    pub can_grant_talk_power: bool,
+    #[frb(default = "false")]
+    pub can_manage_groups: bool,
     pub connection_epoch: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CorePasswordPatch {
+    Keep,
+    Clear,
+    Set { value: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreChannelPersistence {
+    Temporary,
+    SemiPermanent,
+    Permanent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreChannelCodecKind {
+    SpeexNarrowband,
+    SpeexWideband,
+    SpeexUltraWideband,
+    CeltMono,
+    OpusVoice,
+    OpusMusic,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreChannelDetails {
+    pub id: u64,
+    pub parent_id: u64,
+    pub order: u64,
+    pub name: String,
+    pub topic: String,
+    pub description: String,
+    pub has_password: bool,
+    pub persistence: CoreChannelPersistence,
+    pub is_default: bool,
+    pub max_clients: i32,
+    pub max_clients_unlimited: bool,
+    pub needed_talk_power: i32,
+    pub codec: CoreChannelCodecKind,
+    pub codec_quality: i32,
+    pub is_unencrypted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreChannelCreateInput {
+    pub name: String,
+    pub parent_id: u64,
+    pub order: Option<u64>,
+    pub topic: String,
+    pub description: String,
+    pub password: Option<String>,
+    pub persistence: CoreChannelPersistence,
+    pub is_default: bool,
+    pub max_clients: Option<i32>,
+    pub needed_talk_power: i32,
+    pub codec: CoreChannelCodecKind,
+    pub codec_quality: i32,
+    pub is_unencrypted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreChannelEditInput {
+    pub channel_id: u64,
+    pub name: String,
+    pub parent_id: u64,
+    pub order: u64,
+    pub topic: String,
+    pub description: String,
+    pub password: CorePasswordPatch,
+    pub persistence: CoreChannelPersistence,
+    pub is_default: bool,
+    pub max_clients: Option<i32>,
+    pub needed_talk_power: i32,
+    pub codec: CoreChannelCodecKind,
+    pub codec_quality: i32,
+    pub is_unencrypted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreServerHostMessageMode {
+    None,
+    Log,
+    Modal,
+    ModalQuit,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreServerDetails {
+    pub name: String,
+    pub welcome_message: String,
+    pub max_clients: u32,
+    pub has_password: bool,
+    pub host_message: String,
+    pub host_message_mode: CoreServerHostMessageMode,
+    pub host_banner_url: String,
+    pub host_banner_gfx_url: String,
+    pub host_button_tooltip: String,
+    pub needed_identity_security_level: u32,
+    pub default_server_group: Option<u64>,
+    pub default_channel_group: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreServerEditInput {
+    pub name: String,
+    pub welcome_message: String,
+    pub max_clients: u32,
+    pub password: CorePasswordPatch,
+    pub host_message: String,
+    pub host_message_mode: CoreServerHostMessageMode,
+    pub host_banner_url: String,
+    pub host_banner_gfx_url: String,
+    pub host_button_tooltip: String,
+    pub needed_identity_security_level: u32,
+    pub default_server_group: Option<u64>,
+    pub default_channel_group: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreBanEntry {
+    pub id: u64,
+    pub ip: String,
+    pub name: String,
+    pub uid: String,
+    pub last_nickname: String,
+    pub created_at_ms: Option<i64>,
+    pub duration_ms: u64,
+    pub invoker_name: String,
+    pub invoker_uid: String,
+    pub reason: String,
+    pub enforcements: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreBanAddInput {
+    pub ip: Option<String>,
+    pub name: Option<String>,
+    pub uid: Option<String>,
+    pub duration_seconds: u64,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CorePrivilegeKeyKind {
+    ServerGroup,
+    ChannelGroup,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CorePrivilegeKey {
+    pub token: String,
+    pub kind: CorePrivilegeKeyKind,
+    pub group_id: u64,
+    pub channel_id: Option<u64>,
+    pub description: String,
+    pub created_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CorePrivilegeKeyCreateInput {
+    pub kind: CorePrivilegeKeyKind,
+    pub group_id: u64,
+    pub channel_id: Option<u64>,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreAdminGroup {
+    pub id: u64,
+    pub name: String,
+    pub kind: GroupKind,
+    pub icon_id: Option<u32>,
+    pub sort_id: i32,
+    pub save_db: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreAdminGroups {
+    pub server_groups: Vec<CoreAdminGroup>,
+    pub channel_groups: Vec<CoreAdminGroup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreGroupMember {
+    pub database_id: u64,
+    pub nickname: String,
+    pub uid: String,
+    pub channel_id: Option<u64>,
 }
 #[derive(Debug, Clone)]
 pub enum KickTarget {
     Channel,
     Server,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupKind {
     Server,
     Channel,
@@ -850,7 +1120,309 @@ impl From<session::AccessView> for AccessView {
             can_manage_members: access.can_manage_members,
             can_kick_channel: access.can_kick_channel,
             can_kick_server: access.can_kick_server,
+            can_create_channel: access.can_create_channel,
+            can_create_permanent_channel: access.can_create_permanent_channel,
+            can_create_semi_permanent_channel: access.can_create_semi_permanent_channel,
+            can_create_temporary_channel: access.can_create_temporary_channel,
+            can_edit_channel: access.can_edit_channel,
+            can_delete_channel: access.can_delete_channel,
+            can_move_channel: access.can_move_channel,
+            can_edit_server: access.can_edit_server,
+            can_move_clients: access.can_move_clients,
+            can_ban_clients: access.can_ban_clients,
+            can_manage_bans: access.can_manage_bans,
+            can_manage_privilege_keys: access.can_manage_privilege_keys,
+            can_edit_client_description: access.can_edit_client_description,
+            can_grant_talk_power: access.can_grant_talk_power,
+            can_manage_groups: access.can_manage_groups,
             connection_epoch: access.connection_epoch,
+        }
+    }
+}
+
+impl From<CorePasswordPatch> for session::PasswordPatch {
+    fn from(patch: CorePasswordPatch) -> Self {
+        match patch {
+            CorePasswordPatch::Keep => Self::Keep,
+            CorePasswordPatch::Clear => Self::Clear,
+            CorePasswordPatch::Set { value } => Self::Set(value),
+        }
+    }
+}
+
+impl From<session::ChannelPersistence> for CoreChannelPersistence {
+    fn from(p: session::ChannelPersistence) -> Self {
+        match p {
+            session::ChannelPersistence::Temporary => Self::Temporary,
+            session::ChannelPersistence::SemiPermanent => Self::SemiPermanent,
+            session::ChannelPersistence::Permanent => Self::Permanent,
+        }
+    }
+}
+
+impl From<CoreChannelPersistence> for session::ChannelPersistence {
+    fn from(p: CoreChannelPersistence) -> Self {
+        match p {
+            CoreChannelPersistence::Temporary => Self::Temporary,
+            CoreChannelPersistence::SemiPermanent => Self::SemiPermanent,
+            CoreChannelPersistence::Permanent => Self::Permanent,
+        }
+    }
+}
+
+impl From<session::ChannelCodecKind> for CoreChannelCodecKind {
+    fn from(c: session::ChannelCodecKind) -> Self {
+        match c {
+            session::ChannelCodecKind::SpeexNarrowband => Self::SpeexNarrowband,
+            session::ChannelCodecKind::SpeexWideband => Self::SpeexWideband,
+            session::ChannelCodecKind::SpeexUltraWideband => Self::SpeexUltraWideband,
+            session::ChannelCodecKind::CeltMono => Self::CeltMono,
+            session::ChannelCodecKind::OpusVoice => Self::OpusVoice,
+            session::ChannelCodecKind::OpusMusic => Self::OpusMusic,
+        }
+    }
+}
+
+impl From<CoreChannelCodecKind> for session::ChannelCodecKind {
+    fn from(c: CoreChannelCodecKind) -> Self {
+        match c {
+            CoreChannelCodecKind::SpeexNarrowband => Self::SpeexNarrowband,
+            CoreChannelCodecKind::SpeexWideband => Self::SpeexWideband,
+            CoreChannelCodecKind::SpeexUltraWideband => Self::SpeexUltraWideband,
+            CoreChannelCodecKind::CeltMono => Self::CeltMono,
+            CoreChannelCodecKind::OpusVoice => Self::OpusVoice,
+            CoreChannelCodecKind::OpusMusic => Self::OpusMusic,
+        }
+    }
+}
+
+impl From<session::ServerHostMessageMode> for CoreServerHostMessageMode {
+    fn from(m: session::ServerHostMessageMode) -> Self {
+        match m {
+            session::ServerHostMessageMode::None => Self::None,
+            session::ServerHostMessageMode::Log => Self::Log,
+            session::ServerHostMessageMode::Modal => Self::Modal,
+            session::ServerHostMessageMode::ModalQuit => Self::ModalQuit,
+        }
+    }
+}
+
+impl From<CoreServerHostMessageMode> for session::ServerHostMessageMode {
+    fn from(m: CoreServerHostMessageMode) -> Self {
+        match m {
+            CoreServerHostMessageMode::None => Self::None,
+            CoreServerHostMessageMode::Log => Self::Log,
+            CoreServerHostMessageMode::Modal => Self::Modal,
+            CoreServerHostMessageMode::ModalQuit => Self::ModalQuit,
+        }
+    }
+}
+
+impl From<session::ChannelDetailsView> for CoreChannelDetails {
+    fn from(d: session::ChannelDetailsView) -> Self {
+        Self {
+            id: d.id,
+            parent_id: d.parent_id,
+            order: d.order,
+            name: d.name,
+            topic: d.topic,
+            description: d.description,
+            has_password: d.has_password,
+            persistence: d.persistence.into(),
+            is_default: d.is_default,
+            max_clients: d.max_clients,
+            max_clients_unlimited: d.max_clients_unlimited,
+            needed_talk_power: d.needed_talk_power,
+            codec: d.codec.into(),
+            codec_quality: d.codec_quality,
+            is_unencrypted: d.is_unencrypted,
+        }
+    }
+}
+
+impl From<CoreChannelCreateInput> for session::ChannelCreateInput {
+    fn from(i: CoreChannelCreateInput) -> Self {
+        Self {
+            name: i.name,
+            parent_id: i.parent_id,
+            order: i.order,
+            topic: i.topic,
+            description: i.description,
+            password: i.password,
+            persistence: i.persistence.into(),
+            is_default: i.is_default,
+            max_clients: i.max_clients,
+            needed_talk_power: i.needed_talk_power,
+            codec: i.codec.into(),
+            codec_quality: i.codec_quality,
+            is_unencrypted: i.is_unencrypted,
+        }
+    }
+}
+
+impl From<CoreChannelEditInput> for session::ChannelEditInput {
+    fn from(i: CoreChannelEditInput) -> Self {
+        Self {
+            channel_id: i.channel_id,
+            name: i.name,
+            parent_id: i.parent_id,
+            order: i.order,
+            topic: i.topic,
+            description: i.description,
+            password: i.password.into(),
+            persistence: i.persistence.into(),
+            is_default: i.is_default,
+            max_clients: i.max_clients,
+            needed_talk_power: i.needed_talk_power,
+            codec: i.codec.into(),
+            codec_quality: i.codec_quality,
+            is_unencrypted: i.is_unencrypted,
+        }
+    }
+}
+
+impl From<session::ServerDetailsView> for CoreServerDetails {
+    fn from(d: session::ServerDetailsView) -> Self {
+        Self {
+            name: d.name,
+            welcome_message: d.welcome_message,
+            max_clients: d.max_clients,
+            has_password: d.has_password,
+            host_message: d.host_message,
+            host_message_mode: d.host_message_mode.into(),
+            host_banner_url: d.host_banner_url,
+            host_banner_gfx_url: d.host_banner_gfx_url,
+            host_button_tooltip: d.host_button_tooltip,
+            needed_identity_security_level: d.needed_identity_security_level,
+            default_server_group: d.default_server_group,
+            default_channel_group: d.default_channel_group,
+        }
+    }
+}
+
+impl From<CoreServerEditInput> for session::ServerEditInput {
+    fn from(i: CoreServerEditInput) -> Self {
+        Self {
+            name: i.name,
+            welcome_message: i.welcome_message,
+            max_clients: i.max_clients,
+            password: i.password.into(),
+            host_message: i.host_message,
+            host_message_mode: i.host_message_mode.into(),
+            host_banner_url: i.host_banner_url,
+            host_banner_gfx_url: i.host_banner_gfx_url,
+            host_button_tooltip: i.host_button_tooltip,
+            needed_identity_security_level: i.needed_identity_security_level,
+            default_server_group: i.default_server_group,
+            default_channel_group: i.default_channel_group,
+        }
+    }
+}
+
+impl From<session::BanEntryView> for CoreBanEntry {
+    fn from(b: session::BanEntryView) -> Self {
+        Self {
+            id: b.id,
+            ip: b.ip,
+            name: b.name,
+            uid: b.uid,
+            last_nickname: b.last_nickname,
+            created_at_ms: b.created_at_ms,
+            duration_ms: b.duration_ms,
+            invoker_name: b.invoker_name,
+            invoker_uid: b.invoker_uid,
+            reason: b.reason,
+            enforcements: b.enforcements,
+        }
+    }
+}
+
+impl From<CoreBanAddInput> for session::BanAddInput {
+    fn from(i: CoreBanAddInput) -> Self {
+        Self {
+            ip: i.ip,
+            name: i.name,
+            uid: i.uid,
+            duration_seconds: i.duration_seconds,
+            reason: i.reason,
+        }
+    }
+}
+
+impl From<session::PrivilegeKeyKind> for CorePrivilegeKeyKind {
+    fn from(k: session::PrivilegeKeyKind) -> Self {
+        match k {
+            session::PrivilegeKeyKind::ServerGroup => Self::ServerGroup,
+            session::PrivilegeKeyKind::ChannelGroup => Self::ChannelGroup,
+        }
+    }
+}
+
+impl From<CorePrivilegeKeyKind> for session::PrivilegeKeyKind {
+    fn from(k: CorePrivilegeKeyKind) -> Self {
+        match k {
+            CorePrivilegeKeyKind::ServerGroup => Self::ServerGroup,
+            CorePrivilegeKeyKind::ChannelGroup => Self::ChannelGroup,
+        }
+    }
+}
+
+impl From<session::PrivilegeKeyView> for CorePrivilegeKey {
+    fn from(k: session::PrivilegeKeyView) -> Self {
+        Self {
+            token: k.token,
+            kind: k.kind.into(),
+            group_id: k.group_id,
+            channel_id: k.channel_id,
+            description: k.description,
+            created_at_ms: k.created_at_ms,
+        }
+    }
+}
+
+impl From<CorePrivilegeKeyCreateInput> for session::PrivilegeKeyCreateInput {
+    fn from(i: CorePrivilegeKeyCreateInput) -> Self {
+        Self {
+            kind: i.kind.into(),
+            group_id: i.group_id,
+            channel_id: i.channel_id,
+            description: i.description,
+        }
+    }
+}
+
+impl From<session::AdminGroupView> for CoreAdminGroup {
+    fn from(g: session::AdminGroupView) -> Self {
+        Self {
+            id: g.id,
+            name: g.name,
+            kind: match g.kind {
+                session::GroupKind::Server => GroupKind::Server,
+                session::GroupKind::Channel => GroupKind::Channel,
+            },
+            icon_id: g.icon_id,
+            sort_id: g.sort_id,
+            save_db: g.save_db,
+        }
+    }
+}
+
+impl From<session::AdminGroupsView> for CoreAdminGroups {
+    fn from(g: session::AdminGroupsView) -> Self {
+        Self {
+            server_groups: g.server_groups.into_iter().map(Into::into).collect(),
+            channel_groups: g.channel_groups.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<session::GroupMemberView> for CoreGroupMember {
+    fn from(m: session::GroupMemberView) -> Self {
+        Self {
+            database_id: m.database_id,
+            nickname: m.nickname,
+            uid: m.uid,
+            channel_id: m.channel_id,
         }
     }
 }
@@ -1275,6 +1847,17 @@ impl CoreSession {
         Ok(self.handle.clear_custom_sound_cue(cue_id).await?)
     }
 
+    pub async fn import_sound_pack(
+        &self,
+        archive_path: String,
+    ) -> Result<CoreSoundPackImportReport, CoreError> {
+        Ok(self.handle.import_sound_pack(archive_path).await?.into())
+    }
+
+    pub async fn clear_sound_pack(&self) -> Result<(), CoreError> {
+        Ok(self.handle.clear_sound_pack().await?)
+    }
+
     pub async fn preview_sound_cue(&self, cue_id: String) -> Result<(), CoreError> {
         Ok(self.handle.preview_sound_cue(cue_id).await?)
     }
@@ -1395,6 +1978,347 @@ impl CoreSession {
             .await?;
         Ok(())
     }
+
+    pub async fn get_channel_details(
+        &self,
+        channel_id: u64,
+    ) -> Result<CoreChannelDetails, CoreError> {
+        Ok(self.handle.get_channel_details(channel_id).await?.into())
+    }
+
+    pub async fn create_channel(
+        &self,
+        input: CoreChannelCreateInput,
+        connection_epoch: u64,
+    ) -> Result<u64, CoreError> {
+        Ok(self
+            .handle
+            .create_channel(input.into(), connection_epoch)
+            .await?)
+    }
+
+    pub async fn edit_channel(
+        &self,
+        input: CoreChannelEditInput,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .edit_channel(input.into(), connection_epoch)
+            .await?)
+    }
+
+    pub async fn move_channel(
+        &self,
+        channel_id: u64,
+        parent_id: u64,
+        order: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .move_channel(channel_id, parent_id, order, connection_epoch)
+            .await?)
+    }
+
+    pub async fn delete_channel(
+        &self,
+        channel_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .delete_channel(channel_id, force, connection_epoch)
+            .await?)
+    }
+
+    pub async fn get_server_details(&self) -> Result<CoreServerDetails, CoreError> {
+        Ok(self.handle.get_server_details().await?.into())
+    }
+
+    pub async fn edit_server(
+        &self,
+        input: CoreServerEditInput,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .edit_server(input.into(), connection_epoch)
+            .await?)
+    }
+
+    pub async fn move_client_admin(
+        &self,
+        uid: String,
+        client_id: i32,
+        target_channel_id: u64,
+        password: Option<String>,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .move_client_admin(
+                uid,
+                client_id,
+                target_channel_id,
+                password,
+                connection_epoch,
+            )
+            .await?)
+    }
+
+    pub async fn ban_client(
+        &self,
+        uid: String,
+        client_id: i32,
+        duration_seconds: u64,
+        reason: String,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .ban_client(uid, client_id, duration_seconds, reason, connection_epoch)
+            .await?)
+    }
+
+    pub async fn edit_client_description(
+        &self,
+        uid: String,
+        client_id: i32,
+        description: String,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .edit_client_description(uid, client_id, description, connection_epoch)
+            .await?)
+    }
+
+    pub async fn set_client_talker(
+        &self,
+        uid: String,
+        client_id: i32,
+        is_talker: bool,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .set_client_talker(uid, client_id, is_talker, connection_epoch)
+            .await?)
+    }
+
+    pub async fn list_bans(&self) -> Result<Vec<CoreBanEntry>, CoreError> {
+        Ok(self
+            .handle
+            .list_bans()
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub async fn add_ban(
+        &self,
+        input: CoreBanAddInput,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self.handle.add_ban(input.into(), connection_epoch).await?)
+    }
+
+    pub async fn delete_ban(&self, ban_id: u64, connection_epoch: u64) -> Result<(), CoreError> {
+        Ok(self.handle.delete_ban(ban_id, connection_epoch).await?)
+    }
+
+    pub async fn delete_all_bans(&self, connection_epoch: u64) -> Result<(), CoreError> {
+        Ok(self.handle.delete_all_bans(connection_epoch).await?)
+    }
+
+    pub async fn list_privilege_keys(&self) -> Result<Vec<CorePrivilegeKey>, CoreError> {
+        Ok(self
+            .handle
+            .list_privilege_keys()
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub async fn create_privilege_key(
+        &self,
+        input: CorePrivilegeKeyCreateInput,
+        connection_epoch: u64,
+    ) -> Result<String, CoreError> {
+        Ok(self
+            .handle
+            .create_privilege_key(input.into(), connection_epoch)
+            .await?)
+    }
+
+    pub async fn delete_privilege_key(
+        &self,
+        token: String,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .delete_privilege_key(token, connection_epoch)
+            .await?)
+    }
+
+    pub async fn list_admin_groups(&self) -> Result<CoreAdminGroups, CoreError> {
+        Ok(self.handle.list_admin_groups().await?.into())
+    }
+
+    pub async fn create_server_group(
+        &self,
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<u64, CoreError> {
+        Ok(self
+            .handle
+            .create_server_group(name, source_group_id, connection_epoch)
+            .await?)
+    }
+
+    pub async fn rename_server_group(
+        &self,
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .rename_server_group(group_id, name, connection_epoch)
+            .await?)
+    }
+
+    pub async fn delete_server_group(
+        &self,
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .delete_server_group(group_id, force, connection_epoch)
+            .await?)
+    }
+
+    pub async fn list_server_group_members(
+        &self,
+        group_id: u64,
+    ) -> Result<Vec<CoreGroupMember>, CoreError> {
+        Ok(self
+            .handle
+            .list_server_group_members(group_id)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub async fn add_server_group_member(
+        &self,
+        group_id: u64,
+        client_db_id: Option<u64>,
+        uid: Option<String>,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .add_server_group_member(group_id, client_db_id, uid, connection_epoch)
+            .await?)
+    }
+
+    pub async fn remove_server_group_member(
+        &self,
+        group_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .remove_server_group_member(group_id, client_db_id, connection_epoch)
+            .await?)
+    }
+
+    pub async fn create_channel_group(
+        &self,
+        name: String,
+        source_group_id: Option<u64>,
+        connection_epoch: u64,
+    ) -> Result<u64, CoreError> {
+        Ok(self
+            .handle
+            .create_channel_group(name, source_group_id, connection_epoch)
+            .await?)
+    }
+
+    pub async fn rename_channel_group(
+        &self,
+        group_id: u64,
+        name: String,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .rename_channel_group(group_id, name, connection_epoch)
+            .await?)
+    }
+
+    pub async fn delete_channel_group(
+        &self,
+        group_id: u64,
+        force: bool,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .delete_channel_group(group_id, force, connection_epoch)
+            .await?)
+    }
+
+    pub async fn list_channel_group_members(
+        &self,
+        group_id: u64,
+        channel_id: Option<u64>,
+    ) -> Result<Vec<CoreGroupMember>, CoreError> {
+        Ok(self
+            .handle
+            .list_channel_group_members(group_id, channel_id)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub async fn set_channel_group_member(
+        &self,
+        group_id: u64,
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .set_channel_group_member(group_id, channel_id, client_db_id, connection_epoch)
+            .await?)
+    }
+
+    pub async fn remove_channel_group_member(
+        &self,
+        channel_id: u64,
+        client_db_id: u64,
+        connection_epoch: u64,
+    ) -> Result<(), CoreError> {
+        Ok(self
+            .handle
+            .remove_channel_group_member(channel_id, client_db_id, connection_epoch)
+            .await?)
+    }
+
     pub async fn list_files(
         &self,
         channel_id: u64,
@@ -2314,6 +3238,8 @@ impl From<CoreClientView> for ClientView {
             away: view.away,
             away_message: view.away_message,
             is_priority_speaker: view.is_priority_speaker,
+            is_talker: view.is_talker,
+            description: view.description,
             is_recording: view.is_recording,
             icon_id: view.icon_id,
             channel_group_id: view.channel_group_id,
@@ -2434,11 +3360,14 @@ impl From<CoreSoundCueEventTogglesModel> for CoreSoundCueEventToggles {
     fn from(events: CoreSoundCueEventTogglesModel) -> Self {
         Self {
             connection: events.connection,
+            self_channel: events.self_channel,
             channel: events.channel,
+            channel_admin: events.channel_admin,
+            chat: events.chat,
             poke: events.poke,
-            direct_message: events.direct_message,
             microphone: events.microphone,
             speaker: events.speaker,
+            system: events.system,
             screen_share: events.screen_share,
         }
     }
@@ -2448,12 +3377,49 @@ impl From<CoreSoundCueEventToggles> for CoreSoundCueEventTogglesModel {
     fn from(events: CoreSoundCueEventToggles) -> Self {
         Self {
             connection: events.connection,
+            self_channel: events.self_channel,
             channel: events.channel,
+            channel_admin: events.channel_admin,
+            chat: events.chat,
             poke: events.poke,
-            direct_message: events.direct_message,
             microphone: events.microphone,
             speaker: events.speaker,
+            system: events.system,
             screen_share: events.screen_share,
+        }
+    }
+}
+
+impl From<CoreSoundPackMetaModel> for CoreSoundPackMeta {
+    fn from(meta: CoreSoundPackMetaModel) -> Self {
+        Self {
+            name: meta.name,
+            author: meta.author,
+            version: meta.version,
+            matched_count: meta.matched_count,
+        }
+    }
+}
+
+impl From<CoreSoundPackMeta> for CoreSoundPackMetaModel {
+    fn from(meta: CoreSoundPackMeta) -> Self {
+        Self {
+            name: meta.name,
+            author: meta.author,
+            version: meta.version,
+            matched_count: meta.matched_count,
+        }
+    }
+}
+
+impl From<CoreSoundPackImportReportModel> for CoreSoundPackImportReport {
+    fn from(report: CoreSoundPackImportReportModel) -> Self {
+        Self {
+            pack: report.pack.into(),
+            imported_count: report.imported_count,
+            skipped_tts_count: report.skipped_tts_count,
+            skipped_invalid_count: report.skipped_invalid_count,
+            skipped_details: report.skipped_details,
         }
     }
 }
@@ -2464,6 +3430,12 @@ impl From<CoreSoundCuesSettingsModel> for CoreSoundCuesSettings {
             enabled: settings.enabled,
             volume_percent: settings.volume_percent,
             events: settings.events.into(),
+            active_pack: settings.active_pack.map(Into::into),
+            pack_files: settings
+                .pack_files
+                .into_iter()
+                .map(|(cue_id, filename)| CoreSoundCueCustomFile { cue_id, filename })
+                .collect(),
             custom_files: settings
                 .custom_files
                 .into_iter()
@@ -2479,6 +3451,12 @@ impl From<CoreSoundCuesSettings> for CoreSoundCuesSettingsModel {
             enabled: settings.enabled,
             volume_percent: settings.volume_percent,
             events: settings.events.into(),
+            active_pack: settings.active_pack.map(Into::into),
+            pack_files: settings
+                .pack_files
+                .into_iter()
+                .map(|entry| (entry.cue_id, entry.filename))
+                .collect(),
             custom_files: settings
                 .custom_files
                 .into_iter()
@@ -2789,6 +3767,16 @@ impl From<SessionError> for CoreError {
                 max_secs: u32::try_from(max_secs).unwrap_or(u32::MAX),
             },
             SessionError::SoundCueUnsupportedFormat(_) => CoreError::SoundCueUnsupportedFormat,
+            SessionError::SoundPackInvalid(message) => CoreError::SoundPackInvalid { message },
+            SessionError::SoundPackTooLarge => CoreError::SoundPackTooLarge,
+            SessionError::ConnectionChanged => CoreError::ConnectionChanged,
+            SessionError::AdminPermissionDenied => CoreError::AdminPermissionDenied,
+            SessionError::ChannelNameInUse => CoreError::ChannelNameInUse,
+            SessionError::ChannelNotEmpty => CoreError::ChannelNotEmpty,
+            SessionError::ChannelCannotDeleteDefault => CoreError::ChannelCannotDeleteDefault,
+            SessionError::ChannelNotFound => CoreError::ChannelNotFound,
+            SessionError::GroupNotEmpty => CoreError::GroupNotEmpty,
+            SessionError::DuplicateEntry => CoreError::DuplicateEntry,
             SessionError::Closed | SessionError::Spawn(_) | SessionError::Storage(_) => {
                 CoreError::Internal {
                     message: err.to_string(),
@@ -2984,6 +3972,8 @@ mod tests {
             away: Some(true),
             away_message: Some("BRB".into()),
             is_priority_speaker: Some(true),
+            is_talker: Some(true),
+            description: Some("hello".into()),
             is_recording: Some(false),
             icon_id: Some(42),
             channel_group_id: Some(8),
@@ -3158,11 +4148,16 @@ mod tests {
             can_manage_members: false,
             can_kick_channel: true,
             can_kick_server: false,
+            can_create_channel: true,
+            can_edit_server: true,
             connection_epoch: Some(9),
+            ..session::AccessView::default()
         });
         assert!(!mapped.can_manage_members);
         assert!(mapped.can_kick_channel);
         assert!(!mapped.can_kick_server);
+        assert!(mapped.can_create_channel);
+        assert!(mapped.can_edit_server);
         assert_eq!(mapped.connection_epoch, Some(9));
     }
 

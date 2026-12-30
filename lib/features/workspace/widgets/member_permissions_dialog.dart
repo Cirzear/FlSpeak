@@ -14,16 +14,26 @@ import '../../../l10n/app_localizations.dart';
 import '../../../widgets/common.dart';
 import '../../../widgets/prism.dart';
 
-Future<void> showMemberPermissions(BuildContext context, ClientView client) =>
-    showAppModal<void>(
-      context,
-      title: AppLocalizations.of(context).memberPermissions,
-      builder: (_) => _PermissionsForm(client: client),
-    );
+Future<void> showMemberPermissions(
+  BuildContext context,
+  ClientView client, {
+  bool serverGroupsOnly = false,
+}) => showAppModal<void>(
+  context,
+  title: serverGroupsOnly
+      ? AppLocalizations.of(context).serverGroups
+      : AppLocalizations.of(context).memberPermissions,
+  builder: (_) =>
+      _PermissionsForm(client: client, serverGroupsOnly: serverGroupsOnly),
+);
 
 class _PermissionsForm extends ConsumerStatefulWidget {
-  const _PermissionsForm({required this.client});
+  const _PermissionsForm({
+    required this.client,
+    this.serverGroupsOnly = false,
+  });
   final ClientView client;
+  final bool serverGroupsOnly;
   @override
   ConsumerState<_PermissionsForm> createState() => _PermissionsFormState();
 }
@@ -76,57 +86,69 @@ class _PermissionsFormState extends ConsumerState<_PermissionsForm> {
           ),
         ],
       ),
-      data: (groups) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final kind in GroupKind.values) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                kind == GroupKind.server
-                    ? l10n.serverGroups
-                    : l10n.channelGroups,
-                style: Theme.of(context).textTheme.titleSmall,
+      data: (groups) {
+        final visibleKinds = widget.serverGroupsOnly
+            ? const <GroupKind>[GroupKind.server]
+            : GroupKind.values;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final kind in visibleKinds) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  kind == GroupKind.server
+                      ? l10n.serverGroups
+                      : l10n.channelGroups,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
-            ),
-            for (final group in groups.where((group) => group.kind == kind))
-              ListRow(
-                padding: EdgeInsets.zero,
-                title: Text(group.name),
-                trailing: kind == GroupKind.server
-                    ? Switch(
-                        semanticLabel: group.name,
-                        value: group.member,
-                        onChanged:
-                            !available ||
-                                _busy ||
-                                !(group.member ? group.canRemove : group.canAdd)
-                            ? null
-                            : (enabled) => _set(group, enabled),
-                      )
-                    : TextButton(
-                        onPressed:
-                            !available || _busy || group.member || !group.canAdd
-                            ? null
-                            : () => _set(group, true),
-                        child: Text(
-                          group.member ? l10n.groupCurrent : l10n.groupAssign,
+              for (final group in groups.where((group) => group.kind == kind))
+                ListRow(
+                  padding: EdgeInsets.zero,
+                  title: Text(group.name),
+                  trailing: kind == GroupKind.server
+                      ? Switch(
+                          semanticLabel: group.name,
+                          value: group.member,
+                          onChanged:
+                              !available ||
+                                  _busy ||
+                                  !(group.member
+                                      ? group.canRemove
+                                      : group.canAdd)
+                              ? null
+                              : (enabled) => _set(group, enabled),
+                        )
+                      : TextButton(
+                          onPressed:
+                              !available ||
+                                  _busy ||
+                                  group.member ||
+                                  !group.canAdd
+                              ? null
+                              : () => _set(group, true),
+                          child: Text(
+                            group.member
+                                ? l10n.groupCurrent
+                                : l10n.groupAssign,
+                          ),
                         ),
-                      ),
-              ),
-          ],
-          const SizedBox(height: 12),
-          ModalActionBar(
-            actions: [
-              ModalAction(
-                label: l10n.commonClose,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
+                ),
             ],
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            ModalActionBar(
+              actions: [
+                ModalAction(
+                  label: l10n.commonClose,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
